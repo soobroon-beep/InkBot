@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v25';
+const CACHE = 'inkbot-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './vendor/piper/piper-o91UDS6e.js',
   './vendor/piper/voices_static-D_OtJDHM.js',
   './manifest.json',
+  './logo.png',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-192.png',

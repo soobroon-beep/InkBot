@@ -533,7 +533,7 @@ transition:transform .15s;
       <div class="sp-stripe"></div><div class="sp-card-bg">二</div>
       <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg></div>
       <div class="sp-title">Diccionario<br><span>Visual</span></div>
-      <div class="sp-desc">Cards animadas de significado de símbolos. Sube tu foto y orienta el contenido a cualquier tema.</div>
+      <div class="sp-desc">Cards animadas con el significado real de cada símbolo, en 2 versiones y sobre el tema que pidas.</div>
       <div class="sp-list">
         <div class="sp-item">Video animado 15s (como Inkbot)</div>
         <div class="sp-item">Foto del tatuaje arriba</div>
@@ -544,7 +544,7 @@ transition:transform .15s;
     </div>
     <div class="sp-card c3" id="sp-estudio">
       <div class="sp-stripe"></div><div class="sp-card-bg">三</div>
-      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5 20.5 9.5"/><path d="M17.5 6.5 8 16l-3 1 1-3 9.5-9.5"/><path d="M5 19l-2 2"/><path d="M11 8l5 5"/></svg></div>
+      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="9" rx="2"/><path d="M12 11.5v4"/><path d="M10.5 15.5h3l-1.5 6z"/><path d="M15 5.5h3.5a2 2 0 0 1 0 4H15"/><path d="M9 7H6.5"/></svg></div>
       <div class="sp-title">Estudio de<br><span>Tatuajes</span></div>
       <div class="sp-desc">Tu sistema de estudio: clientes, citas con Google Calendar, cotizaciones, pagos, cuidados y seguimiento.</div>
       <div class="sp-list">
@@ -570,7 +570,7 @@ transition:transform .15s;
     </div>
   </div>
   <div class="sp-brain" id="sp-brain"><span class="sb-ic">🧠</span><span class="sb-tx"><b>Cerebro de tatuaje</b><small id="sb-sub">Conectando con Neural Brain…</small></span><button type="button" id="sb-btn" class="sb-btn">Conectar</button></div>
-  <button class="sp-ai-toggle" id="sp-ai-toggle" type="button">⚙ IA de textos</button>
+  <div class="sp-tools"><button class="sp-ai-toggle sp-set" id="sp-settings" type="button">⚙ Ajustes</button><button class="sp-ai-toggle" id="sp-ai-toggle" type="button">🤖 IA de textos</button></div>
   </div><!-- /#splash-inner -->
 </div>
 <button id="btn-back">← Menú</button>
@@ -578,7 +578,7 @@ transition:transform .15s;
 <!-- ═══════════ DICCIONARIO VISUAL ═══════════ -->
 <button id="d-mob-toggle" onclick="document.querySelector('.d-sidebar').classList.toggle('d-mob-open');this.textContent=document.querySelector('.d-sidebar').classList.contains('d-mob-open')?'✕':'⚙️'">⚙️</button>
 <div id="dict-app" style="position:relative;height:100vh">
-  <div class="mbar mbar-d" id="mbar-d"><div class="mbar-st" data-mirror="d-st"></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".d-sidebar" data-cls="d-mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="d-btn-gen">⚡ Generar card</button></div></div>
+  <div class="mbar mbar-d" id="mbar-d"><div class="mbar-st" data-mirror="d-st"></div><div class="mbar-act" data-watch="d-dl-area"><button type="button" data-proxy="d-btn-like">👍<small>Me gustó</small></button><button type="button" data-proxy="d-btn-dislike">👎<small>Repetida</small></button><button type="button" data-proxy="d-btn-dl-png">⬇<small>PNG</small></button><button type="button" data-proxy="d-btn-dl-gold">⬇<small>HD</small></button><button type="button" data-proxy="d-btn-dl-mp4">🎬<small>Video</small></button></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".d-sidebar" data-cls="d-mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="d-btn-gen">⚡ Generar card</button></div></div>
   <!-- Progress overlay dict -->
   <div id="d-prog-overlay" style="position:fixed;inset:0;background:rgba(6,6,6,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999">
     <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:4px;color:#E8720C">GENERANDO VIDEO</div>
@@ -591,9 +591,9 @@ transition:transform .15s;
       <div><div class="d-topbar-title">DICCIONARIO</div><div class="d-topbar-sub">VISUAL · TATUAJE</div></div>
     </div>
 
-    <!-- TEMA LIBRE -->
+    <!-- Pasos: 1 Tema → 2 Símbolo -->
+    <details class="stp stp-d" id="dstp-tema" open><summary><i>1</i><b>Tema</b><em id="dstp-tema-v">libre</em></summary>
     <div class="d-tema-wrap">
-      <div class="d-tema-label">🎨 Tema libre</div>
       <input type="text" class="d-tema-inp" id="d-tema" placeholder="Navidad, Halloween, amor...">
       <div class="d-tema-sugs" id="d-tema-sugs">
         <button class="d-tema-sug" data-tema="">✕ Sin tema</button>
@@ -605,11 +605,10 @@ transition:transform .15s;
         <button class="d-tema-sug" data-tema="Verano">☀️ Verano</button>
       </div>
       <div class="d-tema-active" id="d-tema-active"></div>
-    </div>
+    </div></details>
 
-    <!-- SÍMBOLO -->
+    <details class="stp stp-d" id="dstp-sim" open><summary><i>2</i><b>Símbolo</b><em id="dstp-sim-v">Random</em></summary>
     <div class="d-sb">
-      <div class="d-lbl">Símbolo</div>
       <div class="d-pills" id="d-type-pills">
         <div class="d-pill on" data-val="random" style="color:#E8720C;border-color:#E8720C">🎲 RANDOM</div>
         <div class="d-pill" data-val="koi">🐟 Koi</div>
@@ -637,23 +636,10 @@ transition:transform .15s;
         <div class="d-pill" data-val="espada">⚔️ Espada</div>
         <div class="d-pill" data-val="flecha">🏹 Flecha</div>
       </div>
-    </div>
+    </div></details>
 
-    <!-- FOTO -->
-    <div class="d-sb">
-      <div class="d-lbl">Foto del símbolo</div>
-      <div class="d-photo-upz">
-        <input type="file" id="d-photo-input" accept="image/*">
-        <img id="d-photo-prev" style="display:none;max-height:70px;max-width:100%;object-fit:contain;margin:0 auto 4px">
-        <p id="d-photo-txt">↑ Sube imagen del tatuaje</p>
-      </div>
-    </div>
-
-    <!-- HANDLE -->
-    <div class="d-sb">
-      <div class="d-lbl">Handle de Instagram</div>
-      <input type="text" class="d-inp-d" id="d-handle" value="V.SOBRONTT ❘ INKBOT">
-    </div>
+    <!-- (ocultos: la foto la pones después en edición; el handle está en ⚙ Ajustes) -->
+    <div hidden><input type="file" id="d-photo-input" accept="image/*"><img id="d-photo-prev" alt=""><p id="d-photo-txt"></p><input type="text" class="d-inp-d" id="d-handle" value="V.SOBRONTT ❘ INKBOT"></div>
 
     <!-- GENERAR -->
     <div class="d-sb" style="display:flex;flex-direction:column;gap:7px;padding-bottom:40px">
@@ -753,12 +739,28 @@ transition:transform .15s;
   <div style="width:100%;font-size:9px;color:#2a6a2a;font-family:'Space Mono',monospace">Necesitas crear credenciales OAuth en console.cloud.google.com → APIs → Drive API → Credenciales</div>
 </div>
 
-<div class="mbar" id="mbar-s"><div class="mbar-st" data-mirror="st-gen"></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".sidebar" data-cls="mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="btn-gen" data-tab="story">⚡ Generar</button></div></div>
+<div class="mbar" id="mbar-s"><div class="mbar-st" data-mirror="st-gen"></div><div class="mbar-act" data-watch="dl-btn-area"><button type="button" data-proxy="btn-like">👍<small>Me gustó</small></button><button type="button" data-proxy="btn-dislike">👎<small>Repetida</small></button><button type="button" data-proxy="btn-dl-png">⬇<small>PNG</small></button><button type="button" data-proxy="btn-dl-mp4">🎬<small>Video</small></button></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".sidebar" data-cls="mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="btn-gen" data-tab="story">⚡ Generar</button></div></div>
 <button id="mob-toggle" style="display:none" onclick="document.querySelector('.sidebar').classList.toggle('mob-open');this.textContent=document.querySelector('.sidebar').classList.contains('mob-open')?'✕':'⚙️'">⚙️</button>
 
 <div class="body">
 <div class="sidebar">
-  <div class="sb"><div class="lbl">Tipo de historia</div>
+  <!-- Pasos: 1 Tema → 2 Tipo → 3 Diseño (lo demás vive en ⚙ Ajustes del menú) -->
+  <details class="stp" id="stp-tema" open><summary><i>1</i><b>Tema</b><em id="stp-tema-v">libre</em></summary>
+  <div class="stp-in">
+    <input type="text" class="inp" id="inkbot-tema" placeholder="Navidad, Halloween, amor..." style="font-size:11px">
+    <div id="inkbot-tema-sugs" style="display:flex;flex-wrap:wrap;gap:3px;margin:-2px 0 2px">
+      <button class="btn-ghost" data-tema="" style="padding:3px 7px;font-size:9px;letter-spacing:1px">×</button>
+      <button class="btn-ghost" data-tema="Navidad" style="padding:3px 7px;font-size:9px">🎄</button>
+      <button class="btn-ghost" data-tema="Día de Muertos" style="padding:3px 7px;font-size:9px">💀</button>
+      <button class="btn-ghost" data-tema="San Valentín" style="padding:3px 7px;font-size:9px">❤️</button>
+      <button class="btn-ghost" data-tema="Halloween" style="padding:3px 7px;font-size:9px">🎃</button>
+      <button class="btn-ghost" data-tema="Año Nuevo" style="padding:3px 7px;font-size:9px">🎆</button>
+      <button class="btn-ghost" data-tema="Verano" style="padding:3px 7px;font-size:9px">☀️</button>
+    </div>
+    <div id="inkbot-tema-label" style="font-family:'Space Mono',monospace;font-size:8px;color:#CC0000;letter-spacing:1px;display:none"></div>
+  </div></details>
+  <details class="stp" id="stp-tipo"><summary><i>2</i><b>Tipo de historia</b><em id="stp-tipo-v">Random</em></summary>
+  <div class="stp-in">
     <div class="pills" id="type-pills">
       <div class="pill on" data-val="random" style="background:linear-gradient(90deg,#CC0000,#e8720c);color:#fff;font-weight:700">🎲 RANDOM</div>
       <div class="pill" data-val="dato">Dato</div>
@@ -803,11 +805,12 @@ transition:transform .15s;
       <div class="pill" data-val="errores">⚠️ Errores Reales</div>
       <div class="pill" data-val="primero">🥇 Primeras Veces</div>
     </div>
-  </div>
-  <div class="sb"><div class="lbl">Fondo animado</div>
+  </div></details>
+  <details class="stp" id="stp-dis"><summary><i>3</i><b>Diseño</b><em id="stp-dis-v">fondo y logo</em></summary>
+  <div class="stp-in">
+    <div class="stp-sub">Fondo animado</div>
     <div class="pills" id="bg-pills">
-      <div class="pill on" data-val="photo">📸 Mis fotos</div>
-      <div class="pill" data-val="ink">🖤 Tinta</div>
+      <div class="pill on" data-val="ink">🖤 Tinta</div>
       <div class="pill" data-val="fire">🔥 Fuego</div>
       <div class="pill" data-val="smoke">💨 Humo</div>
       <div class="pill" data-val="sakura">🌸 Sakura</div>
@@ -831,38 +834,24 @@ transition:transform .15s;
       <div class="pill" data-val="bokeh">✦ Bokeh</div>
       <div class="pill" data-val="redmoon">🌑 Luna Roja</div>
     </div>
-  </div>
-  <div class="sb"><div class="lbl">Fotos de tus tatuajes</div>
-    <div class="upz"><input type="file" id="photo-input" accept="image/*" multiple><p>↑ Sube tus tatuajes (múltiples)</p></div>
-    <div class="pgrid" id="pgrid"></div>
-    <div class="st" id="pcount" style="text-align:left;padding:5px 0"></div>
-  </div>
-  <div class="sb"><div class="lbl">Tu logo (PNG transparente)</div>
-    <div class="upz"><input type="file" id="logo-input" accept=".png,.svg,.webp"><img id="logo-prev" style="display:none;max-height:34px;max-width:100px;object-fit:contain;margin:0 auto 5px"><p id="logo-txt">↑ Sube tu logo</p></div>
-  </div>
-  <div class="sb"><div class="lbl">Handle de Instagram</div><input type="text" class="inp" id="handle" value="V.SOBRONTT ❘ INKBOT" placeholder="V.SOBRONTT ❘ INKBOT"></div>
-  <div class="sb"><div class="lbl">Icono de la app</div>
+    <div class="stp-sub">Tu logo</div>
+    <div class="logo-row">
+      <label class="tgl"><input type="checkbox" id="logo-on" checked><span></span></label>
+      <div class="logo-thumb" id="logo-thumb"><img id="logo-prev" alt=""><small id="logo-txt">Sin logo</small></div>
+      <label class="logo-plus" title="Cambiar logo">＋<input type="file" id="logo-input" accept="image/png,image/svg+xml,image/webp,image/jpeg"></label>
+    </div>
+  </div></details>
+  <!-- (ocultos: los usa el código; el handle se cambia en ⚙ Ajustes) -->
+  <div hidden>
+    <input type="text" class="inp" id="handle" value="V.SOBRONTT ❘ INKBOT">
+    <input type="file" id="photo-input" accept="image/*" multiple><div class="pgrid" id="pgrid"></div><div class="st" id="pcount"></div>
     <div class="pills" id="appicon-pills">
       <div class="pill" data-val="original" style="display:flex;align-items:center;gap:6px"><img src="icon-192.png" alt="" style="width:22px;height:22px">Original</div>
       <div class="pill" data-val="dark" style="display:flex;align-items:center;gap:6px"><img src="icon-dark-192.png" alt="" style="width:22px;height:22px">Fondo negro</div>
     </div>
-    <div class="st" id="appicon-msg" style="text-align:left;padding:5px 0"></div>
+    <div class="st" id="appicon-msg"></div>
   </div>
   <textarea id="ctx" style="display:none">Japonés neotradicional. Rojo carmesí, negro, dorado, verde jade. 10 años de experiencia. Veracruz, México.</textarea>
-  <div class="sb sb-tema" id="sb-tema" style="display:flex;flex-direction:column;gap:7px">
-    <div class="lbl" style="margin-bottom:4px">🎨 Tema libre </div>
-    <input type="text" class="inp" id="inkbot-tema" placeholder="Navidad, Halloween, amor..." style="font-size:11px">
-    <div id="inkbot-tema-sugs" style="display:flex;flex-wrap:wrap;gap:3px;margin:-2px 0 2px">
-      <button class="btn-ghost" data-tema="" style="padding:3px 7px;font-size:9px;letter-spacing:1px">×</button>
-      <button class="btn-ghost" data-tema="Navidad" style="padding:3px 7px;font-size:9px">🎄</button>
-      <button class="btn-ghost" data-tema="Día de Muertos" style="padding:3px 7px;font-size:9px">💀</button>
-      <button class="btn-ghost" data-tema="San Valentín" style="padding:3px 7px;font-size:9px">❤️</button>
-      <button class="btn-ghost" data-tema="Halloween" style="padding:3px 7px;font-size:9px">🎃</button>
-      <button class="btn-ghost" data-tema="Año Nuevo" style="padding:3px 7px;font-size:9px">🎆</button>
-      <button class="btn-ghost" data-tema="Verano" style="padding:3px 7px;font-size:9px">☀️</button>
-    </div>
-    <div id="inkbot-tema-label" style="font-family:'Space Mono',monospace;font-size:8px;color:#CC0000;letter-spacing:1px;display:none"></div>
-  </div>
   <div style="position:sticky;bottom:0;background:var(--surf);z-index:20;border-top:1px solid var(--b1);padding:10px 12px;display:flex;flex-direction:column;gap:7px">
     <button class="btn-red" id="btn-gen">⚡ GENERAR HISTORIA</button>
     <div class="st" id="st-gen"></div>
@@ -1159,7 +1148,7 @@ function recordWebmFallback(canvas, renderFn, durationMs, progressCb) {
 <script>
 (function(){
 
-var selType='dato',selBg='photo',selTone='storytelling';
+var selType='random',selBg='ink',selTone='storytelling';
 var logoUrl=null,logoImg=null,photos=[],pidx=0,animId=null;
 var bank=[],weekData=[],currentStory=null;
 var capB64=null,capMime=null,fontsReady=false;
@@ -1470,7 +1459,6 @@ function loadSaved(){
     var s=JSON.parse(localStorage.getItem('inkbot_pro')||'{}');
     if(s.handle){document.getElementById('handle').value=s.handle;document.getElementById('s-hdl').textContent=s.handle;}
     if(s.ctx)document.getElementById('ctx').value=s.ctx;
-    if(s.logo){logoUrl=s.logo;applyLogo(s.logo);}
     if(s.bank)bank=s.bank;
     if(s.feedbackMem)feedbackMem=Object.assign({liked:{},disliked:{},recentBodies:[],likedBodies:{},dislikedBodies:{}},s.feedbackMem);
   }catch(e){}
@@ -1481,7 +1469,6 @@ function save(){
     localStorage.setItem('inkbot_pro',JSON.stringify({
       handle:document.getElementById('handle').value,
       ctx:document.getElementById('ctx').value,
-      logo:logoUrl,
       bank:bank,
       feedbackMem:feedbackMem
     }));
@@ -1494,8 +1481,9 @@ document.querySelectorAll('.tab').forEach(function(btn){btn.addEventListener('cl
 
 // ── PILLS ─────────────────────────────────────────────
 function initPills(id,cb){document.querySelectorAll('#'+id+' .pill').forEach(function(p){p.addEventListener('click',function(){document.querySelectorAll('#'+id+' .pill').forEach(function(x){x.classList.remove('on');});p.classList.add('on');cb(p.dataset.val);});});}
-initPills('type-pills',function(v){selType=v;});
-initPills('bg-pills',function(v){selBg=v;startBg(v);});
+function stpVal(id,txt){var e=document.getElementById(id);if(e)e.textContent=txt;}
+initPills('type-pills',function(v){selType=v;stpVal('stp-tipo-v',(document.querySelector('#type-pills .pill.on')||{textContent:v}).textContent.trim());});
+initPills('bg-pills',function(v){selBg=v;startBg(v);applyLogo(logoUrl);});
 initPills('tone-pills',function(v){selTone=v;});
 
 // ── PHOTOS ────────────────────────────────────────────
@@ -1503,8 +1491,30 @@ document.getElementById('photo-input').addEventListener('change',function(e){Arr
 function renderPhotos(){var g=document.getElementById('pgrid');g.innerHTML='';photos.forEach(function(url,i){var d=document.createElement('div');d.className='pt'+(i===pidx?' on':'');d.innerHTML='<img src="'+url+'"><div class="pt-x">x</div>';(function(idx){d.querySelector('img').addEventListener('click',function(){pidx=idx;renderPhotos();if(selBg==='photo')startBg('photo');});d.querySelector('.pt-x').addEventListener('click',function(e){e.stopPropagation();photos.splice(idx,1);if(pidx>=photos.length)pidx=Math.max(0,photos.length-1);renderPhotos();if(selBg==='photo')startBg('photo');});})(i);g.appendChild(d);});document.getElementById('pcount').textContent=photos.length?photos.length+' foto'+(photos.length>1?'s':''):'';document.getElementById('analyze-wrap').style.display=photos.length?'block':'none';}
 
 // ── LOGO ──────────────────────────────────────────────
-document.getElementById('logo-input').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){logoUrl=ev.target.result;applyLogo(logoUrl);save();};r.readAsDataURL(f);});
-function applyLogo(url){document.getElementById('logo-prev').src=url;document.getElementById('logo-prev').style.display='block';document.getElementById('logo-txt').textContent='✓ Logo cargado';logoImg=new Image();logoImg.onload=function(){document.getElementById('s-logo').src=url;document.getElementById('s-logo').style.display='block';};logoImg.src=url;}
+// ── LOGO: se guarda solo (aparte, para que no se pierda) · interruptor para mostrarlo · ＋ para cambiarlo ──
+// Por defecto usa logo.png del repo si existe; el que subas se queda guardado en el celular.
+var LOGO_LS='inkbot_logo_v1',LOGO_ON_LS='inkbot_logo_on';
+function logoOn(){try{return localStorage.getItem(LOGO_ON_LS)!=='0';}catch(e){return true;}}
+function shrinkLogo(src,cb){var im=new Image();im.onload=function(){var m=600,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));var c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{cb(c.toDataURL('image/png'));}catch(e){cb(src);}};im.onerror=function(){cb(src);};im.src=src;}
+document.getElementById('logo-input').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){shrinkLogo(ev.target.result,function(u){try{localStorage.setItem(LOGO_LS,u);localStorage.setItem(LOGO_ON_LS,'1');}catch(x){}document.getElementById('logo-on').checked=true;applyLogo(u);});};r.readAsDataURL(f);e.target.value='';});
+document.getElementById('logo-on').addEventListener('change',function(){try{localStorage.setItem(LOGO_ON_LS,this.checked?'1':'0');}catch(x){}applyLogo(logoUrl);});
+function initLogo(){
+  var u=null;try{u=localStorage.getItem(LOGO_LS);}catch(e){}
+  if(!u){try{var old=JSON.parse(localStorage.getItem('inkbot_pro')||'{}');if(old.logo){u=old.logo;localStorage.setItem(LOGO_LS,u);}}catch(e){}}
+  document.getElementById('logo-on').checked=logoOn();
+  if(u){applyLogo(u);return;}
+  var t=new Image();t.onload=function(){applyLogo('logo.png');};t.onerror=function(){applyLogo(null);};t.src='logo.png';
+}
+function applyLogo(url){
+  logoUrl=url;var on=logoOn()&&!!url;
+  var pv=document.getElementById('logo-prev'),tx=document.getElementById('logo-txt'),sl=document.getElementById('s-logo');
+  if(url){pv.src=url;pv.style.display='block';tx.textContent='';}else{pv.style.display='none';tx.textContent='Sin logo';}
+  document.getElementById('logo-thumb').classList.toggle('off',!on);
+  var dv=document.getElementById('stp-dis-v');if(dv)dv.textContent=(document.querySelector('#bg-pills .pill.on')||{textContent:''}).textContent.trim()+(on?' · con logo':' · sin logo');
+  if(!on){logoImg=null;sl.style.display='none';return;}
+  logoImg=new Image();logoImg.onload=function(){sl.src=url;sl.style.display='block';};logoImg.src=url;
+}
+initLogo();
 
 // ── ANALYZE ───────────────────────────────────────────
 // La IA de INKBOT es solo texto: ya no analiza fotos (describe el tatuaje con palabras).
@@ -2857,7 +2867,8 @@ var IDEAS=(function(){
     buf[key]=l;save();return it;
   }
   function busy(key){return !!inflight[key];}
-  return {take:take,refill:refill,count:count,bodies:bodies,busy:busy};
+  function clear(){buf={};save();}
+  return {take:take,refill:refill,count:count,bodies:bodies,busy:busy,clear:clear};
 })();
 window.IDEAS=IDEAS;
 
@@ -2972,7 +2983,7 @@ var btnBack=document.getElementById('btn-back');
 function requireKey(){return true;} // la IA ya es gratuita: no hace falta API key
 
 function goSplash(){splash.classList.remove('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';var ds=document.querySelector('.d-sidebar');if(ds)ds.classList.remove('d-mob-open');if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();}
-function goInkbot(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='block';dictApp.classList.remove('show');btnBack.classList.add('show');document.getElementById('d-mob-toggle').style.display='none';}
+function goInkbot(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='flex';dictApp.classList.remove('show');btnBack.classList.add('show');document.getElementById('d-mob-toggle').style.display='none';}
 function goDict(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.add('show');btnBack.classList.add('show');startDictBg();buildDictSVG();if(window.innerWidth<=768)document.getElementById('d-mob-toggle').style.display='flex';}
 
 document.getElementById('sp-inkbot').addEventListener('click',goInkbot);
@@ -3025,6 +3036,23 @@ btnBack.addEventListener('click',goSplash);
     var b=document.getElementById(p[0]),mb=document.querySelector('#'+p[1]+' .mbar-gen');if(!b||!mb)return;
     new MutationObserver(function(){if(/OTRA/.test(b.textContent))mb.textContent=p[0]==='btn-gen'?'⚡ Otra historia':'⚡ Otra card';mb.disabled=b.disabled;}).observe(b,{childList:true,attributes:true});
   });
+  // Acciones del resultado (👍 👎 ⬇ 🎬) en la barra: aparecen en cuanto hay historia/card
+  document.querySelectorAll('.mbar-act[data-watch]').forEach(function(row){
+    var src=document.getElementById(row.getAttribute('data-watch'));if(!src)return;
+    function vis(){var on=getComputedStyle(src).display!=='none';row.classList.toggle('on',on);
+      row.querySelectorAll('button[data-proxy]').forEach(function(b){var t=document.getElementById(b.getAttribute('data-proxy'));if(t)b.disabled=!!t.disabled;});}
+    new MutationObserver(vis).observe(src,{attributes:true,subtree:true,attributeFilter:['style','class','disabled']});vis();
+  });
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.mbar-act button[data-proxy]');if(!b)return;var t=document.getElementById(b.getAttribute('data-proxy'));if(t&&!t.disabled)t.click();});
+  // Resumen de cada paso (se ve aunque el paso esté cerrado)
+  function sv(id,t){var e=document.getElementById(id);if(e)e.textContent=t;}
+  function tv(inp,id){var e=document.getElementById(inp);if(!e)return;function f(){sv(id,e.value.trim()||'libre');}e.addEventListener('input',f);e.addEventListener('change',f);f();}
+  tv('inkbot-tema','stp-tema-v');tv('d-tema','dstp-tema-v');
+  document.addEventListener('click',function(e){setTimeout(function(){
+    var a=document.querySelector('#d-type-pills .d-pill.on');if(a)sv('dstp-sim-v',a.textContent.trim());
+    var b=document.querySelector('#type-pills .pill.on');if(b)sv('stp-tipo-v',b.textContent.trim());
+    ['inkbot-tema','d-tema'].forEach(function(id){var x=document.getElementById(id);if(x)x.dispatchEvent(new Event('change'));});
+  },0);});
   // La pestaña activa decide si se ve «Generar» (solo en Historia)
   document.querySelectorAll('.tab[data-tab]').forEach(function(t){t.addEventListener('click',function(){var mb=document.getElementById('mbar-s');if(mb)mb.classList.toggle('mbar-notab',t.getAttribute('data-tab')!=='story');});});
 })();
@@ -3660,17 +3688,36 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
   // Ventana de Ajustes para el menú principal (el ⚙️ del menú abre esta ventana)
   var modal=document.createElement('div');
   modal.id='appicon-modal';
-  modal.style.cssText='display:none;position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.8);align-items:center;justify-content:center;padding:20px';
-  modal.innerHTML='<div style="background:#0d0d0d;border:1px solid #252525;padding:18px 20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px">'
-    +'<div style="display:flex;align-items:center;justify-content:space-between"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:20px;letter-spacing:4px;color:#f0ebe3">AJUSTES</div>'
-    +'<button type="button" id="appicon-close" style="background:transparent;border:1px solid #252525;color:#f0ebe3;width:32px;height:32px;font-size:14px;cursor:pointer">✕</button></div>'
-    +'<div style="font-family:\'Space Mono\',monospace;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:#777">Icono de la app</div>'
-    +'<div class="appicon-opts" style="display:flex;gap:10px">'
-    +'<button type="button" data-val="original" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;background:#060606;border:1px solid #252525;color:#f0ebe3;font-family:\'Space Mono\',monospace;font-size:10px;cursor:pointer"><img src="icon-192.png" alt="" style="width:56px;height:56px">Original</button>'
-    +'<button type="button" data-val="dark" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;background:#060606;border:1px solid #252525;color:#f0ebe3;font-family:\'Space Mono\',monospace;font-size:10px;cursor:pointer"><img src="icon-dark-192.png" alt="" style="width:56px;height:56px">Fondo negro</button>'
-    +'</div><div class="appicon-msg2" style="font-family:\'Space Mono\',monospace;font-size:9px;color:#4ade80;line-height:1.5"></div></div>';
+  modal.style.cssText='display:none';
+  modal.innerHTML='<div class="aj">'
+    +'<div class="aj-h"><b>Ajustes</b><button type="button" id="appicon-close" aria-label="Cerrar">✕</button></div>'
+    +'<div class="aj-sec"><div class="aj-t">Tu marca</div>'
+    +'<label class="aj-l">Handle que sale en historias y cards<input type="text" id="aj-handle" class="aj-in" placeholder="V.SOBRONTT ❘ INKBOT"></label>'
+    +'<div class="aj-note">El logo se activa o cambia en Historias → paso 3 «Diseño».</div></div>'
+    +'<div class="aj-sec"><div class="aj-t">Icono de la app</div><div class="appicon-opts">'
+    +'<button type="button" data-val="original"><img src="icon-192.png" alt="">Original</button>'
+    +'<button type="button" data-val="dark"><img src="icon-dark-192.png" alt="">Fondo negro</button>'
+    +'</div><div class="appicon-msg2"></div></div>'
+    +'<div class="aj-sec"><div class="aj-t">Inteligencia artificial</div><button type="button" class="aj-btn" id="aj-ia">🤖 Elegir IA de textos</button></div>'
+    +'<div class="aj-sec"><div class="aj-t">Mantenimiento</div>'
+    +'<button type="button" class="aj-btn" id="aj-ideas">🧹 Borrar ideas ya preparadas</button>'
+    +'<button type="button" class="aj-btn" id="aj-ab">↺ Reiniciar lo aprendido de A/B</button>'
+    +'<div class="aj-msg" id="aj-msg"></div></div>'
+    +'</div>';
   document.body.appendChild(modal);
-  function openModal(){modal.style.display='flex';}
+  function openModal(){modal.style.display='flex';var h=document.getElementById('handle');document.getElementById('aj-handle').value=h?h.value:'';}
+  // El handle se escribe una sola vez aquí y se usa en Historias y en el Diccionario
+  function setHandle(v){['handle','d-handle'].forEach(function(id){var e=document.getElementById(id);if(e){e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));}});}
+  modal.addEventListener('input',function(e){if(e.target.id==='aj-handle')setHandle(e.target.value);});
+  (function(){var h=document.getElementById('handle'),d=document.getElementById('d-handle');if(h&&d&&h.value&&d.value!==h.value){d.value=h.value;d.dispatchEvent(new Event('input'));}})();
+  function ajMsg(t){var m=document.getElementById('aj-msg');m.textContent=t;setTimeout(function(){m.textContent='';},4000);}
+  modal.addEventListener('click',function(e){
+    var id=e.target.id;
+    if(id==='aj-ia'){closeModal();var t=document.getElementById('sp-ai-toggle'),b=document.getElementById('sp-ai-block');if(b&&b.classList.contains('sp-hide'))t.click();else if(b)b.scrollIntoView({behavior:'smooth',block:'center'});}
+    if(id==='aj-ideas'){if(window.IDEAS&&IDEAS.clear)IDEAS.clear();ajMsg('✓ Listo: las siguientes ideas se crean nuevas');}
+    if(id==='aj-ab'){try{localStorage.removeItem('inkbot_choices_v1');}catch(x){}ajMsg('✓ Listo: vuelve a aprender desde cero cómo eliges');}
+  });
+  document.getElementById('sp-settings').addEventListener('click',openModal);
   function closeModal(){modal.style.display='none';}
   modal.addEventListener('click',function(e){if(e.target===modal)closeModal();});
   document.getElementById('appicon-close').addEventListener('click',closeModal);
@@ -3684,7 +3731,7 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
 
   function mark(v){
     document.querySelectorAll('#appicon-pills .pill').forEach(function(p){p.classList.toggle('on',p.dataset.val===v);});
-    modal.querySelectorAll('.appicon-opts button').forEach(function(bt){var on=bt.dataset.val===v;bt.style.borderColor=on?'#CC0000':'#252525';bt.style.color=on?'#CC0000':'#f0ebe3';});
+    modal.querySelectorAll('.appicon-opts button').forEach(function(bt){bt.classList.toggle('on',bt.dataset.val===v);});
   }
   function saveForSW(v){
     // El Service Worker lee esta elección para servir el manifest con el icono correcto
@@ -5736,6 +5783,81 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
   .pick2,.d-dl-area{width:min(270px,calc(100vw - 32px))!important;max-width:none!important}
   #s-pick{width:calc(100vw - 48px)!important;max-width:260px!important}
   .wftr{padding-bottom:20px!important}
+}
+
+/* ══ v2: pasos, logo, ajustes, barra de acciones ═══════════════════ */
+.sp-card .sp-icon svg{stroke:#0c0b0a!important;width:26px!important;height:26px!important;stroke-width:2!important}
+.sp-tools{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.sp-tools .sp-ai-toggle{margin:0!important}
+.sp-set{color:var(--k-cream)!important;border-color:var(--mut)!important}
+/* La pantalla de Contenido ya no se corta: la vista previa se desplaza */
+#inkbot-app{flex-direction:column;height:100vh;height:100dvh}
+#inkbot-app .topbar{flex-shrink:0}
+#inkbot-app .body{flex:1 1 auto!important;min-height:0!important;height:auto!important;overflow:hidden}
+#inkbot-app .main{height:100%!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+/* Pasos (acordeón) */
+.stp{border-bottom:1px dashed var(--b1)}
+.stp>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px;cursor:pointer;user-select:none}
+.stp>summary::-webkit-details-marker{display:none}
+.stp>summary i{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--k-red);color:#fff;border:2px solid #000;box-shadow:2px 2px 0 #000;display:flex;align-items:center;justify-content:center;font-style:normal;font-family:'Bebas Neue',sans-serif;font-size:15px;padding-top:1px}
+.stp-d>summary i{background:var(--k-amber);color:#0c0b0a}
+.stp>summary b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:19px;letter-spacing:1.5px;color:var(--k-cream)}
+.stp>summary em{margin-left:auto;font-style:normal;font-size:11.5px;color:var(--mut2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.stp>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin:-4px 2px 0 4px;transition:transform .2s;flex-shrink:0}
+.stp[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.stp[open]>summary{padding-bottom:6px}
+.stp-in{padding:4px 14px 16px;display:flex;flex-direction:column;gap:8px}
+.stp .d-tema-wrap,.stp .d-sb{border:none!important;padding:4px 14px 16px!important}
+.stp-sub{font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2px;color:var(--mut2);margin-top:6px}
+#stp-tema{background:linear-gradient(180deg,rgba(224,40,62,.07),transparent)}
+#dstp-tema{background:linear-gradient(180deg,rgba(244,169,58,.07),transparent)}
+.d-sidebar{display:flex!important;flex-direction:column}
+/* Logo: interruptor · miniatura · ＋ */
+.logo-row{display:flex;align-items:center;gap:10px}
+.tgl{position:relative;width:50px;height:30px;flex-shrink:0;cursor:pointer}
+.tgl input{opacity:0;width:0;height:0;position:absolute}
+.tgl span{position:absolute;inset:0;border-radius:30px;background:var(--b2);border:2px solid #000;transition:background .2s}
+.tgl span::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--k-cream);box-shadow:1px 1px 0 #000;transition:transform .2s var(--k-ease)}
+.tgl input:checked+span{background:var(--k-red)}
+.tgl input:checked+span::after{transform:translateX(20px)}
+.logo-thumb{flex:1;height:52px;border-radius:12px;border:2px solid var(--b2);background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;transition:opacity .2s}
+.logo-thumb img{max-height:44px;max-width:90%;object-fit:contain;display:none}
+.logo-thumb small{font-size:11.5px;color:var(--mut)}
+.logo-thumb.off{opacity:.35}
+.logo-plus{width:52px;height:52px;flex-shrink:0;border-radius:12px;border:2px solid #000;background:var(--k-cream);color:#0c0b0a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;box-shadow:2px 2px 0 #000;cursor:pointer;position:relative;overflow:hidden}
+.logo-plus input{position:absolute;inset:0;opacity:0;cursor:pointer}
+/* Ventana de Ajustes */
+#appicon-modal{position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px}
+#appicon-modal .aj{width:100%;max-width:400px;max-height:90dvh;overflow-y:auto;background:var(--surf);border:2px solid var(--b2);border-radius:22px;box-shadow:6px 6px 0 #000;padding:18px;display:flex;flex-direction:column;gap:14px}
+.aj-h{display:flex;align-items:center;justify-content:space-between}
+.aj-h b{font-family:'Pirata One','Bebas Neue',serif;font-weight:400;font-size:30px;color:var(--k-cream)}
+.aj-h button{width:38px;height:38px;border-radius:12px;border:2px solid var(--b2);background:var(--surf2);color:var(--k-cream);font-size:15px;cursor:pointer}
+.aj-sec{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px dashed var(--b1)}
+.aj-t{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:2px;color:var(--k-amber)}
+.aj-l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut2)}
+.aj-in{border-radius:12px;border:2px solid var(--b2);background:var(--bg);color:var(--k-cream);padding:11px 12px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none}
+.aj-in:focus{border-color:var(--k-amber)}
+.aj-note{font-size:11.5px;color:var(--mut)}
+.appicon-opts{display:flex;gap:10px}
+.appicon-opts button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:14px;background:var(--bg);border:2px solid var(--b2);color:var(--k-cream);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer}
+.appicon-opts button img{width:54px;height:54px;border-radius:12px}
+.appicon-opts button.on{border-color:var(--k-red);box-shadow:3px 3px 0 var(--k-red)}
+.appicon-msg2,.aj-msg{font-size:11.5px;color:#5fd39a;line-height:1.4}
+.aj-msg:empty,.appicon-msg2:empty{display:none}
+.aj-btn{text-align:left;padding:12px 14px;border-radius:12px;border:2px solid var(--b2);background:var(--surf2);color:var(--k-cream);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer}
+.aj-btn:active{transform:translate(1px,1px)}
+/* Barra de acciones del resultado (celular) */
+.mbar-act{display:none}
+@media(max-width:768px){
+  .mbar-act.on{display:flex;gap:8px}
+  .mbar-act button{flex:1;height:52px;border-radius:12px;border:2px solid var(--b2);background:var(--surf2);color:var(--k-cream);font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:0}
+  .mbar-act button small{font-family:'DM Sans',sans-serif;font-size:10px;color:var(--mut2)}
+  .mbar-act button:disabled{opacity:.4}
+  .mbar-act button:active{transform:translate(1px,1px)}
+  /* ya están en la barra: no se repiten debajo de la vista previa */
+  #feedback-bar,#dl-btn-area>div:has(#btn-dl-png),.d-fb-bar,.d-dl-area>div:has(#d-btn-dl-png),.d-dl-area>div:has(#d-btn-dl-mp4){display:none!important}
+  .prev{padding-bottom:230px!important}
+  #dict-app .d-main{padding-bottom:230px!important}
 }
 </style>
 <script src="reels.js"></script>
