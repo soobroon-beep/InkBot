@@ -3698,7 +3698,7 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
     +'<button type="button" data-val="original"><img src="icon-192.png" alt="">Original</button>'
     +'<button type="button" data-val="dark"><img src="icon-dark-192.png" alt="">Fondo negro</button>'
     +'</div><div class="appicon-msg2"></div></div>'
-    +'<div class="aj-sec"><div class="aj-t">Inteligencia artificial</div><button type="button" class="aj-btn" id="aj-ia">🤖 Elegir IA de textos</button></div>'
+    +'<div class="aj-sec"><div class="aj-t">Inteligencia artificial</div><div class="aj-note" id="aj-cloud"></div><button type="button" class="aj-btn" id="aj-ia">🤖 Elegir IA de textos</button></div>'
     +'<div class="aj-sec"><div class="aj-t">Mantenimiento</div>'
     +'<button type="button" class="aj-btn" id="aj-ideas">🧹 Borrar ideas ya preparadas</button>'
     +'<button type="button" class="aj-btn" id="aj-ab">↺ Reiniciar lo aprendido de A/B</button>'
@@ -5576,6 +5576,48 @@ ES.render=render;
 </script>
 <!-- ══════════ ESTUDIO:FIN ══════════ -->
 <!-- Reels virales: ver reels.js -->
+<script>
+/* ── La IA de textos (proveedor + llave) se guarda en TU CUENTA ──
+   Usa la misma cuenta de Google del Estudio (Firestore privado: estudio/{tu uid}/ajustes/ia-textos,
+   que solo tu cuenta puede leer). Así la llave no se pierde si se borran los datos del celular
+   y aparece sola en cualquier dispositivo donde entres con tu cuenta. */
+(function(){
+  var ES=window.ESTUDIO;if(!window.INKAI||!ES)return;
+  var DOC='ia-textos',AT='inkbot_ia_sync_at',PEND='inkbot_ia_sync_pending';
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}}
+  function ready(){return ES.S&&ES.S.user&&ES.S.user.uid!=='demo'&&ES.S.loaded&&ES.S.loaded.ajustes;}
+  function pick(c){return {provider:c.provider,keys:c.keys||{},models:c.models||{},url:c.url||''};}
+  function hasKey(c){return Object.keys(c.keys||{}).some(function(k){return String(c.keys[k]||'').trim();});}
+  var origSet=INKAI.setCfg;
+  function push(){
+    if(!ready()){ls(PEND,'1');paint();return;}
+    var o=ES.put('ajustes',Object.assign({id:DOC},pick(INKAI.getCfg())));
+    if(o&&o.act)ls(AT,String(o.act));ls(PEND,'0');paint();
+  }
+  // Cada vez que guardas la IA en el celular, también se guarda en tu cuenta
+  INKAI.setCfg=function(p){origSet(p);push();};
+  function sync(){
+    if(!ready())return paint();
+    var d=ES.get('ajustes',DOC),seen=+(ls(AT)||0);
+    if(d&&d.act>seen&&ls(PEND)!=='1'){            // en la cuenta hay algo más nuevo → se usa aquí
+      origSet(pick(d));ls(AT,String(d.act));
+      var st=document.getElementById('sp-ai-status');if(st)st.textContent='☁ IA cargada desde tu cuenta';
+    }else if(!d?hasKey(INKAI.getCfg()):ls(PEND)==='1'){push();}  // primera vez o cambios sin subir
+    paint();
+  }
+  function paint(){
+    var el=document.getElementById('aj-cloud');if(!el)return;
+    var c=INKAI.getCfg(),pv=(INKAI.PROV[c.provider]||{}).label||'Automática gratis';
+    if(ready())el.innerHTML='☁ <b>'+pv+'</b> guardada en tu cuenta ('+(ES.S.user.email||'Google')+'). No tienes que volver a configurarla.';
+    else el.innerHTML='📱 <b>'+pv+'</b> guardada en este celular. Para guardarla también en tu cuenta, entra una vez a <b>Estudio</b> con Google.';
+  }
+  ES.onChange(sync);
+  // Arranca la cuenta en segundo plano (si ya entraste antes con Google, no pide nada)
+  setTimeout(function(){try{ES.start();}catch(e){}},2500);
+  document.addEventListener('click',function(e){if(e.target&&e.target.id==='sp-settings')setTimeout(paint,50);});
+  window.INK_IA_SYNC={push:push,sync:sync};
+})();
+</script>
 <style id="ink-skin">
 /* ══════════════════════════════════════════════════════════════════
    INKBOT · DISEÑO «FLASH MODERNO»
@@ -5837,7 +5879,8 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .aj-l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut2)}
 .aj-in{border-radius:12px;border:2px solid var(--b2);background:var(--bg);color:var(--k-cream);padding:11px 12px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none}
 .aj-in:focus{border-color:var(--k-amber)}
-.aj-note{font-size:11.5px;color:var(--mut)}
+.aj-note{font-size:11.5px;color:var(--mut);line-height:1.45}
+.aj-note b{color:var(--k-cream);font-weight:600}
 .appicon-opts{display:flex;gap:10px}
 .appicon-opts button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:14px;background:var(--bg);border:2px solid var(--b2);color:var(--k-cream);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer}
 .appicon-opts button img{width:54px;height:54px;border-radius:12px}
