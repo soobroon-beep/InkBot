@@ -2430,8 +2430,8 @@ var INKAI=(function(){
       models:['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite'],
       help:'Recomendada para INKBOT: la que mejor sabe historia, culturas y símbolos, con muy buen español. Llave GRATIS y sin tarjeta en aistudio.google.com/apikey → «Create API key».'},
     groq:{label:'Groq',short:'GROQ',key:true,keyUrl:'https://console.groq.com/keys',keyPh:'Llave de Groq · gsk_…',url:'https://api.groq.com/openai/v1/chat/completions',
-      models:['openai/gpt-oss-120b','llama-3.3-70b-versatile'],
-      help:'La más rápida: responde en 1-3 segundos con GPT-OSS 120B (modelo abierto grande). Llave GRATIS en console.groq.com/keys.'},
+      models:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b','llama-3.1-8b-instant'],
+      help:'La más rápida: responde en 1-3 segundos con GPT-OSS 120B (y Llama 3.3 70B de respaldo). Llave GRATIS en console.groq.com/keys. Se guarda en tu cuenta.'},
     openrouter:{label:'OpenRouter',short:'OPENROUTER',key:true,keyUrl:'https://openrouter.ai/keys',keyPh:'Llave de OpenRouter · sk-or-…',url:'https://openrouter.ai/api/v1/chat/completions',modelsUrl:'https://openrouter.ai/api/v1/models',
       models:['deepseek/deepseek-chat-v3.1:free','meta-llama/llama-3.3-70b-instruct:free','openai/gpt-oss-120b:free'],
       help:'Elige sola los mejores modelos gratis («:free»: DeepSeek, Llama, Qwen…). Llave gratis en openrouter.ai/keys. Si quieres, fija un modelo abajo.'},
@@ -2482,6 +2482,7 @@ var INKAI=(function(){
     if(r.status===401||r.status===403||(r.status===400&&/api[_ ]?key|API_KEY_INVALID|invalid.{0,20}key/i.test(tx)))return err('La llave de '+label+' no es válida.','auth');
     if(r.status===429||(r.status===402&&/FREE_LIMIT|limit|every\s+\d+\s*s/i.test(tx))){var e=err('Límite de '+label+' alcanzado.','rate');e.wait=retrySecs(tx);return e;}
     if(r.status===402)return err(label+': la llave se quedó sin saldo.','auth');
+    if(r.status===413||/request too large|tokens per minute|TPM/i.test(tx)&&r.status!==429)return err(label+': el pedido es muy grande para el límite gratis de ese modelo.','model');
     if(r.status===404||/model.{0,30}(not found|does not exist|not supported|decommission)|model_not_found|no endpoints found/i.test(tx))return err(label+': modelo no disponible.','model');
     return err(label+' · error '+r.status+' '+tx.slice(0,140),r.status>=500?'server':'model');
   }
@@ -2493,7 +2494,9 @@ var INKAI=(function(){
     var h={'Content-Type':'application/json'};if(key)h.Authorization='Bearer '+key;Object.assign(h,extraH||{});
     var reasoning=/gpt-oss|openai-fast|deepseek-r1|qwq|reason|think/i.test(model);
     var want=Math.max(o.maxTokens||800,800);
-    var body={model:model,messages:messages,temperature:o.temperature==null?.8:o.temperature,max_tokens:reasoning?Math.max(want*2,3000):want};
+    // Groq gratis cuenta max_tokens contra su límite por minuto (8k en GPT-OSS): se pide solo lo necesario
+    var cap=label==='Groq'?want+700:Math.max(want*2,3000);
+    var body={model:model,messages:messages,temperature:o.temperature==null?.8:o.temperature,max_tokens:reasoning?cap:want};
     if(/gpt-oss|openai-fast/i.test(model))body.reasoning_effort='low';
     Object.assign(body,extraBody||{});
     return tfetch(url,{method:'POST',headers:h,body:JSON.stringify(body)},o.timeout||90000,o.signal).then(function(r){
@@ -2737,13 +2740,13 @@ var INKAI=(function(){
       if(Date.now()<l7Off)throw e1;
       return runLLM7(messages,o).catch(function(e){l7Off=Date.now()+(e.kind==='rate'?90000:10*60000);throw e;});
     }).catch(function(e){
-      lastWarn='Las IAs rápidas gratis no respondieron ('+e.message+') · usando la IA abierta (más lenta).';
+      lastWarn=(lastWarn?lastWarn+' ':'')+'Las IAs rápidas gratis no respondieron ('+e.message+') · usando la IA abierta (más lenta).';
       return runPollinations(messages,o);
     });
   }
   function runProvider(p,prompt,messages,o){
     if(p==='gemini'){if(!keyOf('gemini'))return Promise.reject(err('Falta la llave de Gemini.','auth'));return tryModels(modelsFor('gemini'),function(m){return gemCall(m,prompt,o);},'Gemini',2).then(function(t){lastSource='Gemini';return t;});}
-    if(p==='groq'){if(!keyOf('groq'))return Promise.reject(err('Falta la llave de Groq.','auth'));return tryModels(modelsFor('groq'),function(m){return oaCall(PROV.groq.url,keyOf('groq'),m,messages,o,null,'Groq');},'Groq',2).then(function(t){lastSource='Groq';return t;});}
+    if(p==='groq'){if(!keyOf('groq'))return Promise.reject(err('Falta la llave de Groq.','auth'));return tryModels(modelsFor('groq'),function(m){return oaCall(PROV.groq.url,keyOf('groq'),m,messages,o,null,'Groq');},'Groq',0).then(function(t){lastSource='Groq';return t;});}
     if(p==='openrouter'){if(!keyOf('openrouter'))return Promise.reject(err('Falta la llave de OpenRouter.','auth'));return orModels().then(function(list){return tryModels(list,function(m){return oaCall(PROV.openrouter.url,keyOf('openrouter'),m,messages,o,{'HTTP-Referer':location.origin&&location.origin!=='null'?location.origin:'https://github.com/soobroon-beep/InkBot','X-Title':'INKBOT PRO'},'OpenRouter');},'OpenRouter',2);}).then(function(t){lastSource='OpenRouter';return t;});}
     if(p==='custom')return customCall(messages,o).then(function(t){lastSource='Tu IA';return t;});
     if(p==='pollinations')return runPollinations(messages,o);
@@ -2811,8 +2814,16 @@ var INKAI=(function(){
 
   // Prueba rápida desde el inicio
   function test(){
-    var t0=Date.now();
-    return chat('Escribe UNA sola oración con un dato curioso y verídico sobre la historia del tatuaje. Solo la oración.',{maxTokens:200,temperature:.7})
+    var t0=Date.now(),p=cfg.provider,q='Escribe UNA sola oración con un dato curioso y verídico sobre la historia del tatuaje. Solo la oración.';
+    var o={maxTokens:200,temperature:.7,timeout:30000};
+    var messages=[{role:'system',content:SYSTEM},{role:'user',content:q}];
+    // Con una IA propia se prueba solo esa (sin pasarse a las gratis), para que veas su error real
+    var run=(p==='auto'||p==='pollinations')?chat(q,o):runProvider(p,q,messages,o).then(function(t){lastWarn='';status();return t;},function(e){
+      var m=e.message||'No respondió';
+      if(e.kind==='network')m=PROV[p].label+': no se pudo conectar (revisa tu internet o que la llave esté completa).';
+      lastWarn='';status();throw err(m,e.kind);
+    });
+    return run
       .then(function(tx){return {text:tx,ms:Date.now()-t0,source:lastSource,model:lastModel};});
   }
   function srcLabel(){return lastSource||(cfg.provider==='auto'?'GRATIS':PROV[cfg.provider].short);}
