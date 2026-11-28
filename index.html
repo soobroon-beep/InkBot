@@ -419,6 +419,14 @@ transition:transform .15s;
 .d-btn-regen-d:hover{border-color:#E8720C;color:#E8720C}
 .d-st-d{font-size:10px;color:#505050;font-family:'Space Mono',monospace;text-align:center;min-height:14px;padding:3px 0}
 .d-st-d.ok{color:#1D9E75}.d-st-d.err{color:#CC0000}.d-st-d.ld{color:#E8720C}
+/* selector de 2 versiones (A / B) */
+.pick2{display:none;gap:6px;width:270px;max-width:100%;margin:0 auto 8px;box-sizing:border-box}
+.pick2.on{display:flex}
+.pick2 button{flex:1;min-width:0;text-align:left;padding:7px 8px;background:rgba(255,255,255,.03);border:1px solid #2a2a2a;color:#9a948c;font-family:'Space Mono',monospace;font-size:9px;line-height:1.35;cursor:pointer;border-radius:3px;transition:all .15s}
+.pick2 button b{display:block;font-size:11px;letter-spacing:2px;color:#f0ebe3;margin-bottom:2px}
+.pick2 button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick2 button.sel{border-color:#CC0000;color:#f0ebe3;background:rgba(204,0,0,.12)}
+.pick2-d button.sel{border-color:#E8720C;background:rgba(232,114,12,.12)}
 /* campo tema dict — compacto */
 .d-tema-wrap{padding:10px 12px;border-bottom:1px solid #1c1c1c;box-sizing:border-box}
 .d-tema-label{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;color:#E8720C;margin-bottom:6px;display:flex;align-items:center;gap:5px}
@@ -654,6 +662,7 @@ transition:transform .15s;
 
   <!-- MAIN: preview -->
   <div class="d-main">
+    <div class="pick2 pick2-d" id="d-pick"></div>
     <div class="d-sf" id="d-sf">
       <canvas class="d-cbg" id="d-cv"></canvas>
       <svg class="d-svg-dec" id="d-svg" viewBox="0 0 270 480" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -858,6 +867,7 @@ transition:transform .15s;
 <div class="main">
   <div class="pane active" id="pane-story">
     <div class="prev">
+      <div class="pick2" id="s-pick"></div>
       <div class="sf" id="sf">
         <canvas class="cbg" id="cv"></canvas>
         <svg class="asian-svg" id="asian-svg" viewBox="0 0 270 480" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -1270,6 +1280,20 @@ function flattenDisliked(dislikedObj){
   return arr;
 }
 window.normalizeTxt=normalizeTxt;window.textSimilarity=textSimilarity;window.isTooSimilarToAny=isTooSimilarToAny;window.flattenDisliked=flattenDisliked;
+
+// ── PICK: botones «A / B» para elegir entre las 2 versiones de un mismo tema ──
+var PICK={show:function(id,vs,label,onPick){
+  var el=document.getElementById(id);if(!el)return;el.innerHTML='';
+  if(vs.length<2){el.classList.remove('on');onPick(vs[0],0);return;}
+  vs.forEach(function(v,i){
+    var b=document.createElement('button');b.type='button';
+    b.innerHTML='<b>'+'AB'[i]+'</b><span></span>';b.querySelector('span').textContent=String(label(v)||'').trim()||('Versión '+'AB'[i]);
+    b.addEventListener('click',function(){el.querySelectorAll('button').forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');onPick(v,i);});
+    el.appendChild(b);
+  });
+  el.classList.add('on');el.querySelector('button').click();
+},hide:function(id){var el=document.getElementById(id);if(el){el.classList.remove('on');el.innerHTML='';}}};
+window.PICK=PICK;
 
 // ── TEMA: que lo que pidas sea DE VERDAD el tema (no solo la palabra) ─────────
 // Biblioteca de ideas auténticas por cultura/fecha → la IA elige símbolos que SÍ pertenecen al tema.
@@ -1840,49 +1864,71 @@ function storyAccept(c){
 }
 function refillStories(){
   var k=storyKey(),type=selType;
-  return IDEAS.refill(k,function(){return buildPrompt(type,'','',STORY_BATCH,IDEAS.bodies(k));},{maxTokens:2200});
+  // Una llamada = 1 idea en 2 versiones (A/B). Corto = rápido.
+  return IDEAS.refill(k,function(){return buildPrompt(type,'','',1,IDEAS.bodies(k),true);},{maxTokens:1100});
+}
+// Acepta un par: se queda con las versiones buenas (si una sale mal, se muestra solo la otra)
+function storyPairAccept(x){
+  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(y);});
+  if(!vs.length)return false;
+  vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
 function storyBankLabel(){
   var n=IDEAS.count(storyKey());
   return n?' · 🔋 '+n+' lista'+(n>1?'s':''):(IDEAS.busy(storyKey())?' · preparando más…':'');
 }
 function prefetchStories(){
-  if(IDEAS.count(storyKey())<3&&!IDEAS.busy(storyKey()))refillStories().catch(function(){});
+  if(IDEAS.count(storyKey())<1&&!IDEAS.busy(storyKey()))refillStories().catch(function(){});
 }
 window.prefetchStories=prefetchStories;
 function genStory(){
   var handle=document.getElementById('handle').value||'@v.sobrontt';
   resetFeedbackBar();
   var k=storyKey();
-  var c=IDEAS.take(k,storyAccept);
-  if(c){showStory(c,handle);prefetchStories();return;}
-  // Banco vacío: espera una tanda (solo esta vez) y muestra la primera
-  document.getElementById('btn-gen').disabled=true;setSt('st-gen','Preparando '+STORY_BATCH+' ideas de una vez…','ld');document.getElementById('sloader').style.display='flex';
+  var c=IDEAS.take(k,storyPairAccept);
+  if(c){showStoryPair(c,handle);prefetchStories();return;}
+  // Banco vacío: espera una tanda (solo esta vez)
+  document.getElementById('btn-gen').disabled=true;setSt('st-gen','⚡ Creando 2 versiones…','ld');document.getElementById('sloader').style.display='flex';
   function attempt(tries){
     return refillStories().then(function(){
-      var x=IDEAS.take(k,storyAccept);
+      var x=IDEAS.take(k,storyPairAccept);
       if(!x&&tries>0)return attempt(tries-1);
       if(!x)throw new Error('La IA repitió temas que ya rechazaste. Intenta de nuevo.');
       return x;
     });
   }
-  attempt(1).then(function(x){showStory(x,handle);prefetchStories();})
+  attempt(2).then(function(x){showStoryPair(x,handle);prefetchStories();})
     .catch(function(e){setSt('st-gen','Error: '+(e.message||'Intenta'),'err');})
     .finally(function(){document.getElementById('sloader').style.display='none';document.getElementById('btn-gen').disabled=false;});
 }
-function showStory(c,handle){
+// Muestra las 2 versiones: arriba eliges A o B y la que elijas es la que se descarga
+function showStoryPair(x,handle){
+  var vs=(x.v&&x.v.length?x.v:[x]),pid='p'+Date.now();
+  var t0=selType==='random'?((x.tipo&&typeMap[x.tipo])?x.tipo:'dato'):selType;
+  if(!feedbackMem.recentBodies)feedbackMem.recentBodies=[];
+  vs.forEach(function(y){feedbackMem.recentBodies.push({type:t0,body:y.body||''});});
+  if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
+  PICK.show('s-pick',vs,function(y){return (y.title1||'')+' '+(y.title2||'');},function(y,i){
+    if(!y.tipo)y.tipo=x.tipo;showStory(y,handle,{pair:pid,version:i});
+  });
+}
+function showStory(c,handle,o){
+  o=o||{};
   var actualType=selType;
   if(actualType==='random')actualType=(c.tipo&&typeMap[c.tipo])?c.tipo:'dato';
   delete c.tipo;
   (function(){
-    currentStory=c;renderStoryDOM(c,handle);
-    if(!feedbackMem.recentBodies)feedbackMem.recentBodies=[];
-    feedbackMem.recentBodies.push({type:actualType,body:c.body||''});
-    if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
-    // Save the actualType in the bank entry so future feedback maps correctly
-    bank.unshift({id:Date.now(),type:actualType,content:c,date:new Date().toLocaleDateString('es-MX'),handle:handle,bg:selBg});
+    currentStory=c;renderStoryDOM(c,handle);resetFeedbackBar();
+    if(!o.pair){
+      if(!feedbackMem.recentBodies)feedbackMem.recentBodies=[];
+      feedbackMem.recentBodies.push({type:actualType,body:c.body||''});
+      if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
+    }
+    // En el banco queda la versión que elegiste (si cambias de A a B, se reemplaza)
+    if(o.pair&&bank[0]&&bank[0].pair===o.pair){bank[0].content=c;}
+    else bank.unshift({id:Date.now(),type:actualType,content:c,date:new Date().toLocaleDateString('es-MX'),handle:handle,bg:selBg,pair:o.pair});
     if(bank.length>200)bank=bank.slice(0,200);save();renderBank();
-    setSt('st-gen','✓ Lista — dale 👍 o 👎 abajo'+storyBankLabel(),'ok');
+    setSt('st-gen',(o.pair?'✓ Versión '+'AB'[o.version||0]+' · toca A o B arriba para comparar':'✓ Lista — dale 👍 o 👎 abajo')+storyBankLabel(),'ok');
     document.getElementById('btn-regen').style.display='block';document.getElementById('dl-btn-area').style.display='flex';
     // Track the actual type used so feedback works correctly
     window._lastUsedType=actualType;
@@ -1902,9 +1948,9 @@ function storyTypePool(){
 }
 // Con tema, la lista de ejemplos del tipo (Quetzalcóatl, samuráis, Ötzi…) jalaba a la IA fuera del tema
 function typeDesc(t){return (window._inkbotTema||'').trim()?TEMA.shortType(typeMap[t]):typeMap[t];}
-function buildPrompt(type,handle,ctxTxt,n,pendingBodies){
+function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
   n=n||1;
-  if(n>1){
+  if(n>1||pairs){
     // Varias historias en una sola llamada
     var all=storyTypePool(),types=[];
     if(type==='random'){
@@ -1922,8 +1968,11 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies){
     var pend=(pendingBodies||[]).slice(-14);
     var pendB=pend.length?'\n\nYA TIENES PREPARADAS ESTAS (no repitas nada parecido):\n'+pend.map(function(b){return '- '+b;}).join('\n'):'';
     return head+temas+rest+pendB
-      +'\n\nGENERA '+n+' HISTORIAS DISTINTAS ENTRE SÍ ('+((window._inkbotTema||'').trim()?'TODAS de verdad sobre '+window._inkbotTema.trim()+', cada una con otro símbolo, personaje, época o emoción DENTRO de ese tema':'diferente dato, cultura, época, personaje y emoción cada una')+'). Revisa que cada dato sea verídico antes de escribirlo.'
-      +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"la clave entre corchetes de su tema base","eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas con datos concretos. Máximo 160 caracteres.","cta":"llamada a acción corta con emoji, orientada al cliente"}, … '+n+' en total]}';
+      +(pairs
+        ?'\n\nGENERA '+n+' IDEA'+(n>1?'S DISTINTAS':'')+' y escribe CADA UNA en 2 VERSIONES (A y B) sobre EXACTAMENTE el mismo tema, dato y personaje, para que el usuario elija la que mejor se vea en la historia: la A directa y contundente; la B más narrativa o intrigante. Distinto título, gancho, orden y redacción; los mismos datos verídicos.'+((window._inkbotTema||'').trim()?' Todo sobre '+window._inkbotTema.trim()+'.':'')+' Revisa que cada dato sea verídico antes de escribirlo.'
+          +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"la clave entre corchetes de su tema base","v":[{"eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas con datos concretos. Máximo 160 caracteres.","cta":"llamada a acción corta con emoji, orientada al cliente"},{…versión B con las mismas claves…}]}]}'
+        :'\n\nGENERA '+n+' HISTORIAS DISTINTAS ENTRE SÍ ('+((window._inkbotTema||'').trim()?'TODAS de verdad sobre '+window._inkbotTema.trim()+', cada una con otro símbolo, personaje, época o emoción DENTRO de ese tema':'diferente dato, cultura, época, personaje y emoción cada una')+'). Revisa que cada dato sea verídico antes de escribirlo.'
+      +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"la clave entre corchetes de su tema base","eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas con datos concretos. Máximo 160 caracteres.","cta":"llamada a acción corta con emoji, orientada al cliente"}, … '+n+' en total]}');
   }
   // ── RANDOM: si el usuario eligió "random", escoge un tipo real al azar
   // que NO haya sido usado recientemente para garantizar variedad real
@@ -1957,7 +2006,7 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies){
   var globalDisliked=flattenDisliked(feedbackMem.dislikedBodies);
   if(globalDisliked.length){
     learnBlock+='\n\nEL USUARIO YA RECHAZÓ ESTOS TEMAS/ÁNGULOS EN CUALQUIER CATEGORÍA (PROHIBICIÓN ABSOLUTA — ni con otras palabras, ni adaptado, ni parecido):\n';
-    globalDisliked.slice(-30).forEach(function(b){learnBlock+='- '+b+'\n';});
+    globalDisliked.slice(-12).forEach(function(b){learnBlock+='- '+b+'\n';});
   }
   var cansa=TEMA.overused(globalRecent,_tema,3);
   if(cansa.length)learnBlock+='\n\nPALABRAS QUE YA SE REPITIERON DEMASIADO (no las uses como protagonista): '+cansa.join(', ')+'\n';
@@ -2307,7 +2356,7 @@ var INKAI=(function(){
   // ── Proveedores disponibles ──
   var PROV={
     auto:{label:'Automática gratis',short:'GRATIS',
-      help:'No tienes que configurar nada ni crear cuentas: usa IA gratis sin llave y sin ventanas (LLM7, rápida; si falla, la IA abierta de Pollinations). Además InkBot prepara varias ideas por adelantado, así que «otra» sale al instante.'},
+      help:'No tienes que configurar nada ni crear cuentas: pregunta A LA VEZ a dos IAs gratis sin llave ni ventanas (Kilo Gateway y OVHcloud: Llama 3.3 70B, Qwen…) y usa la que conteste primero. Si fallan: LLM7 y luego Pollinations. Cada pedido te da 2 versiones para elegir y deja otras 2 listas.'},
     gemini:{label:'Google Gemini',short:'GEMINI',key:true,keyUrl:'https://aistudio.google.com/apikey',keyPh:'Llave de Gemini · AIza…',
       models:['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite'],
       help:'Recomendada para INKBOT: la que mejor sabe historia, culturas y símbolos, con muy buen español. Llave GRATIS y sin tarjeta en aistudio.google.com/apikey → «Create API key».'},
@@ -2348,8 +2397,9 @@ var INKAI=(function(){
   function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
   function err(msg,kind){var e=new Error(msg);e.kind=kind||'other';return e;}
   function clean(tx){return String(tx||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();}
-  function tfetch(url,opts,ms){
+  function tfetch(url,opts,ms,ext){
     var ctl=new AbortController(),t=setTimeout(function(){ctl.abort();},ms||60000);
+    if(ext){if(ext.aborted)ctl.abort();else ext.addEventListener('abort',function(){ctl.abort();});}
     return fetch(url,Object.assign({},opts,{signal:ctl.signal}))
       .catch(function(e){var ab=e&&e.name==='AbortError';throw err(ab?'La IA tardó demasiado':'Sin conexión con la IA. Revisa tu internet.',ab?'abort':'network');})
       .finally(function(){clearTimeout(t);});
@@ -2377,7 +2427,7 @@ var INKAI=(function(){
     var body={model:model,messages:messages,temperature:o.temperature==null?.8:o.temperature,max_tokens:reasoning?Math.max(want*2,3000):want};
     if(/gpt-oss|openai-fast/i.test(model))body.reasoning_effort='low';
     Object.assign(body,extraBody||{});
-    return tfetch(url,{method:'POST',headers:h,body:JSON.stringify(body)},o.timeout||90000).then(function(r){
+    return tfetch(url,{method:'POST',headers:h,body:JSON.stringify(body)},o.timeout||90000,o.signal).then(function(r){
       return r.text().then(function(raw){
         if(!r.ok)throw httpErr(r,raw,label);
         var tx;try{tx=textOf(JSON.parse(raw));}catch(e){tx=raw;}
@@ -2521,7 +2571,7 @@ var INKAI=(function(){
 
   // Prueba modelos en orden; en límite corto espera y reintenta el mismo
   function tryModels(list,fn,label,maxRate){
-    var i=0,last=null,rateTries=0;maxRate=maxRate||1;
+    var i=0,last=null,rateTries=0;maxRate=maxRate==null?1:maxRate;
     function attempt(m){
       return fn(m).then(function(tx){lastModel=m;return tx;}).catch(function(e){
         last=e;
@@ -2560,13 +2610,65 @@ var INKAI=(function(){
     }).then(function(t){lastSource='LLM7';return t;});
   }
 
-  // Cadena gratis automática: LLM7 (rápida, sin cuenta) → Pollinations (IA abierta, 1 cada 45 s)
+  // ── KILO GATEWAY: IA gratis sin cuenta ni llave (≈200 respuestas por hora) ──
+  var KILO_URLS=['https://api.kilo.ai/api/gateway','https://ai-gateway.kilo.ai/api/v1'];
+  var KILO_FALLBACK=['kilo-auto/free','nvidia/nemotron-3.5-lightning:free','openrouter/free'];
+  var kiloCache=null,kiloBase=0,kiloOff=0;
+  function kiloModels(){
+    if(kiloCache)return Promise.resolve(kiloCache);
+    return tfetch(KILO_URLS[kiloBase]+'/models',{},7000).then(function(r){return r.ok?r.json():{data:[]};}).then(function(j){
+      var arr=(j&&j.data)||(Array.isArray(j)?j:[]);
+      function free(m){var pr=m.pricing||{};return /:free$|\/free$/.test(m.id)||(pr.prompt!=null&&+pr.prompt===0&&+pr.completion===0);}
+      function sc(id){return (/lightning|flash|fast|turbo/i.test(id)?60:0)+(/kilo-auto\/free/i.test(id)?50:0)+(/glm|minimax|kimi|deepseek|qwen|llama-3\.3|gpt-oss-120b/i.test(id)?40:0)-(/nano|omni|vl\b|vision|embed|coder|codestral|reason|think|r1\b/i.test(id)?60:0);}
+      var list=arr.filter(function(m){return m&&m.id&&free(m);}).map(function(m){return m.id;}).sort(function(a,b){return sc(b)-sc(a);}).slice(0,3);
+      kiloCache=list.length?list:KILO_FALLBACK.slice();return kiloCache;
+    }).catch(function(){return KILO_FALLBACK.slice();});
+  }
+  function runKilo(messages,o){
+    if(Date.now()<kiloOff)return Promise.reject(err('Kilo en pausa','rate'));
+    return kiloModels().then(function(list){
+      return tryModels(list,function(m){
+        return oaCall(KILO_URLS[kiloBase]+'/chat/completions','',m,messages,o,null,'Kilo').catch(function(e){
+          // si la dirección principal falla por red, prueba la otra una vez
+          if(e.kind==='network'&&kiloBase===0){kiloBase=1;kiloCache=null;return oaCall(KILO_URLS[1]+'/chat/completions','',m,messages,o,null,'Kilo');}
+          throw e;
+        });
+      },'Kilo',0);
+    }).then(function(t){lastSource='Kilo';return t;},function(e){if(e.kind==='rate')kiloOff=Date.now()+5*60000;throw e;});
+  }
+  // ── OVHcloud AI Endpoints: modelos abiertos grandes sin cuenta (2 por minuto por modelo → se turnan) ──
+  var OVH_URL='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+  var OVH_MODELS=['Meta-Llama-3_3-70B-Instruct','Qwen3.6-27B','Qwen3.8-27B','gpt-oss-120b'],ovhUsed={},ovhBad={};
+  function runOVH(messages,o){
+    var now=Date.now();
+    var list=OVH_MODELS.filter(function(m){return !(ovhBad[m]>now);}).sort(function(a,b){return (ovhUsed[a]||0)-(ovhUsed[b]||0);});
+    if(!list.length)return Promise.reject(err('OVH en pausa','rate'));
+    return tryModels(list.slice(0,2),function(m){
+      ovhUsed[m]=Date.now();
+      return oaCall(OVH_URL,'',m,messages,o,null,'OVH').catch(function(e){ovhBad[m]=Date.now()+(e.kind==='rate'?31000:(e.kind==='model'?3600000:60000));throw e;});
+    },'OVH',0).then(function(t){lastSource='OVH';return t;});
+  }
+  // Carrera: pregunta a las IAs gratis A LA VEZ y se queda con la primera que contesta bien
+  function race(messages,o){
+    var ctl=new AbortController(),oo=Object.assign({},o,{signal:ctl.signal,timeout:Math.min(o.timeout||40000,40000)});
+    var runners=[runKilo,runOVH].map(function(fn){return fn(messages,oo);});
+    return new Promise(function(res,rej){
+      var left=runners.length,last=null;
+      runners.forEach(function(p){
+        p.then(function(t){ctl.abort();res(t);},function(e){last=e;if(--left===0)rej(last);});
+      });
+    });
+  }
+
+  // Cadena gratis automática: carrera Kilo + OVH (rápidas, sin cuenta) → LLM7 → Pollinations (1 cada 45 s)
   // Nunca abre ventanas ni pide inicio de sesión.
   function runAuto(messages,o){
-    if(Date.now()<l7Off)return runPollinations(messages,o);
-    return runLLM7(messages,o).catch(function(e){
-      l7Off=Date.now()+(e.kind==='rate'?90000:10*60000);
-      lastWarn='IA rápida gratis no respondió ('+e.message+') · usando la IA abierta (más lenta) unos minutos.';
+    setLoading('⚡ Preguntando a la IA gratis más rápida…');
+    return race(messages,o).catch(function(e1){
+      if(Date.now()<l7Off)throw e1;
+      return runLLM7(messages,o).catch(function(e){l7Off=Date.now()+(e.kind==='rate'?90000:10*60000);throw e;});
+    }).catch(function(e){
+      lastWarn='Las IAs rápidas gratis no respondieron ('+e.message+') · usando la IA abierta (más lenta).';
       return runPollinations(messages,o);
     });
   }
@@ -2612,7 +2714,8 @@ var INKAI=(function(){
     }).catch(function(e){if((e.kind==='format'||e.kind==='server')&&tries<3)return go();throw e;});}
     return go().then(function(obj){
       // La revisión duplica el tiempo: se salta con la IA abierta lenta (45 s por respuesta)
-      if(o.verify===false||(lastSource==='Pollinations'&&!polKey()))return obj;
+      // Con la IA gratis automática la revisión se hace dentro del mismo pedido (una sola llamada = el doble de rápido)
+      if(o.verify===false||cfg.provider==='auto'||(lastSource==='Pollinations'&&!polKey()))return obj;
       return verify(prompt,obj,o);
     });
   }
@@ -2676,6 +2779,8 @@ var IDEAS=(function(){
     if(inflight[key])return inflight[key];
     var p=INKAI.json(promptFn(),{maxTokens:(o&&o.maxTokens)||2000,temperature:.9}).then(function(obj){
       var arr=Array.isArray(obj&&obj.ideas)?obj.ideas:Array.isArray(obj&&obj.historias)?obj.historias:[];
+      // Pares de versiones {tipo, v:[A,B]}: el par se guarda junto y se filtra por su versión A
+      arr=arr.map(function(x){if(x&&Array.isArray(x.v)){x.v=x.v.filter(function(y){return y&&typeof y==='object'&&String(y.body||'').trim();});if(x.v.length)x.body=x.v[0].body;}return x;});
       arr=arr.filter(function(x){return x&&typeof x==='object'&&String(x.body||'').trim();});
       if(!arr.length&&obj&&obj.body)arr=[obj];
       var have=bodies(key);
@@ -2987,7 +3092,7 @@ function buildDictPrompt(type){
   var dis=(dFB.disliked[type]||[]).slice(-15);
   if(dis.length){anti+='\n\nMARCADOS REPETITIVOS (evitar):\n';dis.forEach(function(b){anti+='- '+b+'\n';});}
   var globalDis=flattenDisliked(dFB.disliked);
-  if(globalDis.length){anti+='\n\nEL USUARIO YA RECHAZÓ ESTOS DATOS/SIGNIFICADOS EN CUALQUIER SÍMBOLO (PROHIBICIÓN ABSOLUTA — ni con otras palabras, ni adaptado):\n';globalDis.slice(-30).forEach(function(b){anti+='- '+b+'\n';});}
+  if(globalDis.length){anti+='\n\nEL USUARIO YA RECHAZÓ ESTOS DATOS/SIGNIFICADOS EN CUALQUIER SÍMBOLO (PROHIBICIÓN ABSOLUTA — ni con otras palabras, ni adaptado):\n';globalDis.slice(-12).forEach(function(b){anti+='- '+b+'\n';});}
   // Con tema, los ejemplos que gustaron (de otros temas) jalan a la IA fuera del tema: no se mandan
   var liked=tema?[]:(dFB.liked[type]||[]).slice(-3);
   if(liked.length){anti+='\n\nGUSTARON (solo el estilo, contenido diferente):\n';liked.forEach(function(b){anti+='- '+b+'\n';});}
@@ -3067,41 +3172,64 @@ function buildDictBatchPrompt(type,n,pending){
   var body=one.slice(0,a)+lista+one.slice(b,one.indexOf('\n\nResponde SOLO con JSON'));
   var pend=(pending||[]).slice(-12);
   if(pend.length)body+='\n\nYA TIENES PREPARADAS ESTAS (no repitas nada parecido):\n'+pend.map(function(x){return '- '+x;}).join('\n');
-  return body+'\n\nGENERA '+n+' CARDS DISTINTAS ENTRE SÍ'+(tema?', TODAS de verdad sobre '+tema:'')+'. Revisa que cada dato sea verídico antes de escribirlo.'
-    +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"'+(tema?'la clave de su símbolo, o tema':'la clave entre corchetes de su símbolo')+'","eyebrow":"2-3 palabras clasificadoras MAYÚSCULAS","name1":"primera línea del nombre 1-2 palabras","name2":"segunda línea 1-2 palabras (puede vacío)","accent":"UNA palabra del nombre para dorado","nameJp":"nombre japonés si aplica, si no vacío","body":"3 o 4 oraciones con datos reales: origen + significado simbólico profundo + dato cultural o mitológico sorprendente. NUNCA menciones estilos de tatuaje. Entre 280 y 400 caracteres.","cta":"llamada a acción corta con emoji"}, … '+n+' en total]}';
+  var card='{"eyebrow":"2-3 palabras clasificadoras MAYÚSCULAS","name1":"primera línea del nombre 1-2 palabras","name2":"segunda línea 1-2 palabras (puede vacío)","accent":"UNA palabra del nombre para dorado","nameJp":"nombre japonés si aplica, si no vacío","body":"3 o 4 oraciones con datos reales: origen + significado simbólico profundo + dato cultural o mitológico sorprendente. NUNCA menciones estilos de tatuaje. Entre 280 y 400 caracteres.","cta":"llamada a acción corta con emoji"}';
+  return body+'\n\nGENERA '+n+' SÍMBOLO'+(n>1?'S DISTINTOS':'')+(tema?' de verdad de '+tema:'')+' y escribe CADA UNO en 2 VERSIONES de card (A y B) sobre EXACTAMENTE el mismo símbolo, para que el usuario elija la que mejor se vea: la A directa y contundente; la B más narrativa o intrigante. Distinto eyebrow, nombre/acomodo y redacción; los mismos datos verídicos. Revisa que cada dato sea verídico antes de escribirlo.'
+    +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"'+(tema?'la clave de su símbolo, o tema':'la clave entre corchetes de su símbolo')+'","v":['+card+',{…versión B con las mismas claves…}]}]}';
 }
 function refillDict(){
   var k=dictKey(),type=dSelType;
-  return IDEAS.refill(k,function(){return buildDictBatchPrompt(type,DICT_BATCH,IDEAS.bodies(k));},{maxTokens:2600});
+  // Una llamada = 1 símbolo en 2 versiones (A/B)
+  return IDEAS.refill(k,function(){return buildDictBatchPrompt(type,1,IDEAS.bodies(k));},{maxTokens:1400});
 }
-function prefetchDict(){if(IDEAS.count(dictKey())<2&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
+function dictPairAccept(x){
+  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&dictAccept(y);});
+  if(!vs.length)return false;
+  vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
+}
+function prefetchDict(){if(IDEAS.count(dictKey())<1&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
 function genDict(){
   document.getElementById('d-dl-area').classList.remove('show');
   var k=dictKey();
-  var ready=IDEAS.take(k,dictAccept);
-  if(ready){showDict(ready);prefetchDict();return;}
+  var ready=IDEAS.take(k,dictPairAccept);
+  if(ready){showDictPair(ready);prefetchDict();return;}
   document.getElementById('d-loader').classList.add('show');
   document.getElementById('d-btn-regen').style.display='none';
-  setDSt('Preparando '+DICT_BATCH+' cards de una vez…','ld');
+  setDSt('⚡ Creando 2 versiones…','ld');
   function attempt(tries){
     return refillDict().then(function(){
-      var x=IDEAS.take(k,dictAccept);
+      var x=IDEAS.take(k,dictPairAccept);
       if(!x&&tries>0)return attempt(tries-1);
       if(!x)throw new Error('La IA repitió datos que ya rechazaste. Intenta de nuevo.');
       return x;
     });
   }
-  attempt(2).then(function(c){showDict(c);prefetchDict();}).catch(function(e){
+  attempt(2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
     document.getElementById('d-loader').classList.remove('show');
     setDSt('Error: '+(e.message||'Intenta'),'err');
   });
 }
-function showDict(c){
+function dRecord(c){
+  if(!dFB.recent)dFB.recent=[];dFB.recent.push(c.body||'');if(dFB.recent.length>15)dFB.recent=dFB.recent.slice(-15);
+  if(!dFB.recentNames)dFB.recentNames=[];var nm=dCardName(c);if(nm&&dFB.recentNames.indexOf(nm)===-1)dFB.recentNames.push(nm);
+  if(dFB.recentNames.length>25)dFB.recentNames=dFB.recentNames.slice(-25);
+}
+// Muestra las 2 versiones de la card: eliges A o B y esa es la que se descarga
+function showDictPair(x){
+  var vs=(x.v&&x.v.length?x.v:[x]);
+  var t=dSelType==='random'?((x.tipo&&dictTypeMap[x.tipo])?x.tipo:'random'):dSelType;
+  if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);
+  vs.forEach(dRecord);saveDFB();
+  PICK.show('d-pick',vs,function(y){return dCardName(y);},function(y,i){y.tipo=x.tipo;showDict(y,{pair:true,version:i});});
+}
+function showDict(c,o){
+  o=o||{};
   var t=dSelType==='random'?((c.tipo&&dictTypeMap[c.tipo])?c.tipo:'random'):dSelType;
   window._dLastType=t;delete c.tipo;
-  if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);
+  if(!o.pair){if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);}
   (function(){
     dCurrentCard=c;
+    if(o.pair){saveDFB();renderDictCard(c);document.getElementById('d-loader').classList.remove('show');document.getElementById('d-dl-area').classList.add('show');document.getElementById('d-btn-regen').style.display='block';resetDFB();
+      var n0=IDEAS.count(dictKey());setDSt('✓ Versión '+'AB'[o.version||0]+' · toca A o B arriba para comparar'+(n0?' · 🔋 otra lista':''),'ok');return;}
     if(!dFB.recent)dFB.recent=[];
     dFB.recent.push(c.body||'');
     if(dFB.recent.length>15)dFB.recent=dFB.recent.slice(-15);
