@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="INKBOT">
-<meta name="theme-color" content="#CC0000">
+<meta name="theme-color" content="#0c0b0a">
 <link rel="apple-touch-icon" sizes="192x192" href="icon-maskable-192.png">
 <link rel="apple-touch-icon" sizes="512x512" href="icon-maskable-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -39,7 +39,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Serif+JP:wght@900&family=Space+Mono&family=DM+Sans:wght@300;400;500&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Serif+JP:wght@900&family=Space+Mono&family=DM+Sans:wght@300;400;500&family=Cinzel:wght@400;600&family=Pirata+One&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--red:#CC0000;--gold:#E8720C;--bg:#060606;--surf:#0d0d0d;--surf2:#131313;--b1:#1c1c1c;--b2:#252525;--txt:#f0ebe3;--mut:#505050;--mut2:#777}
@@ -205,7 +205,7 @@ overscroll-behavior:contain;
 display:flex;
 flex-direction:column;
 border-right:none;
-border-top:2px solid var(–red);
+border-top:2px solid var(--red);
 transform:translateY(100%);
 transition:transform .28s cubic-bezier(.4,0,.2,1);
 z-index:100;
@@ -229,9 +229,9 @@ box-sizing:border-box;
 .sidebar .sb:last-child{
 position:sticky;
 bottom:0;
-background:var(–surf);
+background:var(--surf);
 z-index:10;
-border-top:1px solid var(–b2);
+border-top:1px solid var(--b2);
 padding-bottom:12px;
 }
 
@@ -241,7 +241,7 @@ display:flex;
 position:fixed;
 bottom:18px;right:18px;
 width:52px;height:52px;
-background:var(–red);
+background:var(--red);
 border:none;border-radius:50%;
 color:#fff;font-size:22px;
 align-items:center;justify-content:center;
@@ -279,7 +279,6 @@ transition:transform .15s;
 .prog-bar-wrap{width:88vw}
 }
 
-<style>
 /* ══ SPLASH ══════════════════════════════════════════════ */
 #splash{position:fixed;inset:0;z-index:99999;background:#060606;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;box-sizing:border-box}
 #splash.hide{display:none!important}
@@ -488,8 +487,11 @@ transition:transform .15s;
 <!-- ═══════════ SPLASH ═══════════ -->
 <div id="splash">
   <div id="splash-inner">
-  <div class="sp-brand">INK<b>BOT</b></div>
-  <div class="sp-tagline">Sistema de contenido · V.SOBRONTT</div>
+  <div class="sp-hero">
+    <div class="sp-orn" aria-hidden="true"><span>✦</span><i></i><span>✦</span><i></i><span>✦</span></div>
+    <div class="sp-brand">Ink<b>Bot</b></div>
+    <div class="sp-ribbon"><span>Sistema de contenido · @v.sobrontt</span></div>
+  </div>
   <div class="sp-api-block sp-hide" id="sp-ai-block">
     <div class="sp-api-label">IA de INKBOT · solo textos de tatuaje</div>
     <div class="sp-api-row">
@@ -516,7 +518,7 @@ transition:transform .15s;
   <div class="sp-cards">
     <div class="sp-card c1" id="sp-inkbot">
       <div class="sp-stripe"></div><div class="sp-card-bg">一</div>
-      <div class="sp-icon">⚡</div>
+      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
       <div class="sp-title">Creación de<br><span>Contenido</span></div>
       <div class="sp-desc">Historias animadas, semana completa, captions. Escribe un tema y toda la generación se orienta a él.</div>
       <div class="sp-list">
@@ -529,7 +531,7 @@ transition:transform .15s;
     </div>
     <div class="sp-card c2" id="sp-dict">
       <div class="sp-stripe"></div><div class="sp-card-bg">二</div>
-      <div class="sp-icon">📖</div>
+      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg></div>
       <div class="sp-title">Diccionario<br><span>Visual</span></div>
       <div class="sp-desc">Cards animadas de significado de símbolos. Sube tu foto y orienta el contenido a cualquier tema.</div>
       <div class="sp-list">
@@ -555,7 +557,7 @@ transition:transform .15s;
     </div>
     <div class="sp-card c4" id="sp-reels">
       <div class="sp-stripe"></div><div class="sp-card-bg">四</div>
-      <div class="sp-icon">🎬</div>
+      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></div>
       <div class="sp-title">Reels<br><span>Virales</span></div>
       <div class="sp-desc">Sube los clips de tu tatuaje y sale el reel editado: cortes al ritmo, gancho viral, voz narrando, caption y día para publicar.</div>
       <div class="sp-list">
@@ -576,6 +578,7 @@ transition:transform .15s;
 <!-- ═══════════ DICCIONARIO VISUAL ═══════════ -->
 <button id="d-mob-toggle" onclick="document.querySelector('.d-sidebar').classList.toggle('d-mob-open');this.textContent=document.querySelector('.d-sidebar').classList.contains('d-mob-open')?'✕':'⚙️'">⚙️</button>
 <div id="dict-app" style="position:relative;height:100vh">
+  <div class="mbar mbar-d" id="mbar-d"><div class="mbar-st" data-mirror="d-st"></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".d-sidebar" data-cls="d-mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="d-btn-gen">⚡ Generar card</button></div></div>
   <!-- Progress overlay dict -->
   <div id="d-prog-overlay" style="position:fixed;inset:0;background:rgba(6,6,6,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999">
     <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:4px;color:#E8720C">GENERANDO VIDEO</div>
@@ -590,7 +593,7 @@ transition:transform .15s;
 
     <!-- TEMA LIBRE -->
     <div class="d-tema-wrap">
-      <div class="d-tema-label">🎨 Tema libre <span class="d-tema-badge">NUEVO</span></div>
+      <div class="d-tema-label">🎨 Tema libre</div>
       <input type="text" class="d-tema-inp" id="d-tema" placeholder="Navidad, Halloween, amor...">
       <div class="d-tema-sugs" id="d-tema-sugs">
         <button class="d-tema-sug" data-tema="">✕ Sin tema</button>
@@ -662,6 +665,7 @@ transition:transform .15s;
 
   <!-- MAIN: preview -->
   <div class="d-main">
+    <div class="d-mtop"><button class="hdr-back" type="button" aria-label="Volver al menú" onclick="document.getElementById('btn-back').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="d-mtop-t"><b>Diccionario</b><small>Visual · significado de símbolos</small></div><span class="d-mtop-k" aria-hidden="true">彫</span></div>
     <div class="pick2 pick2-d" id="d-pick"></div>
     <div class="d-sf" id="d-sf">
       <canvas class="d-cbg" id="d-cv"></canvas>
@@ -724,6 +728,7 @@ transition:transform .15s;
 </div>
 
 <div class="topbar">
+  <button class="hdr-back" type="button" aria-label="Volver al menú" onclick="document.getElementById('btn-back').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="logo-box">IB</div>
   <span class="logo-txt">INKBOT</span><span class="logo-sub">PRO</span>
   <div class="tabs">
@@ -748,6 +753,7 @@ transition:transform .15s;
   <div style="width:100%;font-size:9px;color:#2a6a2a;font-family:'Space Mono',monospace">Necesitas crear credenciales OAuth en console.cloud.google.com → APIs → Drive API → Credenciales</div>
 </div>
 
+<div class="mbar" id="mbar-s"><div class="mbar-st" data-mirror="st-gen"></div><div class="mbar-row"><button type="button" class="mbar-opt" data-drawer=".sidebar" data-cls="mob-open">⚙ Opciones</button><button type="button" class="mbar-gen" data-gen="btn-gen" data-tab="story">⚡ Generar</button></div></div>
 <button id="mob-toggle" style="display:none" onclick="document.querySelector('.sidebar').classList.toggle('mob-open');this.textContent=document.querySelector('.sidebar').classList.contains('mob-open')?'✕':'⚙️'">⚙️</button>
 
 <div class="body">
@@ -843,8 +849,8 @@ transition:transform .15s;
     <div class="st" id="appicon-msg" style="text-align:left;padding:5px 0"></div>
   </div>
   <textarea id="ctx" style="display:none">Japonés neotradicional. Rojo carmesí, negro, dorado, verde jade. 10 años de experiencia. Veracruz, México.</textarea>
-  <div class="sb" style="display:flex;flex-direction:column;gap:7px;padding-bottom:40px">
-    <div class="lbl" style="margin-bottom:4px">🎨 Tema libre <span style="background:#CC0000;color:#fff;font-size:7px;padding:1px 5px;letter-spacing:1px;margin-left:4px">NUEVO</span></div>
+  <div class="sb sb-tema" id="sb-tema" style="display:flex;flex-direction:column;gap:7px">
+    <div class="lbl" style="margin-bottom:4px">🎨 Tema libre </div>
     <input type="text" class="inp" id="inkbot-tema" placeholder="Navidad, Halloween, amor..." style="font-size:11px">
     <div id="inkbot-tema-sugs" style="display:flex;flex-wrap:wrap;gap:3px;margin:-2px 0 2px">
       <button class="btn-ghost" data-tema="" style="padding:3px 7px;font-size:9px;letter-spacing:1px">×</button>
@@ -1282,18 +1288,70 @@ function flattenDisliked(dislikedObj){
 window.normalizeTxt=normalizeTxt;window.textSimilarity=textSimilarity;window.isTooSimilarToAny=isTooSimilarToAny;window.flattenDisliked=flattenDisliked;
 
 // ── PICK: botones «A / B» para elegir entre las 2 versiones de un mismo tema ──
-var PICK={show:function(id,vs,label,onPick){
-  var el=document.getElementById(id);if(!el)return;el.innerHTML='';
-  if(vs.length<2){el.classList.remove('on');onPick(vs[0],0);return;}
-  vs.forEach(function(v,i){
-    var b=document.createElement('button');b.type='button';
-    b.innerHTML='<b>'+'AB'[i]+'</b><span></span>';b.querySelector('span').textContent=String(label(v)||'').trim()||('Versión '+'AB'[i]);
-    b.addEventListener('click',function(){el.querySelectorAll('button').forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');onPick(v,i);});
-    el.appendChild(b);
-  });
-  el.classList.add('on');el.querySelector('button').click();
-},hide:function(id){var el=document.getElementById(id);if(el){el.classList.remove('on');el.innerHTML='';}}};
+// Además APRENDE: la versión que eliges (al descargar, dar 👍 o comparar y pasar a otra)
+// se guarda aquí y se manda al Cerebro de tatuaje con la versión que descartaste.
+var PICK=(function(){
+  var LS='inkbot_choices_v1',st={},mem={};
+  try{mem=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){mem={};}
+  function saveMem(){try{localStorage.setItem(LS,JSON.stringify(mem));}catch(e){}}
+  function txt(v){return [v.title1,v.title2,v.name1,v.name2].filter(Boolean).join(' ').trim();}
+  function show(id,vs,label,onPick,o){
+    o=o||{};
+    var prev=st[id];if(prev&&prev.tapped)commit(id,'comparó y pasó a otra');
+    var el=document.getElementById(id);if(!el)return;el.innerHTML='';
+    st[id]={vs:vs,idx:0,tapped:false,done:false,kind:o.kind||id,tema:o.tema||''};
+    if(vs.length<2){el.classList.remove('on');onPick(vs[0],0);return;}
+    var hd=document.createElement('div');hd.className='pick2-h';hd.textContent='Elige tu versión';el.appendChild(hd);
+    vs.forEach(function(v,i){
+      var b=document.createElement('button');b.type='button';
+      b.innerHTML='<b>'+'AB'[i]+'<i>'+(i?'narrativa':'directa')+'</i></b><span></span>';b.querySelector('span').textContent=String(label(v)||'').trim()||('Versión '+'AB'[i]);
+      b.addEventListener('click',function(ev){
+        el.querySelectorAll('button').forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');
+        var s0=st[id];if(s0){if(ev&&ev.isTrusted&&s0.idx!==i)s0.tapped=true;s0.idx=i;}
+        onPick(v,i);
+      });
+      el.appendChild(b);
+    });
+    el.classList.add('on');el.querySelector('button').click();
+  }
+  // Registra la elección (una vez por par)
+  function commit(id,reason){
+    var s0=st[id];if(!s0||s0.done||s0.vs.length<2)return;s0.done=true;
+    var k=s0.kind,ch=s0.vs[s0.idx],ot=s0.vs[s0.idx?0:1];
+    var m=mem[k]=mem[k]||{A:0,B:0,lenC:0,lenO:0,n:0};
+    m['AB'[s0.idx]]++;m.n++;m.lenC+=String(ch.body||'').length;m.lenO+=String(ot.body||'').length;saveMem();
+    if(window.BRAIN)BRAIN.send({act:'eligió la versión '+'AB'[s0.idx]+(s0.idx?' (narrativa)':' (directa)'),type:k+(s0.tema?' · tema '+s0.tema:''),title:txt(ch),
+      text:'ELEGIDA ('+reason+'): '+txt(ch)+' — '+(ch.body||'')+' ‖ DESCARTADA: '+txt(ot)+' — '+(ot.body||'')});
+  }
+  // Pista de estilo para la IA, aprendida de tus elecciones
+  function hint(k){
+    var m=mem[k];if(!m||m.n<3)return '';
+    var pa=Math.round(100*m.A/m.n),pb=100-pa,out='\n\nASÍ ELIGE EL USUARIO (aprendido de '+m.n+' elecciones entre versión A directa y B narrativa): ';
+    if(pa>=65)out+='prefiere la versión DIRECTA ('+pa+'%): haz la A muy contundente y la B también más directa que antes.';
+    else if(pb>=65)out+='prefiere la versión NARRATIVA ('+pb+'%): haz la B muy narrativa y la A también con algo de historia.';
+    else out+='elige A y B parejo: mantén las dos bien distintas.';
+    var lc=m.lenC/m.n,lo=m.lenO/m.n;
+    if(lc<lo*0.9)out+=' Suele preferir el texto MÁS CORTO.';else if(lc>lo*1.1)out+=' Suele preferir el texto MÁS LARGO y detallado.';
+    return out;
+  }
+  function hide(id){var el=document.getElementById(id);if(el){el.classList.remove('on');el.innerHTML='';}}
+  return {show:show,commit:commit,hint:hint,hide:hide};
+})();
 window.PICK=PICK;
+// Descargar o dar 👍 = elegiste esa versión
+document.addEventListener('click',function(e){
+  var t=e.target&&e.target.closest?e.target:null;if(!t)return;
+  if(t.closest('#btn-dl-png,#btn-dl-mp4,#btn-drive-png,#btn-like'))PICK.commit('s-pick',t.closest('#btn-like')?'le dio 👍':'la descargó');
+  else if(t.closest('#d-btn-dl-png,#d-btn-dl-gold,#d-btn-dl-mp4,#d-btn-like'))PICK.commit('d-pick',t.closest('#d-btn-like')?'le dio 👍':'la descargó');
+},true);
+// Temas que pides → al Cerebro (una vez por tema)
+var TOPIC_SENT={};
+function sendTopic(kind,tema,tipo){
+  tema=String(tema||'').trim();var key=kind+'|'+tema.toLowerCase()+'|'+(tipo||'');
+  if(TOPIC_SENT[key])return;TOPIC_SENT[key]=1;
+  if(window.BRAIN&&(tema||tipo))BRAIN.send({act:'pidió',type:kind,title:(tema?'tema «'+tema+'»':'')+(tipo&&tipo!=='random'?(tema?' · ':'')+'tipo '+tipo:''),text:''});
+}window.sendTopic=sendTopic;
+
 
 // ── TEMA: que lo que pidas sea DE VERDAD el tema (no solo la palabra) ─────────
 // Biblioteca de ideas auténticas por cultura/fecha → la IA elige símbolos que SÍ pertenecen al tema.
@@ -1883,6 +1941,7 @@ function prefetchStories(){
 window.prefetchStories=prefetchStories;
 function genStory(){
   var handle=document.getElementById('handle').value||'@v.sobrontt';
+  sendTopic('historia',window._inkbotTema,selType);
   resetFeedbackBar();
   var k=storyKey();
   var c=IDEAS.take(k,storyPairAccept);
@@ -1910,7 +1969,7 @@ function showStoryPair(x,handle){
   if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
   PICK.show('s-pick',vs,function(y){return (y.title1||'')+' '+(y.title2||'');},function(y,i){
     if(!y.tipo)y.tipo=x.tipo;showStory(y,handle,{pair:pid,version:i});
-  });
+  },{kind:'historia',tema:(window._inkbotTema||'').trim()});
 }
 function showStory(c,handle,o){
   o=o||{};
@@ -1929,7 +1988,7 @@ function showStory(c,handle,o){
     else bank.unshift({id:Date.now(),type:actualType,content:c,date:new Date().toLocaleDateString('es-MX'),handle:handle,bg:selBg,pair:o.pair});
     if(bank.length>200)bank=bank.slice(0,200);save();renderBank();
     setSt('st-gen',(o.pair?'✓ Versión '+'AB'[o.version||0]+' · toca A o B arriba para comparar':'✓ Lista — dale 👍 o 👎 abajo')+storyBankLabel(),'ok');
-    document.getElementById('btn-regen').style.display='block';document.getElementById('dl-btn-area').style.display='flex';
+    document.getElementById('btn-gen').textContent='⚡ OTRA HISTORIA';document.getElementById('dl-btn-area').style.display='flex';
     // Track the actual type used so feedback works correctly
     window._lastUsedType=actualType;
     if(selBg==='photo'&&photos.length){pidx=Math.floor(Math.random()*photos.length);startBg('photo');}
@@ -1969,7 +2028,7 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
     var pendB=pend.length?'\n\nYA TIENES PREPARADAS ESTAS (no repitas nada parecido):\n'+pend.map(function(b){return '- '+b;}).join('\n'):'';
     return head+temas+rest+pendB
       +(pairs
-        ?'\n\nGENERA '+n+' IDEA'+(n>1?'S DISTINTAS':'')+' y escribe CADA UNA en 2 VERSIONES (A y B) sobre EXACTAMENTE el mismo tema, dato y personaje, para que el usuario elija la que mejor se vea en la historia: la A directa y contundente; la B más narrativa o intrigante. Distinto título, gancho, orden y redacción; los mismos datos verídicos.'+((window._inkbotTema||'').trim()?' Todo sobre '+window._inkbotTema.trim()+'.':'')+' Revisa que cada dato sea verídico antes de escribirlo.'
+        ?'\n\nGENERA '+n+' IDEA'+(n>1?'S DISTINTAS':'')+' y escribe CADA UNA en 2 VERSIONES (A y B) sobre EXACTAMENTE el mismo tema, dato y personaje, para que el usuario elija la que mejor se vea en la historia: la A directa y contundente; la B más narrativa o intrigante. Distinto título, gancho, orden y redacción; los mismos datos verídicos.'+((window._inkbotTema||'').trim()?' Todo sobre '+window._inkbotTema.trim()+'.':'')+' Revisa que cada dato sea verídico antes de escribirlo.'+PICK.hint('historia')
           +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"la clave entre corchetes de su tema base","v":[{"eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas con datos concretos. Máximo 160 caracteres.","cta":"llamada a acción corta con emoji, orientada al cliente"},{…versión B con las mismas claves…}]}]}'
         :'\n\nGENERA '+n+' HISTORIAS DISTINTAS ENTRE SÍ ('+((window._inkbotTema||'').trim()?'TODAS de verdad sobre '+window._inkbotTema.trim()+', cada una con otro símbolo, personaje, época o emoción DENTRO de ese tema':'diferente dato, cultura, época, personaje y emoción cada una')+'). Revisa que cada dato sea verídico antes de escribirlo.'
       +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"la clave entre corchetes de su tema base","eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas con datos concretos. Máximo 160 caracteres.","cta":"llamada a acción corta con emoji, orientada al cliente"}, … '+n+' en total]}');
@@ -2944,6 +3003,31 @@ document.getElementById('sp-reels').addEventListener('click',goReels);
 })();
 document.getElementById('sp-ai-toggle').addEventListener('click',function(){var b=document.getElementById('sp-ai-block'),inner=document.getElementById('splash-inner');b.classList.toggle('sp-hide');if(!b.classList.contains('sp-hide')){inner.insertBefore(b,this.nextSibling);b.scrollIntoView({behavior:'smooth',block:'center'});}});
 btnBack.addEventListener('click',goSplash);
+/* ── Barra inferior en celular: ⚙ Opciones + ⚡ Generar, y el estado de la IA siempre a la vista ── */
+(function(){
+  function closeAll(){document.querySelectorAll('.sidebar.mob-open,.d-sidebar.d-mob-open').forEach(function(d){d.classList.remove('mob-open','d-mob-open');});paintOpt();}
+  function paintOpt(){document.querySelectorAll('.mbar-opt').forEach(function(b){var d=document.querySelector(b.getAttribute('data-drawer'));var on=d&&d.classList.contains(b.getAttribute('data-cls'));b.textContent=on?'✕ Cerrar':'⚙ Opciones';b.classList.toggle('on',!!on);});}
+  document.addEventListener('click',function(e){
+    var o=e.target.closest&&e.target.closest('.mbar-opt');
+    if(o){var d=document.querySelector(o.getAttribute('data-drawer'));if(d)d.classList.toggle(o.getAttribute('data-cls'));paintOpt();return;}
+    var g=e.target.closest&&e.target.closest('.mbar-gen');
+    if(g){var tab=g.getAttribute('data-tab');if(tab){var tb=document.querySelector('.tab[data-tab="'+tab+'"]');if(tb&&!tb.classList.contains('active'))tb.click();}
+      closeAll();var t=document.getElementById(g.getAttribute('data-gen'));if(t&&!t.disabled)t.click();return;}
+  });
+  // Copia el texto de estado (Creando…, ✓ Versión A…) a la barra
+  document.querySelectorAll('.mbar-st[data-mirror]').forEach(function(m){
+    var src=document.getElementById(m.getAttribute('data-mirror'));if(!src)return;
+    function cp(){m.textContent=src.textContent;m.className='mbar-st '+(src.className.match(/\b(ok|err|ld)\b/)||[''])[0];}
+    new MutationObserver(cp).observe(src,{childList:true,characterData:true,subtree:true,attributes:true});cp();
+  });
+  // El botón principal cambia de texto: «Generar» → «Otra»
+  [['btn-gen','mbar-s'],['d-btn-gen','mbar-d']].forEach(function(p){
+    var b=document.getElementById(p[0]),mb=document.querySelector('#'+p[1]+' .mbar-gen');if(!b||!mb)return;
+    new MutationObserver(function(){if(/OTRA/.test(b.textContent))mb.textContent=p[0]==='btn-gen'?'⚡ Otra historia':'⚡ Otra card';mb.disabled=b.disabled;}).observe(b,{childList:true,attributes:true});
+  });
+  // La pestaña activa decide si se ve «Generar» (solo en Historia)
+  document.querySelectorAll('.tab[data-tab]').forEach(function(t){t.addEventListener('click',function(){var mb=document.getElementById('mbar-s');if(mb)mb.classList.toggle('mbar-notab',t.getAttribute('data-tab')!=='story');});});
+})();
 
 /* ── Tema Inkbot ── */
 var inkTema=document.getElementById('inkbot-tema');
@@ -3173,7 +3257,7 @@ function buildDictBatchPrompt(type,n,pending){
   var pend=(pending||[]).slice(-12);
   if(pend.length)body+='\n\nYA TIENES PREPARADAS ESTAS (no repitas nada parecido):\n'+pend.map(function(x){return '- '+x;}).join('\n');
   var card='{"eyebrow":"2-3 palabras clasificadoras MAYÚSCULAS","name1":"primera línea del nombre 1-2 palabras","name2":"segunda línea 1-2 palabras (puede vacío)","accent":"UNA palabra del nombre para dorado","nameJp":"nombre japonés si aplica, si no vacío","body":"3 o 4 oraciones con datos reales: origen + significado simbólico profundo + dato cultural o mitológico sorprendente. NUNCA menciones estilos de tatuaje. Entre 280 y 400 caracteres.","cta":"llamada a acción corta con emoji"}';
-  return body+'\n\nGENERA '+n+' SÍMBOLO'+(n>1?'S DISTINTOS':'')+(tema?' de verdad de '+tema:'')+' y escribe CADA UNO en 2 VERSIONES de card (A y B) sobre EXACTAMENTE el mismo símbolo, para que el usuario elija la que mejor se vea: la A directa y contundente; la B más narrativa o intrigante. Distinto eyebrow, nombre/acomodo y redacción; los mismos datos verídicos. Revisa que cada dato sea verídico antes de escribirlo.'
+  return body+'\n\nGENERA '+n+' SÍMBOLO'+(n>1?'S DISTINTOS':'')+(tema?' de verdad de '+tema:'')+' y escribe CADA UNO en 2 VERSIONES de card (A y B) sobre EXACTAMENTE el mismo símbolo, para que el usuario elija la que mejor se vea: la A directa y contundente; la B más narrativa o intrigante. Distinto eyebrow, nombre/acomodo y redacción; los mismos datos verídicos. Revisa que cada dato sea verídico antes de escribirlo.'+PICK.hint('diccionario')
     +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"'+(tema?'la clave de su símbolo, o tema':'la clave entre corchetes de su símbolo')+'","v":['+card+',{…versión B con las mismas claves…}]}]}';
 }
 function refillDict(){
@@ -3188,6 +3272,7 @@ function dictPairAccept(x){
 }
 function prefetchDict(){if(IDEAS.count(dictKey())<1&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
 function genDict(){
+  if(window.sendTopic)sendTopic('diccionario',dTemaInp.value,dSelType);
   document.getElementById('d-dl-area').classList.remove('show');
   var k=dictKey();
   var ready=IDEAS.take(k,dictPairAccept);
@@ -3219,7 +3304,7 @@ function showDictPair(x){
   var t=dSelType==='random'?((x.tipo&&dictTypeMap[x.tipo])?x.tipo:'random'):dSelType;
   if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);
   vs.forEach(dRecord);saveDFB();
-  PICK.show('d-pick',vs,function(y){return dCardName(y);},function(y,i){y.tipo=x.tipo;showDict(y,{pair:true,version:i});});
+  PICK.show('d-pick',vs,function(y){return dCardName(y);},function(y,i){y.tipo=x.tipo;showDict(y,{pair:true,version:i});},{kind:'diccionario',tema:(dTemaInp.value||'').trim()});
 }
 function showDict(c,o){
   o=o||{};
@@ -3228,7 +3313,7 @@ function showDict(c,o){
   if(!o.pair){if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);}
   (function(){
     dCurrentCard=c;
-    if(o.pair){saveDFB();renderDictCard(c);document.getElementById('d-loader').classList.remove('show');document.getElementById('d-dl-area').classList.add('show');document.getElementById('d-btn-regen').style.display='block';resetDFB();
+    if(o.pair){saveDFB();renderDictCard(c);document.getElementById('d-loader').classList.remove('show');document.getElementById('d-dl-area').classList.add('show');document.getElementById('d-btn-gen').textContent='⚡ OTRA CARD';resetDFB();
       var n0=IDEAS.count(dictKey());setDSt('✓ Versión '+'AB'[o.version||0]+' · toca A o B arriba para comparar'+(n0?' · 🔋 otra lista':''),'ok');return;}
     if(!dFB.recent)dFB.recent=[];
     dFB.recent.push(c.body||'');
@@ -3239,7 +3324,7 @@ function showDict(c,o){
     renderDictCard(c);
     document.getElementById('d-loader').classList.remove('show');
     document.getElementById('d-dl-area').classList.add('show');
-    document.getElementById('d-btn-regen').style.display='block';
+    document.getElementById('d-btn-gen').textContent='⚡ OTRA CARD';
     resetDFB();
     var n=IDEAS.count(dictKey());
     setDSt('✓ Lista'+(n?' · 🔋 '+n+' más lista'+(n>1?'s':''):''),'ok');
@@ -5444,6 +5529,215 @@ ES.render=render;
 </script>
 <!-- ══════════ ESTUDIO:FIN ══════════ -->
 <!-- Reels virales: ver reels.js -->
+<style id="ink-skin">
+/* ══════════════════════════════════════════════════════════════════
+   INKBOT · DISEÑO «FLASH MODERNO»
+   Tatuaje tradicional modernizado: negro tinta, crema, contornos firmes,
+   sombras duras tipo sticker y un color de la hoja de flash por módulo:
+   Contenido = rojo · Diccionario = ámbar · Estudio = jade · Reels = azul marinero.
+   Solo cambia la interfaz: las cards e historias que se descargan no cambian.
+   ══════════════════════════════════════════════════════════════════ */
+:root{
+  --red:#E0283E;--gold:#F4A93A;--bg:#0c0b0a;--surf:#141210;--surf2:#1b1815;--b1:#27231f;--b2:#36302a;--txt:#F4EBDD;--mut:#8a8173;--mut2:#b3a999;
+  --k-red:#E0283E;--k-amber:#F4A93A;--k-jade:#22A77E;--k-blue:#3A8DDE;--k-cream:#F4EBDD;--k-ink:#0c0b0a;
+  --k-r:14px;--k-shadow:4px 4px 0 #000;--k-ease:cubic-bezier(.2,.8,.2,1);
+  --k-dots:radial-gradient(rgba(244,235,221,.045) 1px,transparent 1.2px);
+}
+html,body{background:var(--bg)}
+body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+::selection{background:var(--k-red);color:#fff}
+*::-webkit-scrollbar{width:6px;height:6px}*::-webkit-scrollbar-thumb{background:#3a332c;border-radius:6px}*::-webkit-scrollbar-track{background:transparent}
+
+/* ── Fondo con punteado (dotwork) ── */
+#splash,#inkbot-app,#dict-app{background-color:var(--bg)!important;background-image:var(--k-dots)!important;background-size:14px 14px!important}
+
+/* ── El viejo «← Menú» flotante se tapaba con los botones A/B: ahora cada pantalla trae su botón ── */
+#btn-back,#btn-back.show{display:none!important}
+.hdr-back{width:40px;height:40px;flex-shrink:0;border-radius:12px;border:2px solid var(--b2);background:var(--surf2);color:var(--k-cream);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .15s var(--k-ease),border-color .2s,background .2s}
+.hdr-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.hdr-back:active{transform:scale(.92)}
+
+/* ══ PORTADA ═══════════════════════════════════════════════════════ */
+#splash-inner{max-width:680px;margin:0 auto;padding:32px 18px 40px!important;gap:0;justify-content:center}
+.sp-hero{display:flex;flex-direction:column;align-items:center;margin-bottom:22px}
+.sp-orn{display:flex;align-items:center;gap:10px;color:var(--k-amber);font-size:12px;margin-bottom:4px}
+.sp-orn i{display:block;width:34px;height:2px;background:linear-gradient(90deg,transparent,var(--k-cream),transparent);opacity:.35}
+.sp-orn span:nth-child(3){color:var(--k-red);font-size:16px}
+.sp-brand{font-family:'Pirata One','Bebas Neue',serif!important;font-size:68px!important;letter-spacing:2px!important;line-height:1!important;color:var(--k-cream)!important;margin:0!important;text-shadow:3px 3px 0 #000,0 0 30px rgba(224,40,62,.18)}
+.sp-brand b{color:var(--k-red)!important;font-weight:400}
+.sp-ribbon{position:relative;margin-top:8px;background:var(--k-cream);color:var(--k-ink);padding:6px 26px;font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:3px;box-shadow:var(--k-shadow);clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
+.sp-ribbon span{white-space:nowrap}
+.sp-tagline{display:none}
+.sp-cards{gap:14px!important;max-width:640px!important}
+.sp-card{--acc:var(--k-red);background:var(--surf)!important;border:2px solid var(--b2)!important;border-radius:20px!important;box-shadow:5px 5px 0 #000;padding:20px 16px 18px!important;min-height:min(30vh,230px);transition:transform .18s var(--k-ease),box-shadow .18s,border-color .18s!important}
+.sp-card.c1{--acc:var(--k-red)}.sp-card.c2{--acc:var(--k-amber)}.sp-card.c3{--acc:var(--k-jade)}.sp-card.c4{--acc:var(--k-blue)}
+.sp-card:hover,.sp-card:focus-visible{transform:translate(-2px,-2px)!important;border-color:var(--acc)!important;box-shadow:7px 7px 0 var(--acc)!important}
+.sp-card:active{transform:translate(2px,2px)!important;box-shadow:2px 2px 0 #000!important}
+.sp-card .sp-stripe{background:var(--acc)!important;height:6px!important;transform:none!important;border-radius:20px 20px 0 0}
+.sp-card .sp-icon{width:54px;height:54px;border-radius:50%;background:var(--acc);color:#0c0b0a;display:flex;align-items:center;justify-content:center;font-size:26px!important;border:2px solid #000;box-shadow:3px 3px 0 #000;margin-top:4px}
+.sp-card .sp-icon svg{width:26px;height:26px;fill:none;stroke:#0c0b0a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sp-card .sp-title{font-size:24px!important;letter-spacing:2px!important;color:var(--k-cream)!important;margin-top:4px}
+.sp-card .sp-title span{color:var(--acc)!important}
+.sp-card .sp-desc{color:var(--mut2)!important;font-size:12.5px!important;line-height:1.45!important}
+.sp-card .sp-card-bg{color:var(--acc)!important;opacity:.13;font-size:56px!important;top:14px!important;right:14px!important}
+.sp-brain{border:2px solid var(--b2)!important;border-radius:18px!important;background:var(--surf)!important;box-shadow:4px 4px 0 #000;max-width:640px!important;width:100%;margin-top:18px!important}
+.sp-brain b{color:var(--k-amber)!important}
+.sb-btn{border-radius:12px!important;background:var(--k-amber)!important;color:#0c0b0a!important;border:2px solid #000!important;box-shadow:2px 2px 0 #000}
+.sb-btn.gh{background:transparent!important;color:var(--k-amber)!important;border:2px solid var(--b2)!important;box-shadow:none}
+.sp-ai-toggle{border:2px solid var(--b2)!important;border-radius:999px!important;color:var(--mut2)!important;background:var(--surf)!important;padding:9px 18px!important;font-weight:500}
+.sp-api-block{border:2px solid var(--b2)!important;border-radius:18px!important;background:var(--surf)!important;box-shadow:4px 4px 0 #000;max-width:640px!important}
+.sp-api-sel,.sp-api-inp{border-radius:10px!important;border:2px solid var(--b2)!important;background:var(--bg)!important}
+#sp-ai-save{background:var(--k-red)!important;color:#fff!important;border-color:#000!important;font-weight:700;box-shadow:2px 2px 0 #000}
+@media(max-width:500px){
+  .sp-brand{font-size:54px!important}
+  .sp-ribbon{font-size:12px;padding:5px 22px;letter-spacing:2px}
+  .sp-cards{grid-template-columns:1fr 1fr!important;gap:12px!important}
+  .sp-card{min-height:200px;padding:16px 13px 14px!important}
+  .sp-card .sp-title{font-size:20px!important}
+  .sp-card .sp-desc{font-size:11.5px!important;-webkit-line-clamp:3!important}
+}
+
+/* ══ PIEZAS COMUNES (Contenido y Diccionario) ══════════════════════ */
+.sidebar,.d-sidebar{background:var(--surf)!important;border-right:2px solid var(--b1)!important}
+.sb,.d-sb,.d-tema-wrap{border-bottom:1px dashed var(--b1)!important;padding:14px!important}
+.lbl,.d-lbl{font-family:'Bebas Neue',sans-serif!important;font-size:14px!important;letter-spacing:2px!important;color:var(--mut2)!important;text-transform:uppercase;margin-bottom:9px!important}
+.pills,.d-pills{gap:6px!important}
+.pill,.d-pill{border-radius:999px!important;border:1.5px solid var(--b2)!important;padding:6px 11px!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;color:var(--mut2)!important;background:var(--surf2)!important;transition:all .15s var(--k-ease)!important}
+.pill:hover:not(.on),.d-pill:hover:not(.on){border-color:var(--mut)!important;color:var(--k-cream)!important}
+.pill.on{background:var(--k-red)!important;border-color:#000!important;color:#fff!important;box-shadow:2px 2px 0 #000;font-weight:700}
+.d-pill.on{background:var(--k-amber)!important;border-color:#000!important;color:#0c0b0a!important;box-shadow:2px 2px 0 #000;font-weight:700}
+#type-pills .pill[data-val="random"],#d-type-pills .d-pill[data-val="random"]{font-weight:700}
+.inp,.d-inp-d,.d-tema-inp,.bsearch,.bsel,select.inp{border-radius:12px!important;border:2px solid var(--b2)!important;background:var(--bg)!important;color:var(--k-cream)!important;padding:10px 12px!important;font-size:13px!important}
+.inp:focus,.d-inp-d:focus,.d-tema-inp:focus,.bsearch:focus{border-color:var(--k-red)!important}
+.d-inp-d:focus,.d-tema-inp:focus{border-color:var(--k-amber)!important}
+.upz,.d-photo-upz{border-radius:14px!important;border:2px dashed var(--b2)!important;background:var(--bg)!important;padding:14px!important}
+.upz:hover{border-color:var(--k-red)!important}.d-photo-upz:hover{border-color:var(--k-amber)!important}
+.upz p,.d-photo-upz p{font-family:'DM Sans',sans-serif!important;font-size:12px!important;letter-spacing:.3px!important;text-transform:none!important;color:var(--mut2)!important}
+.pt{border-radius:8px}
+/* sugerencias de tema como chips */
+#inkbot-tema-sugs .btn-ghost,.d-tema-sug{width:auto!important;border-radius:999px!important;border:1.5px solid var(--b2)!important;background:var(--surf2)!important;color:var(--mut2)!important;padding:5px 10px!important;font-size:12px!important;font-family:'DM Sans',sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+#inkbot-tema-sugs .btn-ghost:hover{border-color:var(--k-red)!important;color:var(--k-cream)!important}
+.d-tema-sug:hover{border-color:var(--k-amber)!important;color:var(--k-cream)!important}
+#inkbot-tema-label,.d-tema-active{font-family:'DM Sans',sans-serif!important;font-size:11.5px!important;letter-spacing:0!important;font-weight:700}
+.d-tema-label{font-family:'Bebas Neue',sans-serif!important;font-size:14px!important;letter-spacing:2px!important;color:var(--k-amber)!important}
+/* «Tema libre» va primero: es lo que más se usa */
+.sidebar{display:flex!important;flex-direction:column}
+.sidebar>*,.d-sidebar>*{flex-shrink:0!important}
+#sb-tema{order:-1;background:linear-gradient(180deg,rgba(224,40,62,.08),transparent)}
+#sb-tema .lbl{color:var(--k-red)!important}
+
+/* Botones principales: estilo sticker */
+.btn-red,.d-btn-gen-d{border-radius:14px!important;border:2px solid #000!important;box-shadow:3px 3px 0 #000;font-family:'Bebas Neue',sans-serif!important;font-size:19px!important;letter-spacing:3px!important;padding:12px!important;transition:transform .12s var(--k-ease),box-shadow .12s!important}
+.btn-red{background:var(--k-red)!important;color:#fff!important}
+.d-btn-gen-d{background:var(--k-amber)!important;color:#0c0b0a!important}
+.btn-red:active,.d-btn-gen-d:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+/* «Regenerar» hacía lo mismo que «Generar»: se quita (el botón principal ahora dice «Otra») */
+#btn-regen,#d-btn-regen{display:none!important}
+.btn-ghost{border-radius:12px!important;border:2px solid var(--b2)!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;font-weight:500;text-transform:none!important;letter-spacing:.2px!important;color:var(--mut2)!important}
+.btn-ghost:hover{border-color:var(--k-red)!important;color:var(--k-cream)!important}
+.btn-gold,.copybtn{border-radius:12px!important;border:2px solid var(--k-amber)!important;color:var(--k-amber)!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;font-weight:700;text-transform:none!important}
+.btn-gold:hover,.copybtn:hover{background:var(--k-amber)!important;color:#0c0b0a!important}
+.st,.d-st-d{font-family:'DM Sans',sans-serif!important;font-size:12px!important;letter-spacing:.2px}
+.st.ok,.d-st-d.ok{color:#5fd39a!important}.st.ld{color:var(--k-amber)!important}.d-st-d.ld{color:var(--k-amber)!important}.st.err,.d-st-d.err{color:#ff6b7a!important}
+
+/* Selector A / B */
+.pick2{flex-wrap:wrap;gap:8px!important;width:270px!important;margin:0 auto 12px!important}
+.pick2-h{width:100%;font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:2.5px;color:var(--mut2);text-align:center}
+.pick2 button{flex:1 1 0!important;border-radius:14px!important;border:2px solid var(--b2)!important;background:var(--surf)!important;padding:9px 10px!important;font-family:'DM Sans',sans-serif!important;font-size:11.5px!important;color:var(--mut2)!important;box-shadow:3px 3px 0 #000;transition:transform .12s var(--k-ease),border-color .15s,background .15s!important}
+.pick2 button b{display:flex!important;align-items:baseline;gap:6px;font-family:'Bebas Neue',sans-serif;font-size:20px!important;letter-spacing:1px!important;color:var(--k-cream)!important;margin-bottom:1px!important;font-weight:400}
+.pick2 button b i{font-style:normal;font-family:'DM Sans',sans-serif;font-size:10px;letter-spacing:.5px;color:var(--mut);text-transform:uppercase}
+.pick2 button.sel{border-color:#000!important;background:var(--k-red)!important;color:#fff!important}
+.pick2 button.sel b,.pick2 button.sel b i{color:#fff!important}
+.pick2-d button.sel{background:var(--k-amber)!important;color:#0c0b0a!important}
+.pick2-d button.sel b,.pick2-d button.sel b i{color:#0c0b0a!important}
+.pick2 button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+
+/* Vista previa */
+.sf,.d-sf{border-radius:16px!important;border:2px solid #000!important;box-shadow:6px 6px 0 #000,0 24px 60px rgba(0,0,0,.6)!important}
+#dl-btn-area,.d-dl-area{width:270px;gap:8px!important}
+#feedback-bar,.d-fb-bar{border-radius:14px!important;border:2px solid var(--b2)!important;background:var(--surf)!important;padding:8px 10px!important}
+#feedback-bar>span,.d-fb-label{font-family:'Bebas Neue',sans-serif!important;font-size:14px!important;letter-spacing:2px!important;color:var(--mut2)!important}
+#btn-like,#btn-dislike,.d-btn-like,.d-btn-dislike{border-radius:10px!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;font-weight:700}
+#btn-dl-png,#btn-dl-mp4,#btn-drive-png,#btn-convert-mp4,.d-btn-dl,.d-btn-dl-gold,#dl-btn-area button,.d-dl-area button{border-radius:12px!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;font-weight:700;letter-spacing:.3px!important;padding:10px 8px!important;border-width:2px!important}
+#btn-dl-png,.d-btn-dl{border-color:var(--b2)!important;color:var(--k-cream)!important}
+#btn-dl-mp4{border-color:#000!important;background:var(--k-cream)!important;color:#0c0b0a!important;box-shadow:3px 3px 0 #000}
+#d-btn-dl-mp4{border-color:#000!important;background:var(--k-amber)!important;color:#0c0b0a!important;box-shadow:3px 3px 0 #000}
+#feedback-msg,.d-fb-msg{font-family:'DM Sans',sans-serif!important;font-size:11.5px!important;letter-spacing:.2px!important;text-transform:none!important}
+.sloader,.d-loader{background:rgba(12,11,10,.9)!important}
+.spin,.d-spin{border-width:3px!important;width:30px!important;height:30px!important}
+
+/* ══ CONTENIDO (rojo) ══════════════════════════════════════════════ */
+.topbar{height:60px!important;background:rgba(20,18,16,.92)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:2px solid var(--b1)!important;padding:0 14px!important;gap:10px!important;position:relative;z-index:30}
+.logo-box{width:34px!important;height:34px!important;border-radius:10px;background:var(--k-red)!important;border:2px solid #000;box-shadow:2px 2px 0 #000;font-size:16px!important}
+.logo-txt{font-family:'Pirata One','Bebas Neue',serif!important;font-size:24px!important;letter-spacing:1px!important;color:var(--k-cream)}
+.logo-sub{font-family:'Bebas Neue',sans-serif!important;font-size:12px!important;letter-spacing:3px!important;color:var(--k-red)!important}
+.tabs{gap:6px;margin-left:12px!important;padding:4px 0}
+.tab{height:36px!important;border-radius:999px!important;border:1.5px solid var(--b2)!important;padding:0 14px!important;font-family:'DM Sans',sans-serif!important;font-size:12.5px!important;font-weight:500;letter-spacing:.2px!important;text-transform:none!important;color:var(--mut2)!important;background:var(--surf2)!important}
+.tab:hover{color:var(--k-cream)!important}
+.tab.active{background:var(--k-red)!important;border-color:#000!important;color:#fff!important;box-shadow:2px 2px 0 #000;font-weight:700}
+#ai-badge{border-radius:999px!important;border:1.5px solid var(--b2)!important;background:var(--surf2)!important;font-family:'DM Sans',sans-serif!important;font-size:11.5px!important;padding:7px 12px!important;color:var(--mut2)!important;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:769px){
+  .sidebar{top:60px!important}
+  .main{height:calc(100vh - 60px)}
+}
+.phdr{border-bottom:2px solid var(--b1)!important;padding:16px 18px!important}
+.phdr h2{font-size:24px!important;letter-spacing:2px!important}
+.phdr-sub{font-family:'DM Sans',sans-serif!important;font-size:12px!important;color:var(--mut2)!important}
+.drow,.bc,.insights,.abox,.cout,.hout{border-radius:14px!important;border:2px solid var(--b1)!important;background:var(--surf)!important}
+.drow{overflow:hidden}
+.bc{box-shadow:3px 3px 0 #000;transition:transform .15s var(--k-ease),border-color .15s}
+.bc:hover{transform:translate(-1px,-1px);border-color:var(--k-red)!important}
+.bctype{color:var(--k-red)!important}
+.sday{border-radius:10px;overflow:hidden}
+.sgrid{background:transparent!important;gap:6px!important}
+
+/* ══ DICCIONARIO (ámbar) ═══════════════════════════════════════════ */
+.d-topbar{height:60px!important;background:transparent!important;border-bottom:2px solid var(--b1)!important}
+.d-topbar-logo{border-radius:10px;width:34px!important;height:34px!important;background:var(--k-amber)!important;border:2px solid #000;box-shadow:2px 2px 0 #000}
+.d-topbar-title{font-family:'Pirata One','Bebas Neue',serif!important;font-size:22px!important;letter-spacing:1px!important}
+.d-topbar-sub{color:var(--k-amber)!important;font-family:'Bebas Neue',sans-serif!important;font-size:12px!important;letter-spacing:2px!important}
+.d-mtop{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;margin:0 auto 14px;padding:4px 0 12px;border-bottom:2px dashed var(--b1)}
+.d-mtop-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.d-mtop-t b{font-family:'Pirata One','Bebas Neue',serif;font-weight:400;font-size:26px;line-height:1;color:var(--k-cream)}
+.d-mtop-t small{font-size:11.5px;color:var(--mut2);margin-top:3px}
+.d-mtop-k{width:38px;height:38px;border-radius:50%;background:var(--k-amber);color:#0c0b0a;border:2px solid #000;box-shadow:2px 2px 0 #000;display:flex;align-items:center;justify-content:center;font-family:'Noto Serif JP',serif;font-weight:900;font-size:18px}
+#dict-app .d-main{padding-top:16px!important}
+
+/* ══ CELULAR ═══════════════════════════════════════════════════════ */
+.mbar{display:none}
+@media(max-width:768px){
+  /* el botón redondo ⚙ se cambia por una barra fija abajo: Opciones + Generar */
+  #mob-toggle,#d-mob-toggle{display:none!important}
+  .mbar{display:flex;flex-direction:column;gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:300;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(12,11,10,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:2px solid var(--b1)}
+  .mbar.mbar-notab{display:none}
+  .mbar-row{display:flex;gap:10px}
+  .mbar-st{font-size:11.5px;color:var(--mut2);text-align:center;min-height:0;line-height:1.3}
+  .mbar-st:empty{display:none}
+  .mbar-st.ok{color:#5fd39a}.mbar-st.ld{color:var(--k-amber)}.mbar-st.err{color:#ff6b7a}
+  .mbar button{height:50px;border-radius:14px;border:2px solid #000;box-shadow:3px 3px 0 #000;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:2px;cursor:pointer;transition:transform .12s var(--k-ease),box-shadow .12s}
+  .mbar button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+  .mbar-opt{flex:0 0 38%;background:var(--surf2);color:var(--k-cream);border-color:var(--b2)!important}
+  .mbar-opt.on{background:var(--k-cream);color:#0c0b0a;border-color:#000!important}
+  .mbar-gen{flex:1;background:var(--k-red);color:#fff}
+  .mbar-gen:disabled{opacity:.5}
+  .mbar-d .mbar-gen{background:var(--k-amber);color:#0c0b0a}
+  /* dentro del panel ya no se repite el botón Generar: está en la barra */
+  .sidebar #btn-gen,.d-sidebar #d-btn-gen,.sidebar #st-gen,.d-sidebar #d-st{display:none!important}
+  .sidebar>div[style*="sticky"]{display:none!important}
+  .sidebar,.d-sidebar{bottom:0!important;height:78dvh!important;border-radius:22px 22px 0 0;border:2px solid var(--b2)!important;border-bottom:none!important;padding-bottom:140px!important;box-shadow:0 -20px 50px rgba(0,0,0,.6);z-index:250!important}
+  #feedback-bar>span,.d-fb-label{display:none!important}
+  .sidebar::before,.d-sidebar::before{order:-5;content:'';display:block;flex-shrink:0;width:44px;height:5px;border-radius:5px;background:var(--b2);margin:10px auto 2px}
+  .d-sidebar .d-sb:last-child{position:static!important;border-top:none!important}
+  .topbar{height:auto!important;padding:8px 12px!important;row-gap:8px!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important}
+  .logo-box{display:none!important}
+  .tabs{margin-left:0!important;order:3}
+  .prev{padding:14px 12px 150px!important}
+  #dict-app .d-main{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 150px!important}
+  .pick2,.d-dl-area{width:min(270px,calc(100vw - 32px))!important;max-width:none!important}
+  #s-pick{width:calc(100vw - 48px)!important;max-width:260px!important}
+  .wftr{padding-bottom:20px!important}
+}
+</style>
 <script src="reels.js"></script>
 </body>
 </html>

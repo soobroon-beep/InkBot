@@ -63,6 +63,7 @@
     return batch.commit().then(function () {
       var ids = {}; items.forEach(function (e) { ids[e.id] = 1; });
       st.queue = st.queue.filter(function (e) { return !ids[e.id]; }); save(); changed();
+      setTimeout(autoLearn, 3000); // también aprende mientras usas la app, no solo al abrirla
     }).catch(function (e) { console.warn('[Cerebro] no guardó', e && e.message); }).then(function () { flushing = false; if (st.queue.length && user) setTimeout(flush, 1500); });
   }
 
@@ -107,12 +108,12 @@
       });
     }).finally(function () { learning = false; changed(); });
   }
-  // se mejora solo: una vez al día, si llegaron recuerdos nuevos desde lo último que aprendió
+  // se mejora solo: cada 6 h, si llegaron 4+ recuerdos nuevos (elecciones A/B, temas, 👍👎) desde lo último que aprendió
   function autoLearn() {
-    if (!user || learning || Date.now() - (st.lastAuto || 0) < 20 * 3600e3) return;
+    if (!user || learning || Date.now() - (st.lastAuto || 0) < 6 * 3600e3) return;
     var F = m.F, since = (st.learned && st.learned.at) || 0;
-    F.getDocs(F.query(F.collection(bref(), 'inkbot'), F.where('at', '>', since), F.limit(3))).then(function (s) {
-      if (s.size < 3) return;
+    F.getDocs(F.query(F.collection(bref(), 'inkbot'), F.where('at', '>', since), F.limit(4))).then(function (s) {
+      if (s.size < 4) return;
       st.lastAuto = Date.now(); save();
       return learnNow({ auto: true });
     }).catch(function () {});
