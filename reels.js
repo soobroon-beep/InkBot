@@ -38,7 +38,7 @@ if (CFG.showHandle == null) CFG.showHandle = true;
 function saveCfg() { lsSet(LS.cfg, CFG); }
 // Lo que la app ha aprendido de tus gustos (se ajusta con cada cambio que pides)
 // cuts/speed/trans: -2 (mucho menos) … +2 (mucho más) · notes: reglas en tus palabras para la IA
-var LEARN = Object.assign({ cuts: -1, speed: 0, trans: 0, durMul: 1, notes: [] }, lsGet('reels-learn-v1', {}));
+var LEARN = Object.assign({ cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [] }, lsGet('reels-learn-v1', {}));
 function saveLearn() { lsSet('reels-learn-v1', LEARN); }
 function lvl(x) { return clamp(Math.round(x * 2) / 2, -2, 2); }
 
@@ -198,12 +198,13 @@ function measure(ctx, cw, ch, prev) {
   for (var i = 0, j = 0; i < n; i++, j += 4) { g[i] = d[j] * .299 + d[j + 1] * .587 + d[j + 2] * .114; sum += g[i]; }
   var sharp = 0, cnt = 0;
   for (var y = 1; y < ch - 1; y++) for (var x = 1; x < cw - 1; x++) { var k = y * cw + x; sharp += Math.abs(4 * g[k] - g[k - 1] - g[k + 1] - g[k - cw] - g[k + cw]); cnt++; }
-  var motion = 0, mx = 0, my = 0, mw = 0;
+  var motion = 0, mx = 0, my = 0, mw = 0, moved = 0;
   if (prev) {
-    for (var q = 0; q < n; q++) { var df = Math.abs(g[q] - prev[q]); motion += df; if (df > 18) { mx += (q % cw) * df; my += Math.floor(q / cw) * df; mw += df; } }
+    for (var q = 0; q < n; q++) { var df = Math.abs(g[q] - prev[q]); motion += df; if (df > 18) { mx += (q % cw) * df; my += Math.floor(q / cw) * df; mw += df; moved++; } }
     motion /= n;
   }
-  return { g: g, bright: sum / n, sharp: sharp / Math.max(1, cnt), motion: motion, cx: mw > 0 ? mx / mw / cw : .5, cy: mw > 0 ? my / mw / ch : .5 };
+  // spread: qué parte de la imagen cambió. Aguja trabajando = poco (localizado); cámara movida o mano tapando = mucho
+  return { g: g, bright: sum / n, sharp: sharp / Math.max(1, cnt), motion: motion, spread: moved / n, cx: mw > 0 ? mx / mw / cw : .5, cy: mw > 0 ? my / mw / ch : .5 };
 }
 async function analyzeClip(clip, onp) {
   if (clip.an) return clip.an;
@@ -219,16 +220,23 @@ async function analyzeClip(clip, onp) {
   clip.dur = v.duration; clip.w = v.videoWidth; clip.h = v.videoHeight;
   if (!isFinite(clip.dur) || clip.dur <= 0) throw new Error('No se pudo leer la duración de ' + clip.name);
   var cw = clip.w >= clip.h ? 128 : 72, ch = clip.w >= clip.h ? 72 : 128; cv.width = cw; cv.height = ch;
-  var n = clamp(Math.floor(clip.dur / 0.5), 6, 90), step = clip.dur / n, samples = [], prev = null;
+  // más muestras = cortes más precisos (cada ~0.35 s; hasta 120 por clip)
+  var n = clamp(Math.floor(clip.dur / 0.35), 8, 120), step = clip.dur / n, samples = [], prev = null;
   for (var i = 0; i < n; i++) {
     var t = (i + .5) * step; await seek(v, t);
     ctx.drawImage(v, 0, 0, cw, ch);
     var r = measure(ctx, cw, ch, prev); prev = r.g;
-    samples.push({ t: t, motion: r.motion, sharp: r.sharp, bright: r.bright, cx: r.cx, cy: r.cy });
+    samples.push({ t: t, motion: r.motion, sharp: r.sharp, bright: r.bright, spread: r.spread, cx: r.cx, cy: r.cy });
     if (onp && i % 4 === 0) onp(i / n);
   }
-  if (samples.length > 1) samples[0].motion = samples[1].motion;
+  if (samples.length > 1) { samples[0].motion = samples[1].motion; samples[0].spread = samples[1].spread; }
+  // suaviza el centro de encuadre para que la cámara virtual no brinque
+  for (var si = 1; si < samples.length - 1; si++) { samples[si].fcx = (samples[si - 1].cx + samples[si].cx * 2 + samples[si + 1].cx) / 4; samples[si].fcy = (samples[si - 1].cy + samples[si].cy * 2 + samples[si + 1].cy) / 4; }
+  samples.forEach(function (x) { if (x.fcx == null) { x.fcx = x.cx; x.fcy = x.cy; } x.cx = x.fcx; x.cy = x.fcy; });
   clip.an = { samples: samples, step: step };
+  // cuadros por segundo reales del clip (para saber cuánta cámara lenta aguanta sin repetir cuadros)
+  try { var dm = await demux(clip); if (dm && dm.fps) clip.fps = dm.fps; } catch (e) {}
+  if (!clip.fps) clip.fps = 30;
   // Cuadro fijo nítido de respaldo, por si el celular no deja reabrir el video al crear
   try {
     var best = samples.reduce(function (a, x) { return x.sharp > a.sharp ? x : a; }, samples[0]);
@@ -259,8 +267,20 @@ function windowScore(clip, start, len, mode, st, used) {
   if (s < st.shLow) sc -= .35;                     // borroso
   if (b < 38) sc -= .35; if (b > 235) sc -= .2;    // muy oscuro / quemado
   if (start < 0.5 && mode !== 'reveal') sc -= .15; // el arranque del clip suele moverse
+  // cortes limpios: la entrada y la salida de la toma no deben caer en cámara movida, mano tapando o cuadro borroso
+  var eA = edgeAt(ss, start), eB = edgeAt(ss, start + len);
+  [eA, eB].forEach(function (e) { if (!e) return; if (e.spread > .42) sc -= (e.spread - .42) * 1.1; if (e.sharp < st.shLow) sc -= .18; if (e.motion / st.mo > 1.3) sc -= .15; });
+  var spr = 0, ns = 0; for (var k = 0; k < ss.length; k++) if (ss[k].t >= start && ss[k].t <= start + len) { spr += ss[k].spread || 0; ns++; }
+  if (ns && spr / ns > .5) sc -= (spr / ns - .5) * .9; // casi toda la imagen cambiando = toma movida
   if (used) used.forEach(function (u) { if (u.clip === clip && start < u.b && start + len > u.a) sc -= .6; });
   return { score: sc, cx: cx, cy: cy };
+}
+function edgeAt(ss, t) { var b = null, d = 1e9; for (var i = 0; i < ss.length; i++) { var x = Math.abs(ss[i].t - t); if (x < d) { d = x; b = ss[i]; } } return d < .6 ? b : null; }
+// El momento más fuerte dentro de un tramo del clip (para poner ahí la cámara lenta)
+function peakIn(clip, a, b, st) {
+  var ss = clip.an && clip.an.samples || [], best = null, bs = -1e9;
+  ss.forEach(function (x) { if (x.t < a + .2 || x.t > b - .2) return; var v = clamp(x.sharp / st.sh, 0, 1.4) * .6 + clamp(1 - Math.abs(x.motion / st.mo - .7), 0, 1) * .4 - ((x.spread || 0) > .45 ? .5 : 0); if (v > bs) { bs = v; best = x; } });
+  return best ? best.t : (a + b) / 2;
 }
 function candidates(clip, len, mode, st, used) {
   var out = [], maxStart = Math.max(0, clip.dur - len - 0.15);
@@ -366,12 +386,46 @@ function cutsBetween(grid, a, b, k, r, minLen) {
   return out;
 }
 
+/* ═══════════════ 2b · RAMPAS DE VELOCIDAD (velocity edit) ═══════════════
+   La toma no va a velocidad fija: corre rápido en lo aburrido y frena en el mejor momento.
+   El promedio no cambia, así que usa exactamente el mismo tramo del clip (nunca repite). */
+var RN = 64;
+function makeRamp(type, A, minReal, peakU, outDur) {
+  var f = new Float32Array(RN + 1), i, u;
+  for (i = 0; i <= RN; i++) {
+    u = i / RN;
+    if (type === 'hero') { var b = Math.exp(-Math.pow((u - clamp(peakU, .2, .8)) / .17, 2)); f[i] = 1 - .78 * b; }
+    else if (type === 'accel') f[i] = 1 + 2.4 * Math.pow(u, 2.2);                   // acelera hacia el corte
+    else if (type === 'decel') f[i] = 1 + 2.2 * Math.exp(-u * outDur / .38);          // entra rápido y se asienta lento
+    else f[i] = 1;
+  }
+  var mean = 0; for (i = 0; i < RN; i++) mean += (f[i] + f[i + 1]) / 2; mean /= RN;
+  var mn = 1e9, mx = 0; for (i = 0; i <= RN; i++) { f[i] /= mean; mn = Math.min(mn, f[i]); mx = Math.max(mx, f[i]); }
+  // que la parte lenta no baje de lo que el clip aguanta (sin cuadros repetidos) y la rápida no pase de 4.5x
+  var lam = 1;
+  if (A * mn < minReal) lam = Math.min(lam, (1 - minReal / A) / Math.max(1e-6, 1 - mn));
+  if (A * mx > 4.5) lam = Math.min(lam, (4.5 / A - 1) / Math.max(1e-6, mx - 1));
+  if (!(lam > .25)) return null;
+  for (i = 0; i <= RN; i++) f[i] = 1 + lam * (f[i] - 1);
+  var cum = new Float32Array(RN + 1); for (i = 1; i <= RN; i++) cum[i] = cum[i - 1] + (f[i - 1] + f[i]) / 2 / RN;
+  for (i = 1; i <= RN; i++) cum[i] /= cum[RN];
+  return cum;
+}
+// Tiempo del clip que toca en el segundo t del reel (con o sin rampa)
+function srcAt(s, t) {
+  var L = Math.max(0, t - s.outStart), D = s.outDur || .01;
+  if (!s.ramp || L >= D) return s.srcStart + L * s.speed;
+  var u = L / D * RN, i = Math.floor(u), fr = u - i, c = s.ramp[i] + (s.ramp[Math.min(RN, i + 1)] - s.ramp[i]) * fr;
+  return s.srcStart + c * D * s.speed;
+}
+function minRealFor(clip) { return (clip && clip.fps >= 48) ? .5 : .95; }
+
 /* ═══════════════════════ 3 · ARMADO DEL REEL (EDL) ═══════════════════════ */
 function buildEDL(o) {
   // o: {tpl, T, grid, plan, words, voiceStart, seed, clips}
   // Respeta el ORDEN en que subiste los archivos: el primero abre, el último es el resultado.
   var tpl = o.tpl, T = o.T, g = o.grid, r = rng(o.seed), plan = o.plan, base = tpl.base, P = paramsOf(tpl);
-  var E = o.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans };
+  var E = o.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
   var cutF = { '-2': 2.1, '-1.5': 1.75, '-1': 1.45, '-0.5': 1.2, '0': 1, '0.5': .85, '1': .7, '1.5': .6, '2': .5 }[String(lvl(E.cuts))] || 1;
   var spdF0 = { '-2': .55, '-1.5': .65, '-1': .75, '-0.5': .87, '0': 1, '0.5': 1.15, '1': 1.3, '1.5': 1.45, '2': 1.6 }[String(lvl(E.speed))] || 1;
   var spdF = spdF0; P.speed = Math.max(.8, P.speed * spdF);
@@ -399,7 +453,7 @@ function buildEDL(o) {
     var lastDur = cs[cs.length - 1];
     if (last.kind === 'image') push([imgShot(last, lastDur, 1.0, 1.06)], 'reveal');
     else { var rv = bestShot([last], lastDur, 1, 'reveal', st, used, r); if (rv) { rv.zoomA = 1; rv.zoomB = 1.04; push([rv], 'reveal'); } }
-    shots.forEach(function (x) { x.outStart = tot; tot += x.outDur; x.outEnd = tot; if (x.zoomA == null) { x.zoomA = 1.0; x.zoomB = 1.03; } x.exact = true; });
+    shots.forEach(function (x, i) { x.idx = i; x.outStart = tot; tot += x.outDur; x.outEnd = tot; if (x.zoomA == null) { x.zoomA = 1.0; x.zoomB = 1.03; } x.exact = true; });
     shots[shots.length - 1].outEnd = T;
     var hk = fillVars(plan.hook || tpl.hooks[0]);
     overlays.push({ type: 'hook', text: hk, from: 0, to: Math.min(T * .3, Math.max(1.8, cs[0])), y: V.hookY, font: V.hookFont });
@@ -417,21 +471,25 @@ function buildEDL(o) {
   var revLen = clamp(T * P.revFrac * (.9 + r() * .25), 3.5, Math.min(14, T * .5));
   if (revItems[0].kind === 'video') revLen = Math.min(revLen, Math.max(2.5, revItems[0].dur - .3));
   if (clips.length === 1 && clips[0].kind === 'image') revLen = T;
+  // con canción: el resultado entra justo en el "drop" (el golpe más fuerte) o en un golpe del ritmo
+  if (o.dropAt && o.dropAt > T * .35 && T - o.dropAt >= 2.5 && T - o.dropAt <= Math.max(6, revLen * 1.5) && clips.length > 1) revLen = T - o.dropAt;
+  else if (o.musicSync && g.length > 2 && clips.length > 1) { var sR = snap(g, T - revLen); if (Math.abs(sR - (T - revLen)) < bi * .6 && T - sR >= 2.5) revLen = T - sR; }
   var R0 = Math.max(0, T - revLen), revLenExtra = 0;
   var bodyClips = clips.filter(function (c) { return revItems.indexOf(c) < 0; });
   if (!bodyClips.length) bodyClips = clips.slice(); // un solo clip: el proceso sale del mismo
   var first = bodyClips[0];
 
   // ── Montaje que DEJA CORRER los clips: en tu orden, una toma continua por clip (sin repetir ni congelar) ──
-  var hookEnd = 0;
-  if (tpl.teaser && R0 > 4) {
-    // antes y después: un vistazo del resultado y luego regresa al inicio
-    var tz = revItems[revItems.length - 1];
-    if (tz.kind === 'image') push([imgShot(tz, 1.3, 1.12, 1.02)], 'hook');
-    else { var tsh = bestShot([tz], 1.3, 1, 'reveal', st, [], r); if (tsh) { tsh.zoomA = 1.1; tsh.zoomB = 1.02; push([tsh], 'hook'); } }
-    hookEnd = 1.3;
+  var hookEnd = 0, hookMode = tpl.teaser ? 'teaser' : (V.hookMode || 'order');
+  if (hookMode === 'teaser' && R0 > 4 && clips.length > 1) {
+    // gancho de apertura: un vistazo del resultado en el primer segundo y luego "rebobina" al inicio
+    var tz = revItems[revItems.length - 1], tzd = tpl.teaser ? 1.3 : 1.05;
+    if (tz.kind === 'image') push([imgShot(tz, tzd, 1.16, 1.04)], 'hook');
+    else { var tsh = bestShot([tz], tzd, 1, 'reveal', st, [], r); if (tsh) { tsh.zoomA = 1.14; tsh.zoomB = 1.03; push([tsh], 'hook'); } }
+    if (shots.length) { shots[shots.length - 1].teaser = true; hookEnd = tzd; }
   }
   var maxSp = (tpl.key === 'timelapse' ? 4 : base === 'asmr' ? 1 : P.calm ? 2 : 1.8) * Math.max(.6, spdF);
+  var rampLv = lvl(E.ramp || 0), rampOK = rampLv > -2 && base !== 'asmr' && tpl.key !== 'timelapse', rampP = (rampLv <= -1 ? .3 : rampLv >= 1 ? .95 : .7) * (P.calm ? .65 : 1);
   var B = Math.max(0, R0 - hookEnd);
   var usable = bodyClips.map(function (c) { return c.kind === 'image' ? 0 : Math.max(.5, (c.dur || 1) - .5); });
   var cap = bodyClips.map(function (c, i) { return c.kind === 'image' ? 3.5 : usable[i] / .85; });
@@ -456,29 +514,40 @@ function buildEDL(o) {
     tcur = b; dur = b - a; if (dur < .3) return;
     if (c.kind === 'image') { push([imgShot(c, dur, r() < .5 ? 1.03 : 1.09, r() < .5 ? 1.09 : 1.03)], ci === 0 && !hookEnd ? 'hook' : 'process'); }
     else {
-      var u = usable[ci], lo = .3, sp, segs = [];
-      if (u / dur > maxSp && dur > 9) {
-        // clip muy largo para su tiempo: varios tramos que avanzan en el proceso (saltos hacia adelante, cada uno corre normal)
-        var m = clamp(Math.round(dur / 5), 2, 6), each = dur / m, spm = Math.min(maxSp, 1.25);
-        for (var q = 0; q < m; q++) {
-          var regA = lo + (u / m) * q, regLen = u / m, win = each * spm;
-          var cand = candidates(c, win, ci === 0 && q === 0 ? 'hook' : 'action', st, used).filter(function (cd) { return cd.start >= regA - .05 && cd.start + win <= regA + regLen + .05; })[0];
-          var stt = cand ? cand.start : Math.min(regA, c.dur - win - .1);
-          useShot(used, c, stt, win);
-          segs.push({ kind: 'video', clip: c, srcStart: Math.max(0, stt), speed: spm, cx: cand ? cand.cx : .5, cy: cand ? cand.cy : .5, outDur: each, jump: q > 0 });
-        }
-      } else {
-        sp = clamp(u / dur > 1 ? 1 : u / dur, .85, maxSp);
-        if (u > dur * sp + .2) {
-          var w = dur * sp, cd = candidates(c, w, ci === 0 ? 'hook' : 'action', st, used)[0];
-          var s0 = cd ? cd.start : lo; useShot(used, c, s0, w);
-          segs.push({ kind: 'video', clip: c, srcStart: s0, speed: sp, cx: cd ? cd.cx : .5, cy: cd ? cd.cy : .5, outDur: dur });
-        } else {
-          sp = clamp(u / dur, .85, maxSp); useShot(used, c, lo, u);
-          var cw = windowScore(c, lo, u, 'action', st, null);
-          segs.push({ kind: 'video', clip: c, srcStart: lo, speed: sp, cx: cw.cx, cy: cw.cy, outDur: dur });
-        }
+      var u = usable[ci], lo = .3, segs = [], ds = [], multi = false, spCap = maxSp;
+      // ¿en cuántas tomas se parte este clip? (siempre avanzan en el tiempo, nunca se repite un tramo)
+      var cutF2 = { '-2': 2.1, '-1.5': 1.75, '-1': 1.45, '-0.5': 1.2, '0': 1, '0.5': .85, '1': .7, '1.5': .6, '2': .5 }[String(lvl(E.cuts))] || 1;
+      if (o.musicSync && g.length > 2 && dur >= 2.6 && lvl(E.cuts) > -2) {
+        // con canción: corta al golpe cada pocos tiempos (nunca muy seguido)
+        var kb = Math.max(2, Math.round(2.4 * cutF2 / bi)), minL = Math.max(1.6, bi * 2);
+        ds = cutsBetween(g, a, b, kb, r, minL);
+        // antes del resultado sube la tensión: la última toma se parte a la mitad del ritmo
+        if (ci === bodyClips.length - 1 && ds.length && ds[ds.length - 1] >= minL * 2 && R0 > 6 && lvl(E.cuts) >= -1) { var lst = ds.pop(), h1 = Math.max(minL, snap(g, b - lst / 2) - (b - lst)); if (lst - h1 >= minL * .8) { ds.push(h1, lst - h1); } else ds.push(lst); }
+        multi = ds.length > 1; spCap = Math.min(maxSp, 1.7);
+      } else if (u / dur > maxSp && dur > 9) {
+        // clip muy largo para su tiempo: varios tramos que avanzan en el proceso (saltos hacia adelante)
+        var m = clamp(Math.round(dur / 5 / cutF2), 2, 6); for (var q0 = 0; q0 < m; q0++) ds.push(dur / m);
+        multi = true; spCap = Math.min(maxSp, 1.3);
       }
+      if (!ds.length) ds = [dur];
+      var regA = lo;
+      ds.forEach(function (d, q) {
+        var regLen = u * d / dur, sp = clamp(regLen / d, .85, spCap), win = Math.min(d * sp, regLen + .05);
+        var wr = '';
+        if (!multi) {
+          sp = clamp(u / dur > 1 ? 1 : u / dur, .85, maxSp);
+          // si sobra material: rampa (rápido → normal en el mejor momento → rápido) en vez de cortar
+          if (rampOK && u / dur > 1.3 && d > 1.8 && r() < rampP) { sp = Math.min(u / dur, 1.6 * Math.max(.8, spdF)); wr = 'hero'; }
+          win = d * sp;
+        } else if (rampOK && sp >= 1.25 && d > 1.6 && r() < rampP) wr = 'hero';
+        var md = ci === 0 && q === 0 && !hookEnd ? 'hook' : 'action';
+        var cand = candidates(c, win, md, st, used).filter(function (cd) { return cd.start >= regA - .05 && cd.start + win <= regA + regLen + .08; })[0];
+        var stt = cand ? cand.start : Math.max(0, Math.min(regA, c.dur - win - .1));
+        useShot(used, c, stt, win);
+        var cw = cand || windowScore(c, stt, win, 'action', st, null);
+        segs.push({ kind: 'video', clip: c, srcStart: Math.max(0, stt), speed: win / d, cx: cw.cx, cy: cw.cy, outDur: d, jump: q > 0, jq: q, wantRamp: wr });
+        regA += regLen;
+      });
       push(segs, ci === 0 && !hookEnd ? 'hook' : 'process');
       // en el resto de la lista, el primer tramo del primer clip hace de gancho
       if (ci === 0 && !hookEnd) for (var z = 1; z < segs.length; z++) segs[z].role = 'process';
@@ -495,8 +564,12 @@ function buildEDL(o) {
   } else {
     var rc = revItems[0], rd = T - R0, ravail = Math.max(.5, (rc.dur || 1) - .4);
     if (ravail >= rd * .8) {
-      var rs = bestShot([rc], rd, Math.max(.8, Math.min(1, ravail / rd)), 'reveal', st, used, r);
-      if (rs) { rs.zoomA = 1.0; rs.zoomB = 1.07; rev.push(rs); }
+      // si sobra material, el resultado entra rápido y frena en cámara lenta (rampa de entrada)
+      var rsp = Math.max(.8, Math.min(1, ravail / rd)), dec = false;
+      if (rampOK && ravail / rd > 1.12) { rsp = Math.min(ravail / rd, 1.3); dec = true; }
+      else if (rampOK && rc.fps >= 48) dec = true;
+      var rs = bestShot([rc], rd, rsp, 'reveal', st, used, r);
+      if (rs) { rs.zoomA = 1.0; rs.zoomB = 1.07; if (dec) rs.wantRamp = 'decel'; rev.push(rs); }
     } else {
       // el clip final es corto: corre completo en cámara lenta suave y luego se queda en el mejor cuadro con un zoom lento
       var part = ravail / .8;
@@ -510,12 +583,25 @@ function buildEDL(o) {
 
   // ── Tiempos y movimiento de cámara (suave; el rebote solo a veces) ──
   var t = 0;
-  shots.forEach(function (s) {
-    s.outStart = t; s.outEnd = t + s.outDur; t = s.outEnd;
+  shots.forEach(function (s, i) {
+    s.idx = i; s.outStart = t; s.outEnd = t + s.outDur; t = s.outEnd;
+    if (s.jump && s.kind === 'video' && s.zoomA == null) {
+      // jump cut: alterna encuadre abierto / cerrado para que el salto se sienta intencional (como editor pro)
+      var tight = s.jq % 2 === 1; s.zoomA = tight ? 1.14 : 1.01; s.zoomB = tight ? 1.18 : 1.05;
+    }
     if (s.zoomA == null) { var inw = r() < .5; s.zoomA = inw ? 1.02 : 1.07; s.zoomB = inw ? 1.07 : 1.02; }
-    if (s.role === 'process' && r() < .12) s.punch = true;
+    if (s.role === 'process' && !s.jump && r() < .1) s.punch = true;
   });
   if (shots.length) shots[shots.length - 1].outEnd = T;
+  // ── Rampas de velocidad ──
+  var lastProc = null; shots.forEach(function (s) { if (s.role !== 'reveal') lastProc = s; });
+  shots.forEach(function (s) {
+    if (s.kind !== 'video' || !rampOK) return;
+    var mr = minRealFor(s.clip), len = s.outDur * s.speed;
+    if (s === lastProc && R0 > 0 && s.outDur > 1.2) { var ra = makeRamp('accel', s.speed, mr, 0, s.outDur); if (ra) { s.ramp = ra; s.rampType = 'accel'; return; } }
+    if (s.wantRamp === 'decel') { var rd2 = makeRamp('decel', s.speed, s.clip.fps >= 48 ? .5 : .9, 0, s.outDur); if (rd2) { s.ramp = rd2; s.rampType = 'decel'; } return; }
+    if (s.wantRamp === 'hero') { var pk = peakIn(s.clip, s.srcStart, s.srcStart + len, st), pu = (pk - s.srcStart) / Math.max(.1, len); var rh = makeRamp('hero', s.speed, mr, pu, s.outDur); if (rh) { s.ramp = rh; s.rampType = 'hero'; } }
+  });
 
   // ── Textos ──
   var hook = fillVars(plan.hook || tpl.hooks[0]);
@@ -536,20 +622,35 @@ function buildEDL(o) {
   overlays.push({ type: 'mark', from: 0, to: T });
 
   // ── Transiciones: solo entre clips distintos y al entrar al resultado; nunca dentro del resultado ──
+  // Cada transición tiene mitad de SALIDA (sobre la toma que se va, en movimiento) y mitad de ENTRADA (sobre la que llega).
   var tl = lvl(E.trans);
   var pool = tl <= -1 || P.calm ? ['dissolve', 'zoom', 'dissolve'] : (V.pool || ['whip', 'zoom', 'dissolve', 'glitch']);
+  var impacts = [];
   shots.forEach(function (x, i) {
-    x.drift = (r() - .5) * 1.6; x.rot = (r() - .5) * .012;
+    x.drift = (r() - .5) * (x.kind === 'image' ? 1.6 : .8); x.rot = (r() - .5) * .012;
     if (i === 0) return;
     var prev = shots[i - 1];
-    if (x.jump) { x.tr = 'dissolve'; x.trDur = .22; return; }
-    if (x.role === 'reveal') { if (prev.role !== 'reveal') { x.tr = V.revTr || (r() < .5 ? 'zoom' : 'dissolve'); x.trDur = .4; } else { x.tr = 'dissolve'; x.trDur = .5; } return; }
+    if (prev.teaser) { x.tr = 'rewind'; x.trDur = .5; return; }
+    if (x.jump) { x.tr = tl <= -2 ? 'dissolve' : 'punch'; x.trDur = tl <= -2 ? .2 : .22; return; }
+    if (x.role === 'reveal') {
+      if (prev.role !== 'reveal') { x.tr = P.calm ? (V.revTr === 'zoom' ? 'zoom' : 'dissolve') : (V.revTr && V.revTr !== 'dissolve' ? V.revTr : r() < .5 ? 'zoom' : 'flash'); x.trDur = x.tr === 'dissolve' ? .45 : .36; if (x.tr !== 'dissolve') impacts.push({ t: x.outStart, a: P.calm ? .5 : 1 }); }
+      else { x.tr = 'dissolve'; x.trDur = .5; }
+      return;
+    }
     if (tl <= -2) { if (prev.clip !== x.clip) { x.tr = 'dissolve'; x.trDur = .3; } return; }
     if (prev.clip !== x.clip) { if (tl > -1 || r() < .5) x.tr = pool[Math.floor(r() * pool.length)]; }
     else if (!P.calm && r() < (tl >= 1 ? .45 : .1) && x.outDur > .8) x.tr = 'whip';
-    if (x.tr) x.trDur = Math.min(P.calm ? .42 : .28, x.outDur * .4);
+    if (x.tr) x.trDur = Math.min(P.calm ? .42 : x.tr === 'dissolve' ? .32 : .34, x.outDur * .45, prev.outDur * .9);
   });
-  return { T: T, shots: shots, overlays: overlays, reveal: R0, beats: V.pulse ? g.filter(function (b) { return b > .3 && b < R0 - .2; }) : [] };
+  // la mitad de salida no puede comerse más de un tercio de la toma anterior
+  shots.forEach(function (x, i) {
+    if (!x.tr) return;
+    var hasOut = TR_OUT.indexOf(x.tr) >= 0, prev = shots[i - 1];
+    x.trOut = hasOut ? Math.min(x.trDur * .5, prev ? prev.outDur * .33 : 0) : 0;
+    x.trIn = hasOut ? x.trDur * .5 : x.trDur;
+  });
+  if (hookMode === 'teaser' && shots[0]) impacts.push({ t: 0.02, a: .6 });
+  return { T: T, shots: shots, overlays: overlays, reveal: R0, impacts: impacts, grade: V.grade || 'base', beats: V.pulse ? g.filter(function (b) { return b > .3 && b < R0 - .2; }) : [] };
 }
 function defaultStages(n) {
   var all = ['PLANTILLA', 'LÍNEA', 'SOMBRA', 'COLOR', 'DETALLES'];
@@ -588,10 +689,10 @@ function drawCover(ctx, src, sw, sh, cx, cy, zoom, dx, dy, rot) {
   else ctx.drawImage(src, x, y, dw, dh);
 }
 // Igual que drawCover pero para cuadros que vienen "acostados" (videos verticales del celular)
-function drawCoverRot(ctx, src, sw, sh, deg, cx, cy, zoom, dx, rot) {
+function drawCoverRot(ctx, src, sw, sh, deg, cx, cy, zoom, dx, rot, dy) {
   var side = deg === 90 || deg === 270, ew = side ? sh : sw, eh = side ? sw : sh;
   var sc = Math.max(W / ew, H / eh) * zoom, dw = ew * sc, dh = eh * sc;
-  var x = clamp(W / 2 - cx * dw + (dx || 0), W - dw, 0), y = clamp(H / 2 - cy * dh, H - dh, 0);
+  var x = clamp(W / 2 - cx * dw + (dx || 0), W - dw, 0), y = clamp(H / 2 - cy * dh + (dy || 0), H - dh, 0);
   ctx.save(); ctx.translate(W / 2, H / 2); if (rot) ctx.rotate(rot); ctx.translate(-W / 2, -H / 2);
   ctx.translate(x + dw / 2, y + dh / 2); ctx.rotate(deg * Math.PI / 180);
   var rw = side ? dh : dw, rh = side ? dw : dh;
@@ -604,7 +705,20 @@ function beatPulse(edl, t) {
   return p;
 }
 // Capa base: el video/foto con movimiento de cámara, color y pulso al ritmo
-var useFilter = true, FX_ROT = 0;
+var useFilter = true, FX_ROT = 0, GRADE = '';
+// Color por reel (siempre el mismo de principio a fin; respeta los colores reales del tatuaje)
+var GRADES = { base: 'contrast(1.08) saturate(1.15) brightness(1.02)', calido: 'contrast(1.1) saturate(1.16) sepia(.07) brightness(1.02)',
+  punch: 'contrast(1.16) saturate(1.1)', suave: 'contrast(1.05) saturate(1.1) brightness(1.03)' };
+// Sacudida de cámara en los golpes (entrada del resultado, gancho)
+function shakeAt(edl, t) {
+  var o = { x: 0, y: 0, r: 0, z: 0 };
+  (edl.impacts || []).forEach(function (im) {
+    var d = t - im.t; if (d < 0 || d > .5) return;
+    var k = Math.pow(1 - d / .5, 2) * (im.a || 1);
+    o.x += Math.sin(d * 92) * 26 * k; o.y += Math.cos(d * 71) * 20 * k; o.r += Math.sin(d * 57) * .011 * k; o.z = Math.max(o.z, .07 * k);
+  });
+  return o;
+}
 function drawBase(c, edl, s, t, el) {
   c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
   if (!s) return;
@@ -612,40 +726,77 @@ function drawBase(c, edl, s, t, el) {
   if (s.punch) z *= 1 + .12 * (1 - easeOut((t - s.outStart) / .3));
   if (s.role === 'hook' && t < .45) z *= 1 + .22 * (1 - easeOut(t / .45));            // arranque: zoom de entrada
   if (s.role === 'process') z *= 1 + .012 * beatPulse(edl, t);                          // pulso leve al ritmo (solo en algunos reels)
-  var drift = (s.drift || 0) * (p - .5) * 60, rot = (s.rot || 0) * (p - .5);
+  var drift = (s.drift || 0) * (p - .5) * 60, rot = (s.rot || 0) * (p - .5), shk = shakeAt(edl, t);
+  if (shk.z) { z *= 1 + shk.z; drift += shk.x; rot += shk.r; }
   var src = el || s.clip.el || s.clip.still, isVF = typeof VideoFrame !== 'undefined' && src instanceof VideoFrame;
   var sw = s.kind === 'image' ? s.clip.w : (src && (isVF ? src.displayWidth : (src.videoWidth || src.width))), sh = s.kind === 'image' ? s.clip.h : (src && (isVF ? src.displayHeight : (src.videoHeight || src.height)));
-  if (useFilter) c.filter = 'contrast(1.08) saturate(1.15) brightness(1.02)';
-  if (src && isVF && FX_ROT) drawCoverRot(c, src, sw, sh, FX_ROT, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, rot);
-  else if (src) drawCover(c, src, sw, sh, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, 0, rot);
+  if (useFilter) c.filter = GRADE || GRADES.base;
+  if (src && isVF && FX_ROT) drawCoverRot(c, src, sw, sh, FX_ROT, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, rot, shk.y);
+  else if (src) drawCover(c, src, sw, sh, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, shk.y, rot);
   c.filter = 'none';
 }
 // Desenfoque barato: reduce y vuelve a agrandar
 function blurred(srcCanvas, k) { var f = fx(), sc = f.sctx; sc.drawImage(srcCanvas, 0, 0, 180, 320); if (k > 1) { f.s2ctx.drawImage(f.small, 0, 0, 90, 160); sc.drawImage(f.small2, 0, 0, 90, 160, 0, 0, 180, 320); } return f.small; }
-function drawTransition(ctx, type, p, A, B) {
-  var e = easeInOut(p);
+var TR_OUT = ['zoom', 'whip', 'spin', 'flash', 'glitch'];
+function tmpC() { var f = fx(); if (!f.tmp) { f.tmp = mk(W, H); f.tctx = f.tmp.getContext('2d'); } return f; }
+function drawScaled(ctx, src, z, rot, dx, dy, alpha) {
+  ctx.save(); if (alpha != null) ctx.globalAlpha = alpha;
+  ctx.translate(W / 2 + (dx || 0), H / 2 + (dy || 0)); if (rot) ctx.rotate(rot); ctx.scale(z, z); ctx.drawImage(src, -W / 2, -H / 2); ctx.restore();
+}
+// desenfoque de zoom: copias cada vez más grandes promediadas (se siente la velocidad)
+function zoomBlur(ctx, src, z, amt, rot) { drawScaled(ctx, src, z, rot); if (amt < .005) return; for (var k = 1; k <= 4; k++) drawScaled(ctx, src, z * (1 + amt * k / 4), rot, 0, 0, 1 / (k + 1)); }
+// desenfoque de movimiento horizontal (barrido)
+function motionBlur(ctx, src, dx, spread) {
+  ctx.drawImage(blurred(src, 1), 0, 0, 180, 320, 0, 0, W, H);
+  for (var k = 0; k < 5; k++) { ctx.save(); ctx.globalAlpha = 1 / (k + 1); ctx.drawImage(src, dx + spread * k / 4, 0); ctx.restore(); }
+}
+function spinBlur(ctx, src, ang, z) {
+  ctx.drawImage(blurred(src, 2), 0, 0, 180, 320, 0, 0, W, H);
+  for (var k = 0; k < 4; k++) drawScaled(ctx, src, z, ang - ang * .18 * k, 0, 0, 1 / (k + 1));
+}
+// separación de colores RGB (golpe / glitch)
+function rgbSplit(ctx, src, amt) {
+  var f = tmpC(), tc = f.tctx;
+  ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter';
+  [['#ff0000', -amt, 0], ['#00ff00', 0, 0], ['#0000ff', amt, amt * .3]].forEach(function (c) {
+    tc.globalCompositeOperation = 'source-over'; tc.drawImage(src, 0, 0); tc.globalCompositeOperation = 'multiply'; tc.fillStyle = c[0]; tc.fillRect(0, 0, W, H);
+    ctx.drawImage(f.tmp, c[1], c[2]);
+  });
+  tc.globalCompositeOperation = 'source-over'; ctx.restore();
+}
+function glitchStrips(ctx, src, k, seed) {
+  var strips = 11, h = H / strips, r = rng(seed);
+  for (var i = 0; i < strips; i++) if (r() < .5) { var dx = (r() - .5) * 160 * k; ctx.drawImage(src, 0, i * h, W, h, dx, i * h, W, h); }
+}
+// Mitad de ENTRADA: efecto sobre la toma que llega (B, en movimiento). A = último cuadro de la anterior (solo para disolvencia)
+function trIn(ctx, type, p, A, B) {
+  var q = 1 - easeOut(p);
   ctx.save();
-  if (type === 'dissolve') { ctx.drawImage(A, 0, 0); ctx.globalAlpha = e; ctx.drawImage(B, 0, 0); }
-  else if (type === 'zoom') {
-    // entra "atravesando" la toma anterior
-    if (p < .5) { var q = p / .5, z = 1 + .45 * easeIn(q); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); ctx.drawImage(A, 0, 0); ctx.globalAlpha = q * .9; ctx.drawImage(blurred(A, 2), 0, 0, W, H); }
-    else { var q2 = (p - .5) / .5, z2 = 1.35 - .35 * easeOut(q2); ctx.translate(W / 2, H / 2); ctx.scale(z2, z2); ctx.translate(-W / 2, -H / 2); ctx.drawImage(B, 0, 0); ctx.globalAlpha = 1 - q2; ctx.drawImage(blurred(B, 2), 0, 0, W, H); }
-  } else if (type === 'whip') {
-    // barrido rápido con desenfoque de movimiento
-    var off = e * W;
-    ctx.drawImage(blurred(A, 1), 0, 0, 180, 320, -off, 0, W, H);
-    ctx.drawImage(blurred(B, 1), 0, 0, 180, 320, W - off, 0, W, H);
-    if (p > .85) { ctx.globalAlpha = (p - .85) / .15; ctx.drawImage(B, 0, 0); }
-  } else if (type === 'flash') {
-    ctx.drawImage(p < .5 ? A : B, 0, 0);
-    var a = 1 - Math.abs(p - .5) * 2; ctx.globalAlpha = Math.min(1, a * 1.1); ctx.fillStyle = '#fff6e8'; ctx.fillRect(0, 0, W, H);
-  } else if (type === 'glitch') {
-    ctx.drawImage(B, 0, 0);
-    var strips = 9, h = H / strips, r = rng(Math.floor(p * 20) + 7);
-    for (var i = 0; i < strips; i++) { if (r() < .55) { var dx = (r() - .5) * 120 * (1 - p); ctx.drawImage(p < .4 ? A : B, 0, i * h, W, h, dx, i * h, W, h); } }
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .35 * (1 - p);
-    ctx.drawImage(B, 14 * (1 - p), 0); ctx.globalCompositeOperation = 'source-over';
-  } else { ctx.drawImage(B, 0, 0); }
+  if (type === 'dissolve') { ctx.drawImage(A, 0, 0); ctx.globalAlpha = easeInOut(p); ctx.drawImage(B, 0, 0); }
+  else if (type === 'zoom') { zoomBlur(ctx, B, 1 + .42 * q, .1 * q); ctx.globalAlpha = q * .55; ctx.drawImage(blurred(B, 2), 0, 0, W, H); }
+  else if (type === 'whip') motionBlur(ctx, B, W * .6 * q, 240 * q);
+  else if (type === 'spin') spinBlur(ctx, B, -.3 * q, 1 + .5 * q);
+  else if (type === 'flash') { ctx.drawImage(B, 0, 0); ctx.globalAlpha = q * .95; ctx.fillStyle = '#fff6e8'; ctx.fillRect(0, 0, W, H); }
+  else if (type === 'glitch') { if (p < .65) { rgbSplit(ctx, B, 36 * q); glitchStrips(ctx, B, q, Math.floor(p * 24) + 3); } else ctx.drawImage(B, 0, 0); }
+  else if (type === 'punch') { drawScaled(ctx, B, 1 + .09 * q, 0); }
+  else if (type === 'rewind') {
+    // "rebobinado" del gancho al inicio del proceso
+    rgbSplit(ctx, B, 44 * q); glitchStrips(ctx, B, q * 1.2, Math.floor(p * 30) + 11);
+    ctx.globalAlpha = .28 * q; ctx.fillStyle = '#000'; for (var y = 0; y < H; y += 12) ctx.fillRect(0, y, W, 4);
+    if (p < .18) { ctx.globalAlpha = (1 - p / .18) * .8; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+  } else ctx.drawImage(B, 0, 0);
+  ctx.restore();
+}
+// Mitad de SALIDA: efecto sobre la toma que se va (A, sigue en movimiento, no se congela)
+function trOut(ctx, type, p, A) {
+  var e = easeIn(p);
+  ctx.save();
+  if (type === 'zoom') { zoomBlur(ctx, A, 1 + .45 * e, .12 * e); ctx.globalAlpha = e * .55; ctx.drawImage(blurred(A, 2), 0, 0, W, H); }
+  else if (type === 'whip') motionBlur(ctx, A, -W * .6 * e, 240 * e);
+  else if (type === 'spin') spinBlur(ctx, A, .3 * e, 1 + .5 * e);
+  else if (type === 'flash') { ctx.drawImage(A, 0, 0); ctx.globalAlpha = e * .92; ctx.fillStyle = '#fff6e8'; ctx.fillRect(0, 0, W, H); }
+  else if (type === 'glitch') { if (p > .35) { rgbSplit(ctx, A, 30 * e); glitchStrips(ctx, A, e, Math.floor(p * 24) + 5); } else ctx.drawImage(A, 0, 0); }
+  else ctx.drawImage(A, 0, 0);
   ctx.restore();
 }
 function easeIn(x) { x = clamp(x, 0, 1); return x * x * x; }
@@ -657,8 +808,10 @@ function drawFrame(ctx, edl, t, srcEl) {
     f.lastShot = s;
   }
   drawBase(f.bctx, edl, s, t, srcEl);
-  var tr = s && s.tr, dur = s && s.trDur || .26;
-  if (tr && f.hasPrev && t - s.outStart < dur) drawTransition(ctx, tr, (t - s.outStart) / dur, f.prev, f.base);
+  var li = s ? t - s.outStart : 0, lo = s ? s.outEnd - t : 1, nx = s && s.idx != null ? edl.shots[s.idx + 1] : null;
+  var tin = s && s.tr ? (s.trIn != null ? s.trIn : (s.trDur || .26)) : 0;
+  if (s && s.tr && li < tin && (s.tr !== 'dissolve' || f.hasPrev)) trIn(ctx, s.tr, li / tin, f.prev, f.base);
+  else if (nx && nx.tr && nx.trOut > 0 && lo < nx.trOut) trOut(ctx, nx.tr, clamp(1 - lo / nx.trOut, 0, 1), f.base);
   else ctx.drawImage(f.base, 0, 0);
   ctx.drawImage(f.vig, 0, 0);
   // destello de luz dorado/rojo y brillo al revelar el resultado
@@ -1032,7 +1185,22 @@ function makeSfx(oc, dest, list) {
       g2.gain.setValueAtTime(.35, t); g2.gain.exponentialRampToValueAtTime(.001, t + 1.1); s2.connect(f2); f2.connect(g2); g2.connect(out); s2.start(t); s2.stop(t + 1.2);
     } else if (x.type === 'click') {
       var s3 = oc.createBufferSource(), f3 = oc.createBiquadFilter(), g3 = oc.createGain(); s3.buffer = nb; f3.type = 'bandpass'; f3.frequency.value = 2400; f3.Q.value = .7;
-      g3.gain.setValueAtTime(.5, t); g3.gain.exponentialRampToValueAtTime(.001, t + .12); s3.connect(f3); f3.connect(g3); g3.connect(out); s3.start(t); s3.stop(t + .15);
+      g3.gain.setValueAtTime(.5 * (x.v || 1), t); g3.gain.exponentialRampToValueAtTime(.001, t + .12); s3.connect(f3); f3.connect(g3); g3.connect(out); s3.start(t); s3.stop(t + .15);
+    } else if (x.type === 'riser') {
+      // subida de tensión antes del resultado
+      var d4 = x.d || 1.5, s4 = oc.createBufferSource(), f4 = oc.createBiquadFilter(), g4 = oc.createGain(); s4.buffer = nb; s4.loop = true; f4.type = 'bandpass'; f4.Q.value = 2.2;
+      f4.frequency.setValueAtTime(300, t); f4.frequency.exponentialRampToValueAtTime(6500, t + d4); g4.gain.setValueAtTime(.0001, t); g4.gain.exponentialRampToValueAtTime(.32, t + d4 - .04); g4.gain.linearRampToValueAtTime(0, t + d4);
+      s4.connect(f4); f4.connect(g4); g4.connect(out); s4.start(t); s4.stop(t + d4 + .05);
+      var o4 = oc.createOscillator(), og = oc.createGain(); o4.type = 'sine'; o4.frequency.setValueAtTime(180, t); o4.frequency.exponentialRampToValueAtTime(720, t + d4);
+      og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.12, t + d4 - .05); og.gain.linearRampToValueAtTime(0, t + d4); o4.connect(og); og.connect(out); o4.start(t); o4.stop(t + d4 + .05);
+    } else if (x.type === 'rewind') {
+      // sonido de "rebobinar" (cinta que regresa)
+      var d5 = x.d || .5, o5 = oc.createOscillator(), f5 = oc.createBiquadFilter(), g5 = oc.createGain(); o5.type = 'sawtooth';
+      o5.frequency.setValueAtTime(900, t); o5.frequency.exponentialRampToValueAtTime(90, t + d5); f5.type = 'lowpass'; f5.frequency.value = 2600;
+      g5.gain.setValueAtTime(.0001, t); g5.gain.exponentialRampToValueAtTime(.22, t + .04); g5.gain.exponentialRampToValueAtTime(.001, t + d5);
+      o5.connect(f5); f5.connect(g5); g5.connect(out); o5.start(t); o5.stop(t + d5 + .05);
+      var s5 = oc.createBufferSource(), f6 = oc.createBiquadFilter(), g6 = oc.createGain(); s5.buffer = nb; f6.type = 'highpass'; f6.frequency.value = 2500;
+      g6.gain.setValueAtTime(.25, t); g6.gain.exponentialRampToValueAtTime(.001, t + d5); s5.connect(f6); f6.connect(g6); g6.connect(out); s5.start(t, Math.random()); s5.stop(t + d5 + .05);
     }
   });
 }
@@ -1134,8 +1302,11 @@ async function demux(clip) {
     if (!smp.length) return null;
     var m = tr.matrix || [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824];
     var rot = Math.round(Math.atan2(m[1], m[0]) * 180 / Math.PI); rot = ((rot % 360) + 360) % 360;
+    var tsc = smp[0].timescale || tr.timescale, c0 = 1e18, c1 = -1;
+    smp.forEach(function (x) { if (x.cts < c0) c0 = x.cts; if (x.cts > c1) c1 = x.cts; });
+    var fps = c1 > c0 ? (smp.length - 1) / ((c1 - c0) / tsc) : 30;
     clip.dec = {
-      cfg: cfg, rot: rot, ts: smp[0].timescale || tr.timescale,
+      cfg: cfg, rot: rot, ts: tsc, fps: clamp(fps, 10, 240),
       samples: smp.map(function (x) { return { o: x.offset, s: x.size, cts: x.cts, dts: x.dts, d: x.duration, k: !!x.is_sync }; })
     };
     return clip.dec;
@@ -1144,8 +1315,8 @@ async function demux(clip) {
 // Decodifica una toma y saca exactamente los cuadros que tocan (sin repetir ni congelar)
 async function decodeShot(clip, s, endF, emit, getFi, venc, drain) {
   var D = clip.dec, ts = D.ts, smp = D.samples, err = null, ready = [], cur = null;
-  var t0 = s.srcStart, t1 = s.srcStart + (endF / FPS - s.outStart) * s.speed + .2;
-  function need(fi) { return s.srcStart + (fi / FPS - s.outStart) * s.speed; }
+  var t0 = s.srcStart, t1 = srcAt(s, endF / FPS) + .2;
+  function need(fi) { return srcAt(s, fi / FPS); }
   var k = 0;
   for (var i = 0; i < smp.length; i++) { if (smp[i].k && smp[i].cts / ts <= t0 + 1e-3) k = i; if (smp[i].dts / ts > t0 + 2) break; }
   var dec = new VideoDecoder({ output: function (f) { ready.push(f); }, error: function (e) { err = e; } });
@@ -1197,7 +1368,12 @@ async function render(edl, audioBuf, onp, preview) {
   if (typeof Mp4Muxer === 'undefined') throw new Error('Falta el empaquetador MP4 (revisa tu conexión y recarga).');
   var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   var ctx = cv.getContext('2d', { alpha: false });
-  resetFX(); useFilter = true;
+  resetFX(); useFilter = true; GRADE = GRADES[edl.grade] || GRADES.base;
+  // prueba rápida: si el celular no aguanta el filtro de color, se decide desde el inicio (nunca cambia a media grabación)
+  try {
+    var bs = edl.shots.filter(function (x) { return x.clip && (x.clip.still || (x.kind === 'image' && x.clip.el)); })[0];
+    if (bs) { var bsrc = bs.clip.kind === 'image' ? bs.clip.el : bs.clip.still, tb = performance.now(); for (var bk = 0; bk < 6; bk++) drawBase(fx().bctx, edl, Object.assign({}, bs, { kind: 'image', clip: { el: bsrc, w: bsrc.width || bsrc.naturalWidth, h: bsrc.height || bsrc.naturalHeight } }), bs.outStart + .5, bsrc); fx().bctx.getImageData(0, 0, 1, 1); if ((performance.now() - tb) / 6 > 28) useFilter = false; }
+  } catch (e) {}
   var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS },
     audio: acfg ? { codec: acfg.mux, numberOfChannels: 2, sampleRate: SR } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
   var encErr = null;
@@ -1223,7 +1399,7 @@ async function render(edl, audioBuf, onp, preview) {
     if (encErr) throw encErr;
     var t = fi / FPS, a = performance.now();
     drawFrame(ctx, edl, t, el);
-    var dt = performance.now() - a; if (useFilter && dt > 30 && ++slow > 15) useFilter = false;
+    var dt = performance.now() - a; if (dt > 30) slow++;
     var vf = new VideoFrame(cv, { timestamp: Math.round(fi * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     venc.encode(vf, { keyFrame: fi % (FPS * 2) === 0 }); vf.close(); fi++;
     if (preview && fi % 6 === 0) { var pc = preview.getContext('2d'); pc.drawImage(cv, 0, 0, preview.width, preview.height); }
@@ -1256,7 +1432,7 @@ async function render(edl, audioBuf, onp, preview) {
     // respaldo exacto: busca cada cuadro (más lento, pero nunca se traba ni repite)
     while (fi < endF) {
       while (document.hidden) await sleep(400);
-      var want = s.srcStart + (fi / FPS - s.outStart) * s.speed;
+      var want = srcAt(s, fi / FPS);
       if (want > cur.duration - .05) { emit(cur); continue; }
       if (Math.abs(cur.currentTime - want) > .001) await seekFrame(cur, want);
       emit(cur); if (venc.encodeQueueSize > 6) await drain();
@@ -1563,7 +1739,14 @@ async function createOne(tplKey, idx, step, opts) {
   if (tpl.cuts) T = tpl.cloneDur;
   // cada reel con su propio look y ritmo
   var look = opts.look || { hookY: [.2, .2, .26][Math.floor(rr() * 3)], hookFont: rr() < .7 ? 'bebas' : 'mont', subColor: [GOLD, GOLD, '#FF4D4D', '#3BE3A6'][Math.floor(rr() * 4)],
-    pool: [['whip', 'zoom', 'dissolve'], ['zoom', 'dissolve', 'glitch'], ['whip', 'dissolve', 'flash'], ['dissolve', 'zoom']][Math.floor(rr() * 4)], revTr: rr() < .5 ? 'zoom' : 'dissolve', pulse: rr() < .45 };
+    pool: [['whip', 'zoom', 'dissolve'], ['zoom', 'dissolve', 'glitch'], ['whip', 'dissolve', 'flash'], ['dissolve', 'zoom'], ['zoom', 'spin', 'whip'], ['whip', 'glitch', 'zoom']][Math.floor(rr() * 6)], revTr: ['zoom', 'flash', 'zoom', 'dissolve'][Math.floor(rr() * 4)], pulse: rr() < .45,
+    grade: (paramsOf(tpl).calm ? ['base', 'suave', 'calido'] : ['base', 'calido', 'punch', 'punch'])[Math.floor(rr() * (paramsOf(tpl).calm ? 3 : 4))] };
+  // gancho de apertura: los primeros segundos con lo más llamativo (el resultado) y luego "rebobina" al inicio
+  if (!opts.look || opts.hookMode) {
+    var suspense = tpl.base === 'revelacion' || tpl.base === 'encuesta' || tpl.key === 'sanado', cityFirst = S.clips.some(function (c) { return c.city; });
+    var hm = opts.hookMode || (LEARN.teaser === true ? 'teaser' : LEARN.teaser === false ? 'order' : (cityFirst ? 'order' : suspense ? (rr() < .3 ? 'teaser' : 'order') : (rr() < .65 ? 'teaser' : 'order')));
+    look.hookMode = S.clips.length > 1 ? hm : 'order';
+  }
   var music = null, grid, bpm = Math.round(tpl.bpm * (.88 + rr() * .24)), offset = 0, beat = null;
   if (S.audio === 'clone' && tpl.hasAudio) {
     var ab = await IDB.get(tpl.key);
@@ -1582,19 +1765,25 @@ async function createOne(tplKey, idx, step, opts) {
     }
   }
   if (!grid) grid = gridFor(bpm, T, 0);
-  var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans };
-  var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat') });
+  var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
+  var dropAt = music && S.audio === 'mine' && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
+  var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat'), dropAt: dropAt });
   if (S.audio === 'beat') beat = { bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
-  R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2)]; });
+  R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2), x.tr || '', x.rampType || '']; });
   step('audio', 'Mezclando audio…');
   var sfx = [];
   if (CFG.sfx && !edl.exact) {
     sfx.push({ t: .02, type: 'whoosh', d: .4 });
+    // cada sonido empieza justo cuando empieza el efecto (la mitad de salida), no después
     edl.shots.forEach(function (x) {
-      if (x.tr === 'whip' || x.tr === 'zoom') sfx.push({ t: x.outStart - .16, type: 'whoosh', d: .34 });
-      else if (x.tr === 'glitch' || x.tr === 'flash') sfx.push({ t: x.outStart, type: 'click' });
+      if (!x.tr) return;
+      var a0 = x.outStart - (x.trOut || 0);
+      if (x.tr === 'whip' || x.tr === 'zoom' || x.tr === 'spin') sfx.push({ t: a0 - .05, type: 'whoosh', d: (x.trOut || 0) + (x.trIn || .2) + .14 });
+      else if (x.tr === 'glitch') sfx.push({ t: x.outStart - .04, type: 'click' });
+      else if (x.tr === 'flash') sfx.push({ t: x.outStart - .02, type: 'click', v: .6 });
+      else if (x.tr === 'rewind') sfx.push({ t: x.outStart - .04, type: 'rewind', d: .55 });
     });
-    if (edl.reveal > 0 && !beat) sfx.push({ t: edl.reveal, type: 'impact' });
+    if (edl.reveal > 0 && !beat) { if (!music && edl.reveal > 3) sfx.push({ t: edl.reveal - 1.5, type: 'riser', d: 1.5 }); sfx.push({ t: edl.reveal, type: 'impact' }); }
   }
   var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx });
   step('render', 'Creando el video (deja la app abierta)…');
@@ -1876,6 +2065,7 @@ function renderVoice() {
 function learnText() {
   function d(x, a, b) { return x <= -1 ? a : x >= 1 ? b : 'normal'; }
   return 'Cortes: ' + d(LEARN.cuts, 'pocos, tomas largas', 'muchos') + ' · Velocidad: ' + d(LEARN.speed, 'natural', 'rápida') + ' · Transiciones: ' + d(LEARN.trans, 'pocas', 'muchas')
+    + ' · Cámara lenta: ' + d(LEARN.ramp || 0, 'poca', 'mucha') + (LEARN.teaser === true ? ' · Abre con el resultado' : LEARN.teaser === false ? ' · Sin resultado al inicio' : '')
     + (LEARN.durMul && Math.abs(LEARN.durMul - 1) > .05 ? ' · Duración: ' + (LEARN.durMul > 1 ? 'más largos' : 'más cortos') : '')
     + (LEARN.notes.length ? '\n• ' + LEARN.notes.slice(-8).join('\n• ') : '\nCada vez que le pidas cambios a un reel, aquí se va guardando lo que te gusta.');
 }
@@ -1890,7 +2080,7 @@ function fillSettings() {
     go.textContent = st.learning ? 'Aprendiendo…' : 'Aprender ahora';
     go.onclick = function () { if (st.learning) return; go.textContent = 'Aprendiendo…'; B.learnNow().then(function () { toast('Aprendido'); paintBrain(); }).catch(function (e) { toast(e.message || 'La IA no respondió'); paintBrain(); }); };
   })();
-  $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, durMul: 1, notes: [] }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
+  $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [] }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
   ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { $('#rv-c-' + k).value = CFG[k] || ''; });
   $('#rv-c-eleven').value = CFG.elevenKey || ''; $('#rv-c-gem').value = CFG.geminiKey || '';
   var I = window.INKAI, own = I && I.getCfg && I.getCfg().provider !== 'auto';
@@ -2078,7 +2268,7 @@ function renderResults() {
       + '<div class="rv-card"><div class="l">Cuándo publicarlo</div>' + esc(cap(p.day) + ' · ' + p.time) + '</div>'
       + (r.audioMode === 'trend' ? '<div class="rv-card"><div class="l">Qué audio ponerle en IG / TikTok</div>' + esc(p.audioTip) + (r.voice ? '\nBaja ese audio a ~20 % para que se escuche la voz.' : '') + '</div>' : '')
       + '<div class="rv-edit"><div class="l">✏️ ¿Qué le cambio?</div>'
-      + '<div class="rv-chips">' + ['Menos cortes', 'Más lento', 'Más corto', 'Más largo', 'Menos transiciones', 'Otro gancho', 'Voz de mujer', 'Voz de hombre'].map(function (q) { return '<button class="rv-chip" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
+      + '<div class="rv-chips">' + ['Menos cortes', 'Más dinámico', 'Más cámara lenta', 'Empieza con el resultado', 'No muestres el final al inicio', 'Más lento', 'Más corto', 'Más largo', 'Menos transiciones', 'Otro gancho', 'Voz de mujer', 'Voz de hombre'].map(function (q) { return '<button class="rv-chip" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
       + '<div class="rv-row" style="align-items:flex-start;margin-top:10px"><textarea class="rv-in" id="rv-ed-' + i + '" rows="2" style="resize:none" placeholder="Escríbelo o díctalo: «menos cortes y que el final dure más»"></textarea><button class="rv-mic" data-for="rv-ed-' + i + '" aria-label="Dictar">🎤</button></div>'
       + '<button class="rv-b full" data-act="edit" style="margin-top:10px">Aplicar cambios</button><div class="rv-msg" id="rv-ed-st-' + i + '"></div></div>'
       + '<div class="rv-rate">¿Te gustó? <button data-rate="2">🔥</button><button data-rate="1">👍</button><button data-rate="-1">👎</button></div></div>';
@@ -2101,9 +2291,14 @@ function renderResults() {
 // ── Pedirle cambios al reel (escrito o dictado) y que aprenda tus gustos ──
 function parseLocal(t) {
   t = ' ' + String(t || '').toLowerCase() + ' ';
-  var c = { cortes: 0, velocidad: 0, transiciones: 0, dur: 0, durRel: 0, voz: 'igual', gancho: '', otroGancho: false, aprender: [] };
+  var c = { cortes: 0, velocidad: 0, transiciones: 0, rampa: 0, abrir: 'igual', dur: 0, durRel: 0, voz: 'igual', gancho: '', otroGancho: false, aprender: [] };
+  if (/sin c[aá]mara lenta|quita la c[aá]mara lenta|velocidad pareja|sin rampas?/.test(t)) { c.rampa = -2; c.aprender.push('prefiere velocidad pareja, sin cámara lenta'); }
+  else if (/c[aá]mara lenta|slow ?mo|rampas?|velocity/.test(t)) c.rampa = 1;
+  if (/no (muestres|enseñes|pongas) el (final|resultado) al (inicio|principio)|sin spoiler|que no se vea el final al inicio/.test(t)) { c.abrir = 'no'; c.aprender.push('no quiere mostrar el resultado al inicio'); }
+  else if (/(empieza|abre|inicia|arranca) con el (resultado|final|tatuaje terminado)|resultado al (inicio|principio)/.test(t)) { c.abrir = 'si'; c.aprender.push('le gusta abrir el reel mostrando el resultado'); }
   if (/menos cortes|corta menos|tantos cortes|sin cortes|no cortes|m[aá]s fluid|tomas m[aá]s largas/.test(t)) { c.cortes = /sin cortes|nada de cortes/.test(t) ? -2 : -1; c.aprender.push('prefiere menos cortes y tomas más largas'); }
   if (/m[aá]s cortes|m[aá]s din[aá]mic|m[aá]s r[aá]pido el ritmo/.test(t)) c.cortes = 1;
+  if (/m[aá]s din[aá]mic/.test(t) && c.rampa >= 0) c.rampa = 1;
   if (/m[aá]s lento|m[aá]s despacio|velocidad normal|sin acelerar|no lo aceleres/.test(t)) { c.velocidad = -1; c.aprender.push('prefiere el video a velocidad más natural'); }
   if (/m[aá]s r[aá]pido|acel[eé]ralo/.test(t)) c.velocidad = 1;
   if (/menos transiciones|sin transiciones|sin efectos|menos efectos/.test(t)) { c.transiciones = /sin /.test(t) ? -2 : -1; c.aprender.push('prefiere pocas transiciones'); }
@@ -2120,11 +2315,12 @@ async function interpretEdit(text, r) {
   try {
     var j = await withTimeout(I.json('TAREA: un tatuador te pide cambios para el reel que le editaste. Interpreta qué quiere.\nPETICIÓN: ' + text
       + '\nREEL ACTUAL: estilo ' + r.tplName + ', ' + Math.round(r.T) + ' s, gancho "' + (r.plan.hook || '') + '", ' + (r.voice ? 'con voz' : 'sin voz') + '.\n'
-      + 'Responde SOLO JSON: {"cortes":-2..2 (negativo = menos cortes/tomas más largas),"velocidad":-2..2 (negativo = más lento/natural),"transiciones":-2..2,"duracion_seg":número o 0,'
+      + 'Responde SOLO JSON: {"cortes":-2..2 (negativo = menos cortes/tomas más largas),"velocidad":-2..2 (negativo = más lento/natural),"transiciones":-2..2,"camara_lenta":-2..2 (rampas de velocidad: negativo = velocidad pareja),"abrir_con_resultado":"igual|si|no","duracion_seg":número o 0,'
       + '"voz":"igual|hombre|mujer|sin|con","gancho":"nuevo gancho si lo pide (máx 8 palabras, *palabra clave* entre asteriscos) o vacío","narracion":"instrucción para reescribir la narración si lo pide, o vacío",'
       + '"caption":"instrucción para cambiar el caption si lo pide, o vacío","aprender":"regla corta de gusto GENERAL que sirva para futuros reels (ej. prefiere tomas largas), o vacío si es algo solo de este video","resumen":"qué vas a cambiar, 1 frase, en español"}',
       { maxTokens: 500, temperature: .3, verify: false }), 100000);
     c.cortes = clamp(+j.cortes || c.cortes, -2, 2); c.velocidad = clamp(+j.velocidad || c.velocidad, -2, 2); c.transiciones = clamp(+j.transiciones || c.transiciones, -2, 2);
+    c.rampa = clamp(+j.camara_lenta || c.rampa, -2, 2); if (j.abrir_con_resultado === 'si' || j.abrir_con_resultado === 'no') c.abrir = j.abrir_con_resultado;
     if (+j.duracion_seg) { c.dur = clamp(+j.duracion_seg, 6, 180); c.durRel = 0; }
     if (j.voz && j.voz !== 'igual') c.voz = j.voz;
     if (j.gancho) c.gancho = String(j.gancho);
@@ -2140,12 +2336,14 @@ async function applyEdit(i, text) {
   var c = await interpretEdit(text, r);
   // aprende: tus gustos se van moviendo poco a poco para los próximos reels
   LEARN.cuts = clamp(LEARN.cuts + c.cortes * .5, -2, 2); LEARN.speed = clamp(LEARN.speed + c.velocidad * .5, -2, 2); LEARN.trans = clamp(LEARN.trans + c.transiciones * .5, -2, 2);
+  LEARN.ramp = clamp((LEARN.ramp || 0) + c.rampa * .5, -2, 2); if (c.abrir !== 'igual') LEARN.teaser = c.abrir === 'si';
   if (c.durRel) LEARN.durMul = clamp((LEARN.durMul || 1) * (c.durRel > 1 ? 1.1 : .9), .6, 1.8);
   (c.aprender || []).forEach(function (n) { if (n && LEARN.notes.indexOf(n) < 0) LEARN.notes.push(n); });
   LEARN.notes = LEARN.notes.slice(-20); saveLearn();
   brain('pidió cambio', 'reel', r.hook, 'pidió: ' + text + ((c.aprender || []).length ? ' · aprendí: ' + c.aprender.join('; ') : ''));
-  var edit = { cuts: clamp((r.edit.cuts || 0) + c.cortes, -2, 2), speed: clamp((r.edit.speed || 0) + c.velocidad, -2, 2), trans: clamp((r.edit.trans || 0) + c.transiciones, -2, 2) };
+  var edit = { cuts: clamp((r.edit.cuts || 0) + c.cortes, -2, 2), speed: clamp((r.edit.speed || 0) + c.velocidad, -2, 2), trans: clamp((r.edit.trans || 0) + c.transiciones, -2, 2), ramp: clamp((r.edit.ramp || 0) + c.rampa, -2, 2) };
   var plan = JSON.parse(JSON.stringify(r.plan)), T = c.dur || (c.durRel ? Math.round(r.T * c.durRel) : r.T), voice = r.voiceObj, opts = { edit: edit, look: r.look, plan: plan, T: T };
+  if (c.abrir !== 'igual') opts.hookMode = c.abrir === 'si' ? 'teaser' : 'order';
   if (c.voz === 'mujer' || c.voz === 'hombre') { CFG.genero = c.voz; saveCfg(); voice = null; opts.voiceOn = r.voiceWanted || c.voz; }
   if (c.voz === 'sin') opts.voiceOff = true;
   if (c.voz === 'con') { opts.voiceOn = true; voice = null; }
