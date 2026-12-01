@@ -1,10 +1,12 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v32';
+const CACHE = 'inkbot-v33';
 const ASSETS = [
   './',
   './index.html',
   './verified-facts.js',
   './reels.js',
+  './exito-taller.js',
+  './exito-taller.css',
   './brain.js',
   './vendor/brain-learn.js',
   './vendor/supertonic/supertonic-es.js',
