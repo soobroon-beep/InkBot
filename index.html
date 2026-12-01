@@ -878,6 +878,7 @@ transition:transform .15s;
             <div class="s-glass"><div class="s-body-txt" id="s-bod" style="color:rgba(255,255,255,.2)">Configura y presiona generar.</div></div>
           </div>
           <div class="s-div2"></div>
+          <div id="s-fact-source" style="display:none;text-align:center;font:10px 'Space Mono',monospace;color:rgba(255,255,255,.68);padding:2px 5px;overflow-wrap:anywhere"></div>
           <div class="s-hdl" id="s-hdl">@v.sobrontt</div>
         </div>
         <div class="sloader" id="sloader" style="display:none"><div class="spin"></div><p style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--mut);text-transform:uppercase">Creando...</p></div>
@@ -1898,6 +1899,7 @@ function renderFrame(c,story,handle,bgImg,bgType,W,H,t){
   c.fillStyle='rgba(255,255,255,.88)';c.font='400 '+bodyFS+'px "Cinzel",serif';
   var bodyTxtY=boxY+innerPad*.8+bodyFS*.85;bodyLines.forEach(function(line,i){c.fillText(line,pad+innerPad,bodyTxtY+i*bodyLineH);});
   var bdY=H-H*.075;var grd2=c.createLinearGradient(pad,0,W-pad,0);grd2.addColorStop(0,'transparent');grd2.addColorStop(.5,'#CC0000');grd2.addColorStop(1,'transparent');c.fillStyle=grd2;c.fillRect(pad,bdY,W-pad*2,H*.003);
+  if(story.source){c.textAlign='center';c.fillStyle='rgba(255,255,255,.72)';var sf=Math.round(W*.025),st='Fuente: '+story.source;c.font=sf+'px "Space Mono",monospace';while(sf>12&&c.measureText(st).width>W*.86){sf--;c.font=sf+'px "Space Mono",monospace';}c.fillText(st,W/2,H-H*.09);}
   c.fillStyle='rgba(255,255,255,.44)';c.font=Math.round(W*.038)+'px "Space Mono",monospace';c.textAlign='center';c.fillText(handle||'@v.sobrontt',W/2,H-H*.025);c.textAlign='left';
 }
 
@@ -1926,7 +1928,7 @@ function storyKey(){return 'h|'+selType+'|'+(window._inkbotTema||'').trim().toLo
 function storyAccept(c){
   var b=c&&c.body||'';if(!b)return false;
   var _t=(window._inkbotTema||'').trim();
-  if(TEMA.offTopic(b)||(_t&&TEMA.wrongCulture(_t,c)))return false;
+  if(!c.factId&&(TEMA.offTopic(b)||(_t&&TEMA.wrongCulture(_t,c))))return false;
   if(isTooSimilarToAny(b,flattenDisliked(feedbackMem.dislikedBodies)))return false;
   if(isTooSimilarToAny(b,(feedbackMem.recentBodies||[]).slice(-20).map(function(x){return x.body;}),.55))return false;
   return true;
@@ -2019,6 +2021,7 @@ function storyTypePool(){
 // Con tema, la lista de ejemplos del tipo (Quetzalcóatl, samuráis, Ötzi…) jalaba a la IA fuera del tema
 function typeDesc(t){return (window._inkbotTema||'').trim()?TEMA.shortType(typeMap[t]):typeMap[t];}
 function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
+  var requestedType=type;
   n=n||1;
   if(n>1||pairs){
     // Varias historias en una sola llamada
@@ -2030,7 +2033,7 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
     }else{for(var i=0;i<n;i++)types.push(type);}
     var one=buildPrompt(types[0],handle,ctxTxt,1);
     var cut=one.indexOf('\n\nTema base del tatuaje:');
-    var head=one.slice(0,cut);
+    var head=one.slice(0,cut).replace(/INKBOT_CATEGORIA: [a-z]+/,'INKBOT_CATEGORIA: '+requestedType);
     var rest=one.slice(cut).replace(/^\n\nTema base del tatuaje: [\s\S]*?(?=\n\nTEMA DE LA HISTORIA|\n\nREGLAS DE ESCRITURA)/,'');
     rest=rest.slice(0,rest.indexOf('\n\nResponde SOLO con JSON'));
     var uniq=types.filter(function(t,i){return types.indexOf(t)===i;});
@@ -2087,7 +2090,7 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
   }
 
   var temaInstruccion=_tema?TEMA.block(_tema,'historia',globalRecent):'';
-  var prompt='INKBOT_CATEGORIA: '+type+'\nEres un experto en cultura del tatuaje, antropología, historia y comunicación para redes sociales. Creas contenido cautivador para Instagram Stories que sorprende, educa y se siente fresco siempre.\n\n'+antiRepeat+'\n\n'+clientFocus+'\n\nTema base del tatuaje: '+typeDesc(type)+temaInstruccion+'\n\n'+rules+learnBlock+'\n\nResponde SOLO con JSON válido sin markdown:\n{"eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas y apasionantes con datos concretos. Primera: gancho. Segunda: el dato o idea con nombres/fechas/lugares específicos. Máximo 160 caracteres total.","cta":"llamada a acción corta con emoji, orientada al cliente"}';
+  var prompt='INKBOT_CATEGORIA: '+requestedType+'\nEres un experto en cultura del tatuaje, antropología, historia y comunicación para redes sociales. Creas contenido cautivador para Instagram Stories que sorprende, educa y se siente fresco siempre.\n\n'+antiRepeat+'\n\n'+clientFocus+'\n\nTema base del tatuaje: '+typeDesc(type)+temaInstruccion+'\n\n'+rules+learnBlock+'\n\nResponde SOLO con JSON válido sin markdown:\n{"eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas y apasionantes con datos concretos. Primera: gancho. Segunda: el dato o idea con nombres/fechas/lugares específicos. Máximo 160 caracteres total.","cta":"llamada a acción corta con emoji, orientada al cliente"}';
   return prompt;
 }
 function showVerifiedSource(id,c){
@@ -2098,6 +2101,7 @@ function showVerifiedSource(id,c){
 }
 function renderStoryDOM(c,handle){
   showVerifiedSource('st-gen',c);
+  var sourceLabel=document.getElementById('s-fact-source');if(sourceLabel){sourceLabel.textContent=c.source?'Fuente: '+c.source:'';sourceLabel.style.display=c.source?'block':'none';}
   var t1=c.title1||'',t2=c.title2||'';
   if(c.accent){var esc=c.accent.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');var re=new RegExp('('+esc+')','gi');t1=t1.replace(re,'<span class="acc">$1</span>');t2=t2.replace(re,'<span class="acc">$1</span>');}
   document.getElementById('s-ey').textContent=c.eyebrow||'';
@@ -2804,6 +2808,7 @@ var INKAI=(function(){
   var vSymbols={koi:'koi',oni:'oni',hannya:'hannya',dragon:'dragon',sakura:'sakura',peonia:'peonia',tigre:'tigre',calavera:'calavera',serpiente:'serpiente',aguila:'aguila',lobo:'lobo',rosa:'rosa',ancla:'ancla',reloj:'reloj',luna:'luna',sol:'sol',ojo:'ojo',phoenix:'fenix',mariposa:'mariposa',catrina:'catrina',quetzal:'quetzal',mandala:'mandala',espada:'espada',flecha:'flecha'};
   var generalTypes=['dato','sabias','curiosidad','historia','random'];
   function categoryMatches(f,t){
+    if(t==='random')return true;
     if(generalTypes.indexOf(t)>=0)return f.kind==='history';
     if(t==='simbolo'||t==='significado')return f.category==='simbolo';
     if(t==='mito'||t==='mitoregional'||t==='leyenda')return f.kind==='tradition'||(f.category==='mito')||(f.id==='koi');
@@ -2815,7 +2820,7 @@ var INKAI=(function(){
     if(t==='ciencia'||t==='cuerpo')return /ciencia|arqueologia|forense|investigacion/.test(f.tags)&&f.kind==='history';
     if(t==='primero')return /arqueologia|invento|patente/.test(f.tags)&&f.kind==='history';
     if(t==='proceso')return /tecnica|herramienta|maquina/.test(f.tags)&&f.kind==='history';
-    if(t==='prison')return f.id==='chicano';
+    if(t==='prison')return f.id==='chicano'||/prison|carcel/.test(f.tags);
     if(t==='amor')return /amor|celos/.test(f.tags);
     return false;
   }
@@ -2856,8 +2861,8 @@ var INKAI=(function(){
     var facts=available.slice(0,n);
     facts.forEach(function(f){seen=seen.filter(function(id){return id!==f.id;});seen.push(f.id);});
     try{localStorage.setItem(seenKey,JSON.stringify(seen.slice(-VERIFIED_FACTS.length)));}catch(e){}
-    if(!batch)return Promise.resolve(Object.assign(verifiedCard(facts[0],dict,false),{tipo:dict?(type==='random'?'tema':type):type}));
-    return Promise.resolve({ideas:facts.map(function(f){var t=dict?(type==='random'?'tema':type):type;return pair?{tipo:t,v:[verifiedCard(f,dict,false),verifiedCard(f,dict,true)]}:Object.assign(verifiedCard(f,dict,false),{tipo:t});})});
+    if(!batch)return Promise.resolve(Object.assign(verifiedCard(facts[0],dict,false),{tipo:dict?(type==='random'?'tema':type):(type==='random'?facts[0].category:type)}));
+    return Promise.resolve({ideas:facts.map(function(f){var t=dict?(type==='random'?'tema':type):(type==='random'?f.category:type);return pair?{tipo:t,v:[verifiedCard(f,dict,false),verifiedCard(f,dict,true)]}:Object.assign(verifiedCard(f,dict,false),{tipo:t});})});
   }
 
   function json(prompt,o){
@@ -3350,10 +3355,10 @@ function dictAccept(c){
   if(isTooSimilarToAny(b,flattenDisliked(dFB.disliked)))return false;
   if(isTooSimilarToAny(b,(dFB.recent||[]).slice(-15),.55))return false;
   // Nada de «aunque X no tiene que ver con…» ni símbolos de otra cultura como protagonista
-  if(TEMA.offTopic(b)||(tema&&TEMA.wrongCulture(tema,c)))return false;
+  if(!c.factId&&(TEMA.offTopic(b)||(tema&&TEMA.wrongCulture(tema,c))))return false;
   // No repetir el mismo símbolo (ej. quetzal) aunque cambie el texto
   var n=normalizeTxt(dCardName(c));
-  if(n&&dRecentNames().slice(-12).some(function(x){var nx=normalizeTxt(x);return nx===n||(nx.length>4&&(n.indexOf(nx)!==-1||nx.indexOf(n)!==-1));}))return false;
+  if(!c.factId&&n&&dRecentNames().slice(-12).some(function(x){var nx=normalizeTxt(x);return nx===n||(nx.length>4&&(n.indexOf(nx)!==-1||nx.indexOf(n)!==-1));}))return false;
   return true;
 }
 function buildDictBatchPrompt(type,n,pending){
@@ -3714,6 +3719,7 @@ function renderDictFrame(ctx,c,photoSrc,W,H,t){
   words.forEach(function(w){var test=line+w+' ';if(ctx.measureText(test).width>mW&&line){bodyLines.push(line.trim());line=w+' ';}else{line=test;}});
   if(line.trim())bodyLines.push(line.trim());
   var boxH=W*.03+bodyLines.length*bodyFS*1.55+W*.03;
+  while(boxY+boxH>H*.925&&bodyFS>W*.026){bodyFS--;ctx.font=Math.round(bodyFS)+'px "DM Sans",sans-serif';line='';bodyLines=[];words.forEach(function(w){var test=line+w+' ';if(ctx.measureText(test).width>mW&&line){bodyLines.push(line.trim());line=w+' ';}else{line=test;}});if(line.trim())bodyLines.push(line.trim());boxH=W*.06+bodyLines.length*bodyFS*1.55;}
   ctx.fillStyle='rgba(200,134,10,.06)';ctx.fillRect(px,boxY,W-px*2,boxH);
   ctx.strokeStyle='rgba(200,134,10,.5)';ctx.lineWidth=W*.005;
   ctx.beginPath();ctx.moveTo(px,boxY);ctx.lineTo(px,boxY+boxH);ctx.stroke();
