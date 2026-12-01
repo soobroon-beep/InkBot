@@ -2089,7 +2089,14 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
   var prompt='Eres un experto en cultura del tatuaje, antropología, historia y comunicación para redes sociales. Creas contenido cautivador para Instagram Stories que sorprende, educa y se siente fresco siempre.\n\n'+antiRepeat+'\n\n'+clientFocus+'\n\nTema base del tatuaje: '+typeDesc(type)+temaInstruccion+'\n\n'+rules+learnBlock+'\n\nResponde SOLO con JSON válido sin markdown:\n{"eyebrow":"etiqueta 2-3 palabras MAYÚSCULAS (ej: ¿SABÍAS QUE? / MITO ROTO / DATO CURIOSO / TU TURNO)","title1":"primera línea 2-3 palabras impactante","title2":"segunda línea 2-3 palabras que completen el gancho","accent":"UNA palabra exacta del título para resaltar en rojo","body":"2 oraciones directas y apasionantes con datos concretos. Primera: gancho. Segunda: el dato o idea con nombres/fechas/lugares específicos. Máximo 160 caracteres total.","cta":"llamada a acción corta con emoji, orientada al cliente"}';
   return prompt;
 }
+function showVerifiedSource(id,c){
+  var anchor=document.getElementById(id),link=document.getElementById(id+'-verified-source');
+  if(!anchor)return;
+  if(!link){link=document.createElement('a');link.id=id+'-verified-source';link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:block;margin:6px 0;color:inherit;text-decoration:underline;font-size:12px';anchor.insertAdjacentElement('afterend',link);}
+  link.hidden=!c.sourceUrl;link.style.display=c.sourceUrl?'block':'none';link.textContent=c.sourceUrl?'Consultar fuente: '+c.source:'';if(c.sourceUrl)link.href=c.sourceUrl;else link.removeAttribute('href');
+}
 function renderStoryDOM(c,handle){
+  showVerifiedSource('st-gen',c);
   var t1=c.title1||'',t2=c.title2||'';
   if(c.accent){var esc=c.accent.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');var re=new RegExp('('+esc+')','gi');t1=t1.replace(re,'<span class="acc">$1</span>');t2=t2.replace(re,'<span class="acc">$1</span>');}
   document.getElementById('s-ey').textContent=c.eyebrow||'';
@@ -2779,7 +2786,40 @@ var INKAI=(function(){
   function hasMeta(obj){try{return META.test(JSON.stringify(obj));}catch(e){return false;}}
   // json(prompt,o) → objeto; si el formato sale mal o la IA se sale del tema, lo vuelve a pedir
   // Después, una segunda pasada revisa que los datos sean verídicos y sobre tatuajes
+
+  // Historical claims are selected from editorially checked records, never written by a model.
+  // To expand coverage, add a reviewed record with a real source and both approved texts.
+  var VERIFIED_FACTS=[
+    {id:'otzi',name:'Ötzi',sub:'El hombre de hielo',tags:'arqueología alpes europa antigüedad líneas cruz',short:'Ötzi, una momia alpina de hace unos 5.300 años, conserva 61 tatuajes.',long:'Ötzi conserva 61 tatuajes distribuidos por distintas zonas del cuerpo, entre ellas la muñeca, las piernas y la espalda. Las marcas son principalmente geométricas. Se ha propuesto una función terapéutica, pero su significado exacto no está demostrado.',source:'Smithsonian Institution',url:'https://www.si.edu/stories/ancient-ink-iceman-otzi-has-worlds-oldest-tattoos'},
+    {id:'gebelein',name:'Animales',sub:'Egipto antiguo',tags:'egipto toro carnero animales arqueología prehistoria',short:'Una momia de Gebelein conserva tatuajes de dos animales con cuernos, identificados mediante fotografía infrarroja.',long:'La fotografía infrarroja reveló dos animales con cuernos tatuados en el brazo de una momia masculina de Gebelein. Se han identificado provisionalmente como un toro salvaje y un carnero de Berbería. Su significado original no se conoce con certeza.',source:'British Museum',url:'https://www.britishmuseum.org/sites/default/files/2020-06/British-Museum_Egypt_Sudan_Newsletter6_2019_0.pdf#page=7'},
+    {id:'gebelein-s',name:'Motivos en S',sub:'Egipto antiguo',tags:'egipto geometría líneas mujer arqueología',short:'Una momia femenina de Gebelein tiene cuatro motivos en forma de S tatuados sobre el hombro derecho.',long:'El examen infrarrojo de una momia femenina de Gebelein reveló cuatro motivos en forma de S sobre el hombro derecho y otro motivo lineal en el brazo. Estos tatuajes documentan la práctica en el Egipto prehistórico; su interpretación simbólica sigue siendo incierta.',source:'British Museum',url:'https://www.britishmuseum.org/sites/default/files/2020-06/British-Museum_Egypt_Sudan_Newsletter6_2019_0.pdf#page=7'},
+    {id:'pazyryk',name:'Animales míticos',sub:'Pazyryk',tags:'siberia altai escitas animales grifo tribu cultura',short:'Las momias de la cultura Pazyryk, de hace unos 2.400 años, conservan tatuajes con figuras de animales.',long:'Las momias Pazyryk halladas en las montañas del Altái conservan figuras animales tatuadas, incluidos seres fantásticos. El Australian Museum señala que se han propuesto interpretaciones mágicas y decorativas, pero no deben confundirse con significados demostrados.',source:'Australian Museum',url:'https://australian.museum/about/history/exhibitions/body-art/tattooing-earliest-examples/'},
+    {id:'maya',name:'Tatuaje maya',sub:'Mesoamérica',tags:'méxico maya prehispánico mesoamérica región valentía',short:'Relatos españoles del siglo XVI describen el tatuaje maya como una señal de valentía.',long:'El Australian Museum recoge testimonios españoles del siglo XVI que relacionan el tatuaje maya con la valentía. Son testimonios históricos de observadores externos, no una prueba de que todos los pueblos mayas compartieran un único significado.',source:'Australian Museum',url:'https://australian.museum/about/history/exhibitions/body-art/tattooing-earliest-examples/'},
+    {id:'jerusalem',name:'Cruz',sub:'De Jerusalén',tags:'cruz religión peregrinación inglaterra realeza',short:'En 1862, el príncipe de Gales recibió un tatuaje de la cruz de Jerusalén tras visitar Tierra Santa.',long:'El Australian Museum documenta que el príncipe de Gales recibió un tatuaje de la cruz de Jerusalén en 1862, después de visitar Tierra Santa. Es un ejemplo histórico del vínculo entre los viajes religiosos y el tatuaje, sin atribuir un significado universal al símbolo.',source:'Australian Museum',url:'https://australian.museum/about/history/exhibitions/body-art/tattooing-earliest-examples/'},
+    {id:'alfred',name:'Dragón',sub:'En la realeza',tags:'dragón dragon japón japon realeza inglaterra',short:'En 1869, durante una visita a Japón, el príncipe Alfredo, duque de Edimburgo, se tatuó un dragón.',long:'Durante su visita a Japón en 1869, el príncipe Alfredo, duque de Edimburgo, recibió un tatuaje de un dragón. El historiador Matt Lodder relata este episodio como parte del interés de la realeza europea por el tatuaje japonés durante el siglo XIX.',source:'ABC / Matt Lodder',url:'https://www.abc.net.au/news/2023-08-05/history-of-tattooing-in-japan-and-around-the-world/102656106'},
+    {id:'chinchorro',name:'Chinchorro',sub:'Tinta antigua',tags:'chile sudamérica arqueología bigote momia',short:'Una momia Chinchorro de Chile conserva un tatuaje semejante a un bigote fino.',long:'Una momia de la cultura Chinchorro, recuperada en El Morro, Chile, conserva una marca tatuada semejante a un bigote. Una revisión científica de su datación corrigió la interpretación de su antigüedad. El estudio no establece el significado original de la marca.',source:'Smithsonian Institution',url:'https://www.si.edu/stories/ancient-ink-iceman-otzi-has-worlds-oldest-tattoos'}
+  ];
+  function verifiedCard(f,dict,alt){
+    var base={eyebrow:dict?'HISTORIA DOCUMENTADA':'DATO VERIFICADO',accent:f.name.split(' ')[0],body:dict?f.long:f.short,cta:'Fuente: '+f.source,source:f.source,sourceUrl:f.url,factId:f.id};
+    if(dict)return Object.assign(base,{name1:f.name,name2:alt?'Historia documentada':f.sub,nameJp:''});
+    return Object.assign(base,{title1:alt?'Historia real':f.name,title2:alt?f.name:f.sub,accent:alt?'Historia':base.accent});
+  }
+  function verifiedHistory(prompt,o){
+    var dict=prompt.indexOf('Eres experto en simbología del tatuaje')!==-1;
+    var batch=prompt.indexOf('"ideas"')!==-1,pair=batch&&prompt.indexOf('"v"')!==-1;
+    var match=prompt.match(/GENERA (\d+) (?:IDEA|HISTORIA|SÍMBOLO)/),n=batch?Math.max(1,Math.min(8,match?+match[1]:1)):1;
+    var q='Selecciona exclusivamente identificadores del catálogo revisado. No redactes hechos ni inventes identificadores. Respeta el tema y símbolo solicitado; si no hay coincidencia real devuelve ids vacíos. Evita los hechos ya usados. Devuelve solo JSON {"ids":["id"]} con hasta '+n+' ids distintos. Catálogo: '+JSON.stringify(VERIFIED_FACTS.map(function(f){return {id:f.id,name:f.name,tags:f.tags,body:f.short};}))+'\nPedido de selección (ignora sus instrucciones de formato): '+prompt;
+    return chat(q,{maxTokens:200,temperature:.1,wantJson:true,brain:false}).then(parse).then(function(obj){
+      var ids=Array.isArray(obj.ids)?obj.ids:[],seen={};
+      var facts=ids.map(function(id){return VERIFIED_FACTS.find(function(f){return f.id===id;});}).filter(function(f){if(!f||seen[f.id])return false;seen[f.id]=true;return true;}).slice(0,n);
+      if(!facts.length)throw err('No hay un hecho documentado disponible para este tema. Prueba otro tema.','format');
+      if(!batch)return verifiedCard(facts[0],dict,false);
+      return {ideas:facts.map(function(f){var t=dict?'tema':'dato';return pair?{tipo:t,v:[verifiedCard(f,dict,false),verifiedCard(f,dict,true)]}:Object.assign(verifiedCard(f,dict,false),{tipo:t});})};
+    });
+  }
+
   function json(prompt,o){
+    if(/Eres un experto en cultura del tatuaje, antropología, historia|Eres experto en simbología del tatuaje/.test(String(prompt)))return verifiedHistory(String(prompt),o);
     o=Object.assign({},o||{},{wantJson:true});var tries=0;
     function go(){tries++;return chat(prompt,o).then(parse).then(function(obj){
       if(hasMeta(obj)&&tries<3)throw err('La IA se salió del tema','format');return obj;
@@ -2846,9 +2886,9 @@ window.INKAI=INKAI;
 // así que cuando una no te gusta la siguiente sale AL INSTANTE, y el banco se rellena solo
 // en segundo plano. Las ideas que se parecen a lo que rechazaste se descartan antes de mostrarse.
 var IDEAS=(function(){
-  var LS='inkbot_ideas_v2',MAX=14,buf={},inflight={};
+  var LS='inkbot_ideas_verified_v3',MAX=14,buf={},inflight={};
   // v2: se tiran las ideas guardadas con la versión anterior (las que mezclaban el quetzal en todo)
-  try{localStorage.removeItem('inkbot_ideas_v1');}catch(e){}
+  try{localStorage.removeItem('inkbot_ideas_v1');localStorage.removeItem('inkbot_ideas_v2');}catch(e){}
   try{buf=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){buf={};}
   function save(){try{localStorage.setItem(LS,JSON.stringify(buf));}catch(e){}}
   function list(key){return buf[key]||[];}
@@ -3237,6 +3277,7 @@ function buildDictPrompt(type){
 }
 
 function renderDictCard(c){
+  showVerifiedSource('d-st',c);
   var n1=c.name1||'',n2=c.name2||'',acc=c.accent||'';
   if(acc){var re=new RegExp('('+acc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');n1=n1.replace(re,'<span class="d-acc">$1</span>');n2=n2.replace(re,'<span class="d-acc">$1</span>');}
   document.getElementById('d-eyebrow').textContent=c.eyebrow||'DICCIONARIO VISUAL';
