@@ -1,4 +1,6 @@
-// INKBOT PRO — Catálogo editorial con referencias consultables.\n// kind=iconography: historia del símbolo, no evidencia de tatuaje antiguo.\nwindow.INKBOT_VERIFIED_FACTS = [
+// INKBOT PRO — Catálogo editorial con referencias consultables.
+// kind=iconography: historia del símbolo, no evidencia de tatuaje antiguo.
+window.INKBOT_VERIFIED_FACTS = [
   {
     "id": "otzi",
     "name": "Ötzi",

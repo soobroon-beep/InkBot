@@ -2864,7 +2864,8 @@ var INKAI=(function(){
     if(!dict&&topic&&!pool.length&&typeof selType==='string'&&selType==='random'){
       pool=VERIFIED_FACTS.filter(function(f){return topicMatches(f,topic);});
     }
-    if(!pool.length)return Promise.reject(err('No hay información documentada para esta categoría o tema. Elige otro; InkBot no inventará datos.','format'));
+    // Sin registro verificado para esta categoría/tema: lo hace la IA (con su revisor de veracidad)
+    if(!pool.length)return null;
     var mode=dict?'dict':'story',seenKey='inkbot_verified_seen_v4_'+mode,seen=[];
     try{seen=JSON.parse(localStorage.getItem(seenKey)||'[]');if(!Array.isArray(seen))seen=[];}catch(e){seen=[];}
     // Keep recently used records out, choose the least recently selected first.
@@ -2884,7 +2885,8 @@ var INKAI=(function(){
   }
 
   function json(prompt,o){
-    if(/Eres un experto en cultura del tatuaje, antropología, historia|Eres experto en simbología del tatuaje/.test(String(prompt)))return verifiedHistory(String(prompt),o);
+    var vh=/Eres un experto en cultura del tatuaje, antropología, historia|Eres experto en simbología del tatuaje/.test(String(prompt))?verifiedHistory(String(prompt),o):null;
+    if(vh)return vh;
     o=Object.assign({},o||{},{wantJson:true});var tries=0;
     function go(){tries++;return chat(prompt,o).then(parse).then(function(obj){
       if(hasMeta(obj)&&tries<3)throw err('La IA se salió del tema','format');return obj;
