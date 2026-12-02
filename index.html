@@ -2123,6 +2123,7 @@ function showVerifiedSource(id,c){
   if(!link){link=document.createElement('a');link.id=id+'-verified-source';link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:block;margin:6px 0;color:inherit;text-decoration:underline;font-size:12px';anchor.insertAdjacentElement('afterend',link);}
   link.hidden=!c.sourceUrl;link.style.display=c.sourceUrl?'block':'none';link.textContent=c.sourceUrl?'Consultar fuente: '+c.source:'';if(c.sourceUrl)link.href=c.sourceUrl;else link.removeAttribute('href');
 }
+window.showVerifiedSource=showVerifiedSource; // el Diccionario la usa desde otro bloque
 function renderStoryDOM(c,handle){
   showVerifiedSource('st-gen',c);
   var sourceLabel=document.getElementById('s-fact-source');if(sourceLabel){sourceLabel.textContent=c.source?'Fuente: '+c.source:'';sourceLabel.style.display=c.source?'block':'none';}
