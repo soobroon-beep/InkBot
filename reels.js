@@ -605,7 +605,10 @@ function buildEDL(o) {
 
   // ── Textos ──
   var hook = fillVars(plan.hook || tpl.hooks[0]);
-  overlays.push({ type: 'hook', text: hook, from: 0, to: Math.max(voice ? 2.8 : hookEnd, 1.8), y: V.hookY, font: V.hookFont });
+  var hookTo = Math.max(voice ? 2.8 : hookEnd, 1.8);
+  overlays.push({ type: 'hook', text: hook, from: 0, to: hookTo, y: V.hookY, font: V.hookFont });
+  // las etiquetas de etapa no se enciman con el gancho: entran cuando el gancho se va
+  for (var oi = overlays.length - 1; oi >= 0; oi--) { var ov = overlays[oi]; if (ov.type !== 'label' || ov.from >= hookTo) continue; ov.from = hookTo + .1; if (ov.to - ov.from < .6) overlays.splice(oi, 1); }
   var lines = (plan.lines || []).filter(Boolean);
   if (base === 'pov' && lines.length) {
     var bodyA = Math.max(hookEnd, 1.8), bodyB = R0, n = Math.min(3, lines.length);
