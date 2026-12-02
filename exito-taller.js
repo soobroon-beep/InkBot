@@ -35,7 +35,7 @@
 
   function ensure() {
     if (panel) return Promise.resolve();
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=1'; document.head.appendChild(css);
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=2'; document.head.appendChild(css);
     panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx';
     panel.innerHTML = '<main id="exito-view" style="max-width:760px;margin:0 auto;padding:0 14px 90px"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');

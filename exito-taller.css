@@ -124,3 +124,7 @@
 .inkx .ex-kpi b,.inkx .ex-goal{font-family:'Bebas Neue',sans-serif;letter-spacing:1.5px;font-size:21px;font-weight:400}
 .inkx .ex-tabs{padding-bottom:16px}
 .inkx .ex-tabs i{background:#000;border:1px solid #E8B64A;color:#E8B64A}
+.ex-redoing{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:8px 0;border:3px solid #111;background:repeating-linear-gradient(110deg,#ffe08a 0 18px,#ffd34d 18px 36px);background-size:200% 100%;animation:exShim 3s linear infinite;box-shadow:4px 4px 0 #111;color:#111}
+.ex-redoing b{display:block;margin-bottom:3px}.ex-redoing small{display:block;line-height:1.35}
+.ex-spin{flex:0 0 26px;height:26px;border-radius:50%;border:4px solid rgba(0,0,0,.2);border-top-color:#111;animation:exRot .9s linear infinite}
+@keyframes exRot{to{transform:rotate(360deg)}}@keyframes exShim{to{background-position:-200% 0}}
