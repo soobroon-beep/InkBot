@@ -34,7 +34,13 @@
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js', { scope: './' })
+      .then(function (r) { r.update(); })
       .catch(function (err) { console.warn('SW no registrado:', err); });
+    // Cuando llega una versión nueva, recarga sola una vez para usarla
+    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadCtrl || reloaded) return; reloaded = true; location.reload();
+    });
   });
 }
 </script>
@@ -2870,6 +2876,8 @@ var INKAI=(function(){
     try{seen=JSON.parse(localStorage.getItem(seenKey)||'[]');if(!Array.isArray(seen))seen=[];}catch(e){seen=[];}
     // Keep recently used records out, choose the least recently selected first.
     var fresh=pool.filter(function(f){return seen.indexOf(f.id)===-1;});
+    // Si ya se usaron los registros de este tema, no repetir: la IA escribe uno nuevo (con su revisor)
+    if(fresh.length<n)return null;
     var available=fresh.slice();
     if(available.length<n){
       available=available.concat(pool.filter(function(f){return seen.indexOf(f.id)>=0;}).sort(function(a,b){return seen.indexOf(a.id)-seen.indexOf(b.id);}));
@@ -2892,9 +2900,10 @@ var INKAI=(function(){
       if(hasMeta(obj)&&tries<3)throw err('La IA se salió del tema','format');return obj;
     }).catch(function(e){if((e.kind==='format'||e.kind==='server')&&tries<3)return go();throw e;});}
     return go().then(function(obj){
+      // Groq: la revisión aparte agota su límite gratis por minuto y hace esperar; las reglas de veracidad ya van en el pedido
       // La revisión duplica el tiempo: se salta con la IA abierta lenta (45 s por respuesta)
       // Con la IA gratis automática la revisión se hace dentro del mismo pedido (una sola llamada = el doble de rápido)
-      if(o.verify===false||cfg.provider==='auto'||(lastSource==='Pollinations'&&!polKey()))return obj;
+      if(o.verify===false||cfg.provider==='auto'||lastSource==='Groq'||(lastSource==='Pollinations'&&!polKey()))return obj;
       return verify(prompt,obj,o);
     });
   }

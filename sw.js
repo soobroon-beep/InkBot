@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v39';
+const CACHE = 'inkbot-v41';
 const ASSETS = [
   './',
   './index.html',
@@ -75,6 +75,18 @@ self.addEventListener('fetch', (e) => {
         if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); }
         return res;
       }))
+    );
+    return;
+  }
+
+  // Código de la app (página, .js, .css): primero la red para que los arreglos lleguen al instante;
+  // sin conexión usa lo guardado
+  if (url.origin === self.location.origin && (req.mode === 'navigate' || /\.(html|js|css)$/.test(url.pathname))) {
+    e.respondWith(
+      fetch(req, { cache: 'no-cache' }).then((res) => {
+        if (res.ok) { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); }
+        return res;
+      }).catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : new Response('', { status: 504, statusText: 'offline' }))))
     );
     return;
   }
