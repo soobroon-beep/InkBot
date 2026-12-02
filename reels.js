@@ -457,6 +457,7 @@ function buildEDL(o) {
     shots[shots.length - 1].outEnd = T;
     var hk = fillVars(plan.hook || tpl.hooks[0]);
     overlays.push({ type: 'hook', text: hk, from: 0, to: Math.min(T * .3, Math.max(1.8, cs[0])), y: V.hookY, font: V.hookFont });
+    if (o.words && o.words.length) overlays.push({ type: 'subs', words: o.words, offset: o.voiceStart || 0, color: V.subColor });
     if (CFG.marca) overlays.push({ type: 'cta', text: plan.endText || CFG.cta, from: Math.max(0, T - 1.8), to: T });
     overlays.push({ type: 'mark', from: 0, to: T });
     var revAt = shots.filter(function (x) { return x.role === 'reveal'; })[0];
@@ -1146,8 +1147,55 @@ function noise(oc) {
   noiseBuf = oc.createBuffer(1, oc.sampleRate * 2, oc.sampleRate); var d = noiseBuf.getChannelData(0);
   for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return noiseBuf;
 }
+// Estilos de música INKBOT (todos sintetizados aquí: libres de derechos). taiko = japonés original
+var BEAT_STYLES = { taiko: 'Taiko japonés', phonk: 'Phonk', trap: 'Trap japonés', lofi: 'Lo-fi', drill: 'Drill oscuro' };
+function beatStyleFor(tpl, seed) {
+  var base = tpl && (tpl.base || tpl.key), calm = ['narrado', 'significado', 'asmr', 'marca'].indexOf(base) >= 0;
+  var pool = calm ? ['lofi', 'lofi', 'taiko'] : base === 'revelacion' || base === 'timelapse' ? ['phonk', 'trap', 'taiko', 'drill'] : ['trap', 'taiko', 'phonk'];
+  return pool[Math.floor(((seed || Math.random()) % 1) * pool.length)];
+}
+function makeBeat(oc, dest, bpm, T, R, hookEnd, style) {
+  if (style && style !== 'taiko' && BEAT_STYLES[style]) return makeBeat2(oc, dest, bpm, T, R, hookEnd, style);
+  return makeTaiko(oc, dest, bpm, T, R, hookEnd);
+}
+function makeBeat2(oc, dest, bpm, T, R, hookEnd, style) {
+  var bi = 60 / bpm, st = bi / 4, nb = noise(oc), seed = rng(bpm * 13 + Math.round(T) + style.length);
+  var minor = [196, 233.08, 261.63, 293.66, 311.13, 392, 466.16, 523.25], hira = [220, 246.94, 261.63, 329.63, 349.23, 440, 493.88, 523.25];
+  var bus = oc.createGain(); bus.gain.value = 1; var lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = style === 'lofi' ? 3200 : 16000; bus.connect(lp); lp.connect(dest);
+  function sat(amt) { var ws = oc.createWaveShaper(), n = 1024, c = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i * 2 / n - 1; c[i] = Math.tanh(x * amt); } ws.curve = c; return ws; }
+  function e(g, t, v, a, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d); }
+  function kick(t, v) { var o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .12); e(g, t, v, .004, .32); o.connect(g); g.connect(bus); o.start(t); o.stop(t + .35); }
+  function b808(t, f, dur, v, glide) { var o = oc.createOscillator(), g = oc.createGain(), w = sat(style === 'phonk' || style === 'drill' ? 3.5 : 2); o.type = 'sine'; o.frequency.setValueAtTime(f * 1.9, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur * .8); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .01); g.gain.setValueAtTime(v, t + dur * .6); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(w); w.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + .02); }
+  function nz(t, type, f, dur, v, q) { var sN = oc.createBufferSource(), fl = oc.createBiquadFilter(), g = oc.createGain(); sN.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q || .8; e(g, t, v, .002, dur); sN.connect(fl); fl.connect(g); g.connect(bus); sN.start(t, Math.random()); sN.stop(t + dur + .02); }
+  function snare(t, v) { nz(t, 'bandpass', style === 'lofi' ? 1400 : 2200, style === 'lofi' ? .18 : .22, v, .9); var o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + .08); e(g, t, v * .45, .002, .12); o.connect(g); g.connect(bus); o.start(t); o.stop(t + .14); }
+  function hat(t, v) { nz(t, 'highpass', 8000, .035, v, .7); }
+  function bell(t, f, v) { [1, 1.48].forEach(function (m) { var o = oc.createOscillator(), g = oc.createGain(), bp = oc.createBiquadFilter(); o.type = 'square'; o.frequency.value = f * m; bp.type = 'bandpass'; bp.frequency.value = f * 1.6; bp.Q.value = 2; e(g, t, v * (m === 1 ? 1 : .6), .002, .28); o.connect(bp); bp.connect(g); g.connect(bus); o.start(t); o.stop(t + .3); }); }
+  function pluck(t, f, v) { var o = oc.createOscillator(), g = oc.createGain(), fl = oc.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * 6, t); fl.frequency.exponentialRampToValueAtTime(f * 1.2, t + .25); e(g, t, v, .003, .5); o.connect(fl); fl.connect(g); g.connect(bus); o.start(t); o.stop(t + .55); }
+  function keys(t, fs, dur, v) { fs.forEach(function (f) { var o = oc.createOscillator(), o2 = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.003; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); o2.connect(g); g.connect(bus); o.start(t); o2.start(t); o.stop(t + dur + .02); o2.stop(t + dur + .02); }); }
+  var root = style === 'lofi' ? 110 : 49, prog = [0, 0, 3, 5], chords = [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 329.63], [196, 246.94, 293.66, 349.23], [164.81, 207.65, 246.94, 329.63]];
+  var mel = [], scale = style === 'trap' || style === 'taiko' ? hira : minor; for (var m = 0; m < 16; m++) mel.push(seed() < .55 ? scale[Math.floor(seed() * scale.length)] : 0);
+  if (style === 'lofi') { var cr = oc.createBufferSource(), cg = oc.createGain(), cf = oc.createBiquadFilter(); cr.buffer = nb; cr.loop = true; cf.type = 'highpass'; cf.frequency.value = 5000; cg.gain.value = .025; cr.connect(cf); cf.connect(cg); cg.connect(dest); cr.start(0); cr.stop(T); }
+  for (var b = 0, t = 0; t < T; b++, t = b * bi) {
+    var intro = t < hookEnd, beforeR = R > 0 && t >= R - bi * .99 && t < R, afterR = R > 0 && t >= R, bar = Math.floor(b / 4), inBar = b % 4;
+    if (beforeR) continue;
+    if (style === 'lofi') {
+      if (inBar === 0 || (inBar === 2 && seed() < .5)) kick(t, .5); if (inBar === 1 || inBar === 3) snare(t + .02, .22);
+      hat(t + bi / 2 + .015, .06); if (inBar === 0) keys(t, chords[bar % 4], bi * 3.8, .05);
+      continue;
+    }
+    // phonk / trap / drill: 808 en el 1, clap en el 3, hats en 8vos o 16vos con redobles
+    if (inBar === 0 || (inBar === 2 && style !== 'drill' && seed() < .4) || (afterR && inBar === 2)) b808(t, root * (prog[bar % 4] ? Math.pow(2, prog[bar % 4] / 12) : 1), bi * 1.6, intro ? .45 : .7, style === 'trap' && seed() < .3 ? root * .75 : 0);
+    if (!intro && inBar === 2) snare(t, .5);
+    if (!intro || style === 'drill') for (var h = 0; h < 4; h++) { var roll = style !== 'phonk' && inBar === 3 && seed() < .35; if (h % 2 === 0 || roll || style === 'trap') hat(t + h * st, (h === 0 ? .14 : .08) * (roll ? .9 : 1)); if (roll) hat(t + h * st + st / 2, .07); }
+    var mn = mel[(b * 2) % 16];
+    if (style === 'phonk') { if (mn) bell(t, mn * 2, intro ? .07 : .1); if (mel[(b * 2 + 1) % 16]) bell(t + bi / 2, mel[(b * 2 + 1) % 16] * 2, .08); }
+    else if (style === 'trap' && mn && (b % 2 === 0 || seed() < .3)) pluck(t, mn, intro ? .08 : .11);
+    else if (style === 'drill' && inBar % 2 === 0 && mn) keys(t, [mn, mn * 1.189], bi * 1.8, .045);
+  }
+  if (R > 0) { var rs = oc.createBufferSource(), rf = oc.createBiquadFilter(), rg = oc.createGain(), a = Math.max(0, R - bi * 4); rs.buffer = nb; rs.loop = true; rf.type = 'bandpass'; rf.Q.value = 2; rf.frequency.setValueAtTime(400, a); rf.frequency.exponentialRampToValueAtTime(7000, R - .02); rg.gain.setValueAtTime(.0001, a); rg.gain.exponentialRampToValueAtTime(.3, R - .03); rg.gain.linearRampToValueAtTime(0, R); rs.connect(rf); rf.connect(rg); rg.connect(dest); rs.start(a); rs.stop(R + .05); b808(R, root, 1.8, .9); kick(R, .9); nz(R, 'highpass', 4000, 1.4, .2); }
+}
 // Beat INKBOT: taiko + koto (escala hirajōshi) libre de derechos, con subida y golpe en la revelación
-function makeBeat(oc, dest, bpm, T, R, hookEnd) {
+function makeTaiko(oc, dest, bpm, T, R, hookEnd) {
   var bi = 60 / bpm, nb = noise(oc), scale = [220, 246.94, 261.63, 329.63, 349.23, 440, 493.88, 523.25], seed = rng(bpm * 7 + Math.round(T));
   function hit(t, f0, f1, dur, vol) { var o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .6); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05); }
   function nz(t, type, f, dur, vol, q) { var s = oc.createBufferSource(), fl = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q || .8; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t + dur + .05); }
@@ -1226,7 +1274,7 @@ async function buildAudio(o) {
     var ms = oc.createBufferSource(), mg = oc.createGain(); ms.buffer = o.music.buffer; mg.gain.setValueAtTime(0, 0); mg.gain.linearRampToValueAtTime(.9, .06);
     ms.connect(mg); mg.connect(bed); ms.start(0, o.music.offset || 0);
   }
-  if (o.beat) makeBeat(oc, bed, o.beat.bpm, o.T, o.beat.R, o.beat.hookEnd);
+  if (o.beat) makeBeat(oc, bed, o.beat.bpm, o.T, o.beat.R, o.beat.hookEnd, o.beat.style);
   if (o.sfx && o.sfx.length) makeSfx(oc, comp, o.sfx);
   if (o.voice) {
     var vs = oc.createBufferSource(), hp = oc.createBiquadFilter(), vg = oc.createGain(); vs.buffer = o.voice.buffer; hp.type = 'highpass'; hp.frequency.value = 85; vg.gain.value = 1.15;
@@ -1536,7 +1584,11 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
     + (chosenHook ? 'GANCHO ELEGIDO (úsalo tal cual): ' + chosenHook + '\n' : 'Ejemplos de ganchos de este formato: ' + tpl.hooks.map(function (x) { return fillVars(x); }).join(' | ') + '\n')
     + (LEARN.notes.length ? 'GUSTOS QUE YA APRENDISTE DE ÉL (respétalos): ' + LEARN.notes.slice(-12).join(' · ') + '\n' : '')
     + 'HOY ES: ' + days[new Date().getDay()] + perfSummary() + '\n\n'
-    + 'REGLAS:\n- El gancho es lo que se ve en el PRIMER segundo: máximo 8 palabras, que dé curiosidad o emoción. Marca 1 o 2 palabras clave con *asteriscos*.\n'
+    + 'REGLAS (fórmula viral):\n- GANCHO: atrapa en los primeros 3 a 5 segundos (título en pantalla + primera frase de la voz). Máximo 8 palabras, ESPECÍFICO de este tatuaje (la figura, la zona, el reto, el detalle). Marca 1 o 2 palabras clave con *asteriscos*.\n'
+    + '- TIPO DE GANCHO OBLIGATORIO esta vez (para que no todos se sientan iguales): ' + nextHookType() + '.\n'
+    + '- PROHIBIDOS por gastados: «Nadie vio cómo quedó», «Nadie esperaba…», «Mira cómo quedó», «Así quedó», «Espera al final», «No vas a creer».\n'
+    + '- Mini-historia (idea → proceso → resultado) y el resultado se guarda para el final. Nunca uses el apodo «Payi»; casi no nombres al tatuador.\n'
+    + '- ORTOGRAFÍA PERFECTA: acentos, signos ¿ ¡, mayúsculas.\n'
     + '- Nada de introducciones lentas. Nada de datos inventados: si mencionas significados o historia, que sean verídicos.\n'
     + (voiceWanted ? '- "narracion": guion para voz en off de unos ' + Math.max(8, Math.round(secs - 3)) + ' segundos (unas ' + Math.round(Math.max(8, secs - 3) * 2.4) + ' palabras). La PRIMERA frase repite la idea del gancho. Frases cortas. Termina invitando a agendar o comentar.\n' : '- "narracion": "" (este formato va sin voz).\n')
     + (tpl.base === 'pov' ? '- "lineas": 3 o 4 textos cortos tipo POV que cuentan la historia en orden (máx 9 palabras cada uno); el último va con el resultado.\n'
@@ -1544,13 +1596,14 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
       : '- "lineas": 1 texto corto para el resultado final (máx 6 palabras).\n')
     + (tpl.base === 'encuesta' ? '- "pregunta": pregunta final corta para que comenten.\n' : '')
 
-    + '- "caption": 2 a 4 líneas con emojis, gancho + valor + llamada a agendar por DM.\n- "hashtags": 12 a 16, mezcla de grandes, de nicho (' + (CFG.estilo || '') + ') y locales (' + (CFG.ciudad || '') + ').\n'
+    + '- "caption": 2 a 4 líneas con emojis, gancho + valor + llamada con PALABRA CLAVE para DM ligada al tatuaje (ej. «Escríbeme KOI por DM») + una línea «📍 Tatuador en ' + (CFG.ciudad || '') + '» para que Instagram lo muestre a quien busca tatuador en la zona.\n- "hashtags": 12 a 16, mezcla de grandes, de nicho (' + (CFG.estilo || '') + ') y locales (' + (CFG.ciudad || '') + ').\n'
     + '- "dia" y "hora": mejor día y hora para publicarlo (zona centro de México) en los próximos 7 días.\n'
     + '- "audio": qué tipo de audio en tendencia elegir en Instagram/TikTok para este reel (estilo, energía, si debe tener un golpe fuerte) en 1 frase.\n'
     + '- "cierre": texto final corto de llamada a la acción (máx 5 palabras).\n\n'
     + 'Responde SOLO JSON con estas claves: gancho, lineas, narracion, pregunta, caption, hashtags, dia, hora, audio, cierre.';
   try {
     var j = await withTimeout(I.json(p, { maxTokens: 1600, temperature: 1, verify: tpl.base === 'significado' }), 120000, 'La IA tardó demasiado');
+    j = await viraReview(j, voiceWanted, recent);
     var tags = Array.isArray(j.hashtags) ? j.hashtags : String(j.hashtags || '').split(/[\s,]+/);
     tags = tags.map(function (x) { x = String(x).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x ? (x[0] === '#' ? x : '#' + x) : ''; }).filter(Boolean);
     return {
@@ -1571,6 +1624,21 @@ function localPlan(tpl, voiceWanted, chosenHook) {
     narration: narr, question: tpl.base === 'encuesta' ? hook : '', seconds: Math.round((tpl.dur[0] + tpl.dur[1]) / 2),
     caption: hook.replace(/\*/g, '') + ' 🔥\n' + (S.desc ? S.desc + '.\n' : '') + 'Agenda tu cita por DM 📩 ' + (CFG.handle || ''), hashtags: tg,
     day: ['martes', 'miércoles', 'jueves'][Math.floor(r() * 3)], time: '7:00 p. m.', audioTip: 'Un audio en tendencia con golpe fuerte que coincida con el final.', endText: CFG.cta, ai: false };
+}
+// Nico (variedad): rota el tipo de gancho
+var HOOK_TYPES = ['pregunta directa al público', 'POV («POV: …»)', 'reto o «¿te atreverías?»', 'dato curioso o significado del diseño', 'historia del cliente (por qué se lo hizo)', 'antes y después', 'detalle técnico que impresiona (horas, sesión, sombreado)', 'contraste inesperado'];
+function nextHookType() { var used = lsGet('reels-hooktypes', []), free = HOOK_TYPES.filter(function (t) { return used.indexOf(t) < 0; }); var t = (free.length ? free : HOOK_TYPES)[Math.floor(Math.random() * (free.length || HOOK_TYPES.length))]; lsSet('reels-hooktypes', [t].concat(used).slice(0, 4)); return t; }
+// Vira (jueza viral) + Lía (correctora): califica el guion; si no engancha lo reescribe, y corrige la ortografía
+async function viraReview(j, voiceWanted, recent) {
+  var I = ai(); if (!I || !j || !j.gancho) return j;
+  try {
+    var r = await withTimeout(I.json('Eres Vira, jueza de Reels virales de tatuaje, y Lía, correctora de español de México. Califica del 1 al 10 si este guion detiene el scroll en los primeros 3 a 5 segundos (gancho específico de ESTE tatuaje, sin frases gastadas como «Nadie vio cómo quedó», voz que arranca fuerte, mini-historia, resultado al final, invita a agendar). Si la calificación es menor a 8, REESCRIBE gancho, lineas' + (voiceWanted ? ' y narracion' : '') + ' para que sea de 9. Siempre corrige ortografía, acentos y signos ¿¡ de todos los textos, sin cambiar el sentido. Nunca uses el apodo «Payi». No repitas estos ganchos: ' + (recent || []).join(' | ') + '\nGUION: ' + JSON.stringify({ gancho: j.gancho, lineas: j.lineas, narracion: j.narracion, caption: j.caption, cierre: j.cierre }) + '\nResponde SOLO JSON: {"calificacion": n, "gancho": "…", "lineas": [...], "narracion": "…", "caption": "…", "cierre": "…"}', { maxTokens: 1400, temperature: .5, verify: false }), 45000, 'Vira tardó');
+    ['gancho', 'narracion', 'caption', 'cierre'].forEach(function (k) { if (typeof r[k] === 'string' && r[k].trim().length > 1) j[k] = r[k]; });
+    if (Array.isArray(r.lineas) && r.lineas.length) j.lineas = r.lineas;
+    j.vira = +r.calificacion || 0;
+  } catch (e) {}
+  ['gancho', 'narracion', 'caption'].forEach(function (k) { if (typeof j[k] === 'string') j[k] = j[k].replace(/\bpayi\b/gi, 'Víctor'); });
+  return j;
 }
 async function aiHooks() {
   var I = ai(), tpl = getTpl(S.tpl === 'auto' ? 'revelacion' : S.tpl);
@@ -1724,7 +1792,7 @@ function targetSeconds(tpl, voiceWanted) {
 }
 async function createOne(tplKey, idx, step, opts) {
   opts = opts || {};
-  var tpl = getTpl(tplKey), voiceWanted = tpl.cuts ? false : opts.voiceOff ? false : opts.voiceOn ? true : CFG.voz === 'off' ? false : (tpl.voice || CFG.voz === 'siempre');
+  var tpl = getTpl(tplKey), voiceWanted = tpl.cuts && !opts.voiceOn ? false : opts.voiceOff ? false : opts.voiceOn ? true : CFG.voz === 'off' ? false : (tpl.voice || CFG.voz === 'siempre');
   step('plan', opts.plan ? 'Aplicando tus cambios…' : 'La IA está escribiendo el gancho, textos y caption…');
   var hookChoice = S.hook && idx === 0 ? S.hook : '';
   var target = opts.T || Math.round(targetSeconds(tpl, voiceWanted) * (LEARN.durMul || 1));
@@ -1739,7 +1807,12 @@ async function createOne(tplKey, idx, step, opts) {
   var vids = S.clips.filter(function (c) { return c.kind === 'video'; });
   var T = target, voiceStart = .35, rr = rng(Date.now() + idx * 31);
   if (voice) T = opts.T ? Math.max(T, voice.dur + voiceStart + 1.2) : Math.max(T, Math.min(150, voice.dur + voiceStart + 2.4));
-  if (tpl.cuts) T = tpl.cloneDur;
+  if (tpl.cuts && voice && voice.dur + voiceStart + 1.2 > tpl.cloneDur) {
+    // viral clonado + voz: se conserva SU ritmo de cortes y se repite el patrón del cuerpo hasta que cabe toda la voz
+    var body = tpl.cuts.slice(1, -1).length ? tpl.cuts.slice(1, -1) : tpl.cuts.slice(), ext = [tpl.cuts[0]], tot0 = tpl.cuts[0], need = voice.dur + voiceStart + 1.2 - tpl.cuts[tpl.cuts.length - 1], k0 = 0;
+    while (tot0 < need) { var d0 = body[k0++ % body.length]; ext.push(d0); tot0 += d0; }
+    ext.push(tpl.cuts[tpl.cuts.length - 1]); tpl = Object.assign({}, tpl, { cuts: ext, cloneDur: tot0 + tpl.cuts[tpl.cuts.length - 1] }); T = tpl.cloneDur;
+  } else if (tpl.cuts) T = tpl.cloneDur;
   // cada reel con su propio look y ritmo
   var look = opts.look || { hookY: [.2, .2, .26][Math.floor(rr() * 3)], hookFont: rr() < .7 ? 'bebas' : 'mont', subColor: [GOLD, GOLD, '#FF4D4D', '#3BE3A6'][Math.floor(rr() * 4)],
     pool: [['whip', 'zoom', 'dissolve'], ['zoom', 'dissolve', 'glitch'], ['whip', 'dissolve', 'flash'], ['dissolve', 'zoom'], ['zoom', 'spin', 'whip'], ['whip', 'glitch', 'zoom']][Math.floor(rr() * 6)], revTr: ['zoom', 'flash', 'zoom', 'dissolve'][Math.floor(rr() * 4)], pulse: rr() < .45,
@@ -1771,7 +1844,7 @@ async function createOne(tplKey, idx, step, opts) {
   var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
   var dropAt = music && S.audio === 'mine' && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
   var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat'), dropAt: dropAt });
-  if (S.audio === 'beat') beat = { bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
+  if (S.audio === 'beat') beat = { style: opts.beatStyle || (S.beatStyle && S.beatStyle !== 'auto' ? S.beatStyle : beatStyleFor(tpl, rr())), bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
   R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2), x.tr || '', x.rampType || '']; });
   step('audio', 'Mezclando audio…');
   var sfx = [];
@@ -1792,7 +1865,7 @@ async function createOne(tplKey, idx, step, opts) {
   step('render', 'Creando el video (deja la app abierta)…');
   var prev = $('#rv-live');
   var out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
-  var res = { id: uid(), date: Date.now(), tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
+  var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
     look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx,
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
   var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
@@ -1924,7 +1997,8 @@ function build() {
     + '<div class="rv-row"><input class="rv-in" id="rv-tk-link" placeholder="Link del TikTok (opcional)"><button class="rv-b g" id="rv-tk-open" style="flex:0 0 auto;padding:13px 16px">Abrir ↗</button></div>'
     + '<button class="rv-b full" id="rv-tk-up" style="margin-top:10px">Subir el video o el audio</button>'
     + '<div class="rv-hint">Con solo el link no se puede: TikTok no deja que una app web descargue sus videos.</div></div>'
-    + '<div class="rv-it" data-a="beat"><div class="e">🥁</div><div class="t"><b>Música INKBOT</b><span>Música japonesa libre de derechos, con golpe en el resultado.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="beat"><div class="e">🥁</div><div class="t"><b>Música INKBOT</b><span>Libre de derechos, al ritmo de los cortes y con golpe en el resultado.</span></div><div class="r"></div></div>'
+    + '<div class="rv-seg" id="rv-bstyle" style="display:none;flex-wrap:wrap;margin:8px 0 4px"><button data-b="auto">Automático</button><button data-b="taiko">Taiko japonés</button><button data-b="phonk">Phonk</button><button data-b="trap">Trap japonés</button><button data-b="lofi">Lo-fi</button><button data-b="drill">Drill</button></div>'
     + '</div><input type="file" id="rv-music" accept="audio/*,video/mp4" hidden>'
     + '<div class="rv-lb">Voz narrando</div><div class="rv-seg" id="rv-voz"><button data-v="auto">Automático</button><button data-v="siempre">Sí</button><button data-v="off">No</button></div>'
     + '<div class="rv-lb">Tipo de voz</div><div class="rv-row"><div class="rv-seg" id="rv-gen" style="flex:1"><button data-g="hombre">Hombre</button><button data-g="mujer">Mujer</button></div><button class="rv-b g" id="rv-listen" style="padding:12px 16px">▶ Escuchar</button></div>'
@@ -2021,6 +2095,8 @@ function wire() {
   // audio
   $$('.rv-it', $('#rv-audio')).forEach(function (o) {
     o.onclick = function () { S.audio = o.dataset.a; renderAudio(); };
+  });
+  $$('#rv-bstyle button').forEach(function (b) { b.onclick = function () { S.beatStyle = b.dataset.b; renderAudio(); };
   });
   $('#rv-tk-up').onclick = function () { $('#rv-music').click(); };
   $('#rv-tk-open').onclick = function () { var u = $('#rv-tk-link').value.trim(); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); else window.open('https://www.tiktok.com/', '_blank', 'noopener'); };
@@ -2168,6 +2244,7 @@ function renderAudio() {
   var tt = S.tpl !== 'auto' && getTpl(S.tpl), ca = $('#rv-a-clone'); if (ca) ca.style.display = tt && tt.hasAudio ? 'flex' : 'none';
   var tk = $('#rv-tk'); if (tk) tk.classList.toggle('on', S.audio === 'mine');
   $$('.rv-it', $('#rv-audio')).forEach(function (o) { o.classList.toggle('on', o.dataset.a === S.audio); });
+  var bs = $('#rv-bstyle'); if (bs) { bs.style.display = S.audio === 'beat' ? 'flex' : 'none'; $$('button', bs).forEach(function (b) { b.classList.toggle('on', b.dataset.b === (S.beatStyle || 'auto')); }); }
 }
 function resetAll() {
   S.clips.forEach(function (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} });

@@ -137,3 +137,4 @@
 .inkx .ex-groups i{font-style:normal;background:#000;border:1px solid #E8B64A;color:#E8B64A;border-radius:9px;padding:0 6px;font-size:12px;margin-left:3px}
 .inkx .ex-trail{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.inkx .ex-trail li{display:flex;gap:6px;align-items:center;font-size:13px}
 .inkx .ex-cap label{display:block;margin:8px 0 4px}
+.inkx .ex-refck{display:flex;gap:6px;align-items:flex-start;font-size:12px;opacity:.85;margin-top:6px;line-height:1.3}
