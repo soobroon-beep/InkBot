@@ -214,7 +214,7 @@ async function analyzeClip(clip, onp) {
   if (clip.kind === 'image') {
     var im = await loadImage(clip); clip.el = im; clip.w = im.naturalWidth; clip.h = im.naturalHeight;
     cv.width = 72; cv.height = 128; ctx.drawImage(im, 0, 0, 72, 128);
-    var m = measure(ctx, 72, 128, null);
+    var m = measure(ctx, 72, 128, null); clip.vframes = []; try { visGrab(clip, im, 0); } catch (e) {}
     clip.an = { samples: [{ t: 0, motion: 0, sharp: m.sharp, bright: m.bright, cx: .5, cy: .5 }] };
     return clip.an;
   }
@@ -223,11 +223,13 @@ async function analyzeClip(clip, onp) {
   if (!isFinite(clip.dur) || clip.dur <= 0) throw new Error('No se pudo leer la duración de ' + clip.name);
   var cw = clip.w >= clip.h ? 128 : 72, ch = clip.w >= clip.h ? 72 : 128; cv.width = cw; cv.height = ch;
   // más muestras = cortes más precisos (cada ~0.35 s; hasta 120 por clip)
-  var n = clamp(Math.floor(clip.dur / 0.35), 8, 120), step = clip.dur / n, samples = [], prev = null;
+  var n = clamp(Math.floor(clip.dur / 0.35), 8, 120), step = clip.dur / n, samples = [], prev = null, vIdx = {};
+  clip.vframes = []; for (var vk = 0; vk < VIS_FRAMES; vk++) vIdx[clamp(Math.round((vk + .5) / VIS_FRAMES * n - .5), 0, n - 1)] = 1; // cuadros para que la IA vea el clip
   for (var i = 0; i < n; i++) {
     var t = (i + .5) * step; await seek(v, t);
     ctx.drawImage(v, 0, 0, cw, ch);
     var r = measure(ctx, cw, ch, prev); prev = r.g;
+    if (vIdx[i]) { try { visGrab(clip, v, t); } catch (e) {} }
     samples.push({ t: t, motion: r.motion, sharp: r.sharp, bright: r.bright, spread: r.spread, cx: r.cx, cy: r.cy });
     if (onp && i % 4 === 0) onp(i / n);
   }
@@ -275,6 +277,7 @@ function windowScore(clip, start, len, mode, st, used) {
   var spr = 0, ns = 0; for (var k = 0; k < ss.length; k++) if (ss[k].t >= start && ss[k].t <= start + len) { spr += ss[k].spread || 0; ns++; }
   if (ns && spr / ns > .5) sc -= (spr / ns - .5) * .9; // casi toda la imagen cambiando = toma movida
   if (used) used.forEach(function (u) { if (u.clip === clip && start < u.b && start + len > u.a) sc -= .6; });
+  sc += visBonus(clip, start, len, mode); // lo que vio la IA en ese momento
   return { score: sc, cx: cx, cy: cy };
 }
 function edgeAt(ss, t) { var b = null, d = 1e9; for (var i = 0; i < ss.length; i++) { var x = Math.abs(ss[i].t - t); if (x < d) { d = x; b = ss[i]; } } return d < .6 ? b : null; }
@@ -606,6 +609,152 @@ function drawTool(ctx, o, t, lt, out, sty, edl) {
   }
 }
 
+/* ═══════════════ OJO · LA IA VE TUS CLIPS ═══════════════
+   Toma cuadros de cada clip, arma hojas de contacto numeradas y se las manda a una IA con visión
+   (Gemini con tu llave → Groq con tu llave → IA abierta gratis). La IA dice qué pasa en cada cuadro
+   (plantilla, línea, color, limpieza, resultado, reacción del cliente…), qué tan bueno es y cuál
+   es el mejor gancho. Con eso: los cortes escogen los mejores momentos de verdad, el gancho abre con
+   lo más llamativo, las etapas se nombran solas y los textos hablan de lo que realmente se ve. */
+var MOMENTS = { diseno: 'DISEÑO', plantilla: 'PLANTILLA', preparacion: 'PREPARACIÓN', linea: 'LÍNEA', sombra: 'SOMBRA', color: 'COLOR', detalle: 'DETALLES', limpieza: 'LIMPIEZA', resultado: 'RESULTADO', reaccion: 'REACCIÓN', cliente: 'CLIENTE', estudio: 'ESTUDIO', ciudad: 'CIUDAD', borroso: '', nada: '' };
+var VIS_FRAMES = 6;
+function visSig(c) { return [c.name, c.file && c.file.size, c.lm].join('|'); }
+function visCache() { return lsGet('reels-vision-v1', {}); }
+// guarda cuadros pequeños durante el análisis (no hace falta volver a abrir el video)
+function visGrab(clip, src, t) {
+  var cw = 216, ch = 384, c = mk(cw, ch), x = c.getContext('2d'), sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  x.fillStyle = '#000'; x.fillRect(0, 0, cw, ch);
+  var kf = sw > sh ? Math.min(cw / sw, ch / sh) : Math.max(cw / sw, ch / sh), dw = sw * kf, dh = sh * kf;
+  x.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  (clip.vframes = clip.vframes || []).push({ t: t, cv: c });
+}
+function visKey() {
+  var k = { gemini: '', groq: '' };
+  try { var c = window.INKAI && INKAI.getCfg ? INKAI.getCfg() : null; if (c && c.keys) { k.gemini = c.keys.gemini || ''; k.groq = c.keys.groq || ''; } } catch (e) {}
+  if (CFG.geminiKey) k.gemini = CFG.geminiKey;
+  if (window.__VISION_KEYS) { k.gemini = k.gemini || window.__VISION_KEYS.gemini || ''; k.groq = k.groq || window.__VISION_KEYS.groq || ''; }
+  return k;
+}
+function parseJSON(t) {
+  t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```json|```/g, '').trim();
+  try { return JSON.parse(t); } catch (e) {}
+  var a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+  throw new Error('La IA de visión no respondió en JSON');
+}
+// manda las imágenes a la mejor IA con visión disponible
+async function visionAI(prompt, imgs, onp) {
+  var k = visKey(), errs = [];
+  if (k.gemini) {
+    for (var m of ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite']) {
+      try {
+        onp && onp('La IA (Gemini) está viendo tus clips…');
+        var parts = [{ text: prompt }].concat(imgs.map(function (d) { return { inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } }; }));
+        var r = await withTimeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'x-goog-api-key': k.gemini, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: .2, responseMimeType: 'application/json', maxOutputTokens: 4000 } }) }), 90000, 'Gemini tardó');
+        if (!r.ok) throw new Error('Gemini ' + r.status);
+        var j = await r.json(), tx = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ''; }).join('');
+        return { data: parseJSON(tx), engine: 'Gemini' };
+      } catch (e) { errs.push(e.message); }
+    }
+  }
+  if (k.groq) {
+    for (var gm of ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']) {
+      try {
+        onp && onp('La IA (Groq) está viendo tus clips…');
+        var content = [{ type: 'text', text: prompt }].concat(imgs.slice(0, 5).map(function (d) { return { type: 'image_url', image_url: { url: d } }; }));
+        var r2 = await withTimeout(fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + k.groq, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: gm, messages: [{ role: 'user', content: content }], temperature: .2, max_completion_tokens: 3000, response_format: { type: 'json_object' } }) }), 90000, 'Groq tardó');
+        if (!r2.ok) throw new Error('Groq ' + r2.status);
+        var j2 = await r2.json();
+        return { data: parseJSON(j2.choices[0].message.content), engine: 'Groq' };
+      } catch (e) { errs.push(e.message); }
+    }
+  }
+  // gratis sin llave (más lenta y a veces ocupada)
+  try {
+    onp && onp('La IA gratis está viendo tus clips (puede tardar ~1 min)…');
+    var c3 = [{ type: 'text', text: prompt }].concat(imgs.slice(0, 3).map(function (d) { return { type: 'image_url', image_url: { url: d } }; }));
+    var r3 = await withTimeout(fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: c3 }], temperature: .2, referrer: 'inkbot' }) }), 120000, 'La IA gratis tardó');
+    if (!r3.ok) throw new Error('Pollinations ' + r3.status);
+    var j3 = await r3.json();
+    return { data: parseJSON(j3.choices[0].message.content), engine: 'IA gratis' };
+  } catch (e) { errs.push(e.message); }
+  throw new Error(errs.slice(-2).join(' · ') || 'Sin IA de visión');
+}
+// hojas de contacto: 6 cuadros por fila, cada uno con su número grande
+function contactSheets(cells, perSheet) {
+  var out = [], cw = 216, ch = 384, cols = 6;
+  for (var s = 0; s < cells.length; s += perSheet) {
+    var part = cells.slice(s, s + perSheet), rows = Math.ceil(part.length / cols), c = mk(cw * Math.min(cols, part.length), ch * rows), x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+    part.forEach(function (cell, i) {
+      var px = (i % cols) * cw, py = Math.floor(i / cols) * ch; x.drawImage(cell.cv, px, py);
+      x.fillStyle = '#FFE14D'; x.fillRect(px, py, 70, 44); x.fillStyle = '#000'; x.font = 'bold 32px Arial'; x.textBaseline = 'middle'; x.fillText(String(cell.n), px + 8, py + 23);
+      x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(px + 1, py + 1, cw - 2, ch - 2);
+    });
+    out.push(c.toDataURL('image/jpeg', .72));
+  }
+  return out;
+}
+// La IA mira todo el material (una sola vez por juego de clips; queda guardado)
+async function seeClips(clips, onp) {
+  if (CFG.vision === false) return null;
+  var key = clips.map(visSig).join('#');
+  if (S.vision && S.vision.key === key) return S.vision;
+  var cache = visCache();
+  if (cache[key] && cache[key].v === 2) { applyVision(clips, cache[key]); S.vision = cache[key]; return S.vision; }
+  var per = clamp(Math.floor(42 / Math.max(1, clips.length)), 2, VIS_FRAMES), cells = [], n = 0;
+  clips.forEach(function (c, ci) {
+    var fr = c.vframes || []; if (!fr.length) return;
+    var pickF = fr.length <= per ? fr : Array.apply(null, Array(per)).map(function (_, i) { return fr[Math.round(i * (fr.length - 1) / (per - 1))]; });
+    pickF.forEach(function (f) { n++; cells.push({ n: n, ci: ci, t: f.t, cv: f.cv }); });
+  });
+  if (!cells.length) return null;
+  var imgs = contactSheets(cells, 12);
+  var legend = clips.map(function (c, ci) { var mine = cells.filter(function (x) { return x.ci === ci; }); return 'Clip ' + (ci + 1) + ' (' + (c.kind === 'image' ? 'foto' : Math.round(c.dur || 0) + ' s') + (c.city ? ', de la ciudad' : '') + '): cuadros ' + mine.map(function (x) { return x.n + (c.kind === 'video' ? '@' + x.t.toFixed(1) + 's' : ''); }).join(', '); }).join('\n');
+  var prompt = 'Eres el editor de video de un tatuador (' + (CFG.estilo || 'tatuaje') + '). Te paso hojas de contacto: cada cuadro tiene un NÚMERO amarillo arriba a la izquierda. Son cuadros de sus clips, en el orden en que los subió:\n' + legend + '\n'
+    + (S.desc ? 'Él dice que el tatuaje es: ' + S.desc + '\n' : '')
+    + 'Para CADA cuadro dime qué momento es, usando SOLO una de estas claves: ' + Object.keys(MOMENTS).join(', ') + ' (diseno = boceto en papel o tablet; plantilla = calca morada sobre la piel; preparacion = guantes, máquina, tintas; linea/sombra/color = la aguja trabajando en esa etapa; detalle = acercamiento al trabajo; limpieza = limpiando con toalla; resultado = el tatuaje terminado y limpio; reaccion = cara o gesto del cliente al verlo; cliente = la persona sin reacción; estudio = el lugar; ciudad = calles o paisajes; borroso = no se distingue; nada = no sirve).\n'
+    + 'Califica "calidad" 1-10 (nitidez, luz, encuadre) y "wow" 1-10 (qué tanto detiene el scroll).\n'
+    + 'Describe en español de México SOLO lo que se ve (no inventes): el diseño, la zona del cuerpo y los colores.\n'
+    + 'Responde SOLO JSON: {"tatuaje":"diseño y zona en pocas palabras","zona":"","colores":"","cuadros":[{"n":1,"momento":"clave","calidad":7,"wow":5}],"mejor_gancho":n,"mejor_resultado":n,"reaccion":n o 0,"avisos":["frases cortas si algo está mal: clip borroso, oscuro, resultado en medio, etc."]}';
+  var res = await visionAI(prompt, imgs, onp), d = res.data || {};
+  var byN = {}; (Array.isArray(d.cuadros) ? d.cuadros : []).forEach(function (x) { if (x && x.n != null) byN[+x.n] = x; });
+  var V2 = { v: 2, key: key, engine: res.engine, desc: String(d.tatuaje || '').trim().slice(0, 120), zona: String(d.zona || '').trim(), colores: String(d.colores || '').trim(), avisos: (Array.isArray(d.avisos) ? d.avisos : []).map(String).slice(0, 4),
+    cells: cells.map(function (c) { var x = byN[c.n] || {}; var tag = String(x.momento || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); return { n: c.n, ci: c.ci, t: +c.t.toFixed(2), tag: MOMENTS[tag] != null ? tag : '', q: clamp(+x.calidad || 5, 1, 10), wow: clamp(+x.wow || 5, 1, 10) }; }),
+    hook: +d.mejor_gancho || 0, result: +d.mejor_resultado || 0, react: +d.reaccion || 0 };
+  applyVision(clips, V2); S.vision = V2;
+  cache[key] = V2; var ks = Object.keys(cache); if (ks.length > 30) delete cache[ks[0]]; lsSet('reels-vision-v1', cache);
+  return V2;
+}
+function applyVision(clips, V2) {
+  clips.forEach(function (c) { c.vis = []; });
+  V2.cells.forEach(function (x) { var c = clips[x.ci]; if (c) c.vis.push(x); });
+  clips.forEach(function (c) {
+    var cnt = {}; c.vis.forEach(function (x) { if (x.tag && MOMENTS[x.tag]) cnt[x.tag] = (cnt[x.tag] || 0) + 1; });
+    c.visTag = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || '';
+    c.visBad = c.vis.length && c.vis.every(function (x) { return x.tag === 'borroso' || x.tag === 'nada' || x.q <= 3; });
+  });
+  function ref(n) { var x = V2.cells.filter(function (c) { return c.n === n; })[0]; return x && clips[x.ci] ? { clip: clips[x.ci], t: x.t, tag: x.tag } : null; }
+  V2.refs = { hook: ref(V2.hook), result: ref(V2.result), react: ref(V2.react) };
+}
+// bono para una ventana del clip según lo que vio la IA (se suma al puntaje técnico)
+var VIS_W = { hook: { reaccion: .45, resultado: .25, color: .15, linea: .1, detalle: .15, preparacion: -.15, limpieza: -.2, borroso: -.5, nada: -.5 },
+  reveal: { resultado: .5, reaccion: .2, detalle: .15, limpieza: -.1, linea: -.3, plantilla: -.3, borroso: -.5, nada: -.5 },
+  action: { linea: .12, sombra: .12, color: .18, detalle: .15, plantilla: .05, diseno: .05, preparacion: -.12, limpieza: -.18, borroso: -.5, nada: -.5, resultado: -.05 },
+  detail: { detalle: .3, color: .15, resultado: .1, borroso: -.5, nada: -.5 } };
+function visBonus(clip, start, len, mode) {
+  if (!clip.vis || !clip.vis.length) return 0;
+  var w = VIS_W[mode] || VIS_W.action, inW = clip.vis.filter(function (x) { return x.t >= start - .6 && x.t <= start + len + .6; });
+  if (!inW.length) inW = [clip.vis.reduce(function (a, x) { return Math.abs(x.t - start - len / 2) < Math.abs(a.t - start - len / 2) ? x : a; }, clip.vis[0])];
+  var b = 0; inW.forEach(function (x) { b += (w[x.tag] || 0) + (x.q - 5) * .04 + (x.wow - 5) * (mode === 'hook' ? .06 : .035); });
+  return b / inW.length;
+}
+function visionSummary() {
+  var V2 = S.vision; if (!V2) return '';
+  var parts = S.clips.map(function (c, i) { return c.visTag ? 'clip ' + (i + 1) + ': ' + MOMENTS[c.visTag].toLowerCase() : ''; }).filter(Boolean);
+  return (V2.desc ? 'Se ve: ' + V2.desc + (V2.colores ? ' (' + V2.colores + ')' : '') + '. ' : '') + (parts.length ? 'Momentos: ' + parts.join(', ') + '. ' : '') + (V2.refs && V2.refs.react ? 'Hay reacción del cliente. ' : '');
+}
+
 /* ═══════════════════════ 3 · ARMADO DEL REEL (EDL) ═══════════════════════ */
 // duración de cada transición (s) y cuáles son suaves / fuertes
 var TR_DUR = { dissolve: .32, zoom: .34, whip: .3, glitch: .3, flash: .3, spin: .36, ink: .62, iris: .5, leak: .6, blurdis: .5, slideL: .34, slideU: .36, shake: .3, pixel: .36, stretch: .3, punch: .22 };
@@ -699,7 +848,7 @@ function buildEDL(o) {
   if (revItems[0].kind === 'video') revLen = Math.min(revLen, Math.max(2.5, revItems[0].dur - .3));
   if (clips.length === 1 && clips[0].kind === 'image') revLen = T;
   // con canción: el resultado entra justo en el "drop" (el golpe más fuerte) o en un golpe del ritmo
-  if (o.dropAt && o.dropAt > T * .35 && T - o.dropAt >= 2.5 && T - o.dropAt <= Math.max(6, revLen * 1.5) && clips.length > 1) revLen = T - o.dropAt;
+  if (o.dropAt && o.dropAt > T * .35 && T - o.dropAt >= 2.5 && T - o.dropAt <= Math.max(6, revLen * 1.5, T * .55) && clips.length > 1) revLen = T - o.dropAt;
   else if (o.musicSync && g.length > 2 && clips.length > 1) { var sR = snap(g, T - revLen); if (Math.abs(sR - (T - revLen)) < bi * .6 && T - sR >= 2.5) revLen = T - sR; }
   var R0 = Math.max(0, T - revLen), revLenExtra = 0;
   var bodyClips = clips.filter(function (c) { return revItems.indexOf(c) < 0; });
@@ -710,8 +859,13 @@ function buildEDL(o) {
   var hookEnd = 0, hookMode = tpl.teaser ? 'teaser' : (V.hookMode || 'order');
   if (hookMode === 'teaser' && R0 > 4 && clips.length > 1) {
     // gancho de apertura: un vistazo del resultado en el primer segundo y luego "rebobina" al inicio
-    var tz = revItems[revItems.length - 1], tzd = tpl.teaser ? 1.3 : 1.05;
-    if (tz.kind === 'image') push([imgShot(tz, tzd, 1.16, 1.04)], 'hook');
+    var tz = revItems[revItems.length - 1], tzd = tpl.teaser ? 1.3 : 1.05, vr = S.vision && S.vision.refs, vh = vr && (vr.react || vr.hook);
+    if (vh && vh.clip && vh.clip.kind === 'video' && vh.clip.an && (vh.tag === 'reaccion' || vh.tag === 'resultado' || vh.tag === 'detalle' || vh.tag === 'color')) {
+      // la IA encontró el momento más llamativo (reacción del cliente o el resultado): ahí abre el reel
+      var hs0 = clamp(vh.t - tzd / 2, 0, Math.max(0, vh.clip.dur - tzd - .1)), hw0 = windowScore(vh.clip, hs0, tzd, 'hook', st, null); useShot(used, vh.clip, hs0, tzd);
+      push([{ kind: 'video', clip: vh.clip, srcStart: hs0, speed: 1, cx: hw0.cx, cy: hw0.cy, outDur: tzd, zoomA: 1.12, zoomB: 1.03 }], 'hook');
+    }
+    else if (tz.kind === 'image') push([imgShot(tz, tzd, 1.16, 1.04)], 'hook');
     else { var tsh = bestShot([tz], tzd, 1, 'reveal', st, [], r); if (tsh) { tsh.zoomA = 1.14; tsh.zoomB = 1.03; push([tsh], 'hook'); } }
     if (shots.length) { shots[shots.length - 1].teaser = true; hookEnd = tzd; }
   }
@@ -781,7 +935,7 @@ function buildEDL(o) {
       // en el resto de la lista, el primer tramo del primer clip hace de gancho
       if (ci === 0 && !hookEnd) for (var z = 1; z < segs.length; z++) segs[z].role = 'process';
     }
-    if (base === 'etapas') { var lbs = stageLabels || defaultStages(bodyClips.length); overlays.push({ type: 'label', text: lbs[ci] || ('PASO ' + (ci + 1)), from: a, to: b, n: ci + 1, of: bodyClips.length }); }
+    if (base === 'etapas') { var vl = bodyClips.map(function (bc) { return bc.visTag && MOMENTS[bc.visTag] ? MOMENTS[bc.visTag] : ''; }), lbs = stageLabels || (vl.filter(Boolean).length >= Math.ceil(bodyClips.length * .6) ? vl.map(function (x, k) { return x || defaultStages(bodyClips.length)[k]; }) : null) || defaultStages(bodyClips.length); overlays.push({ type: 'label', text: lbs[ci] || ('PASO ' + (ci + 1)), from: a, to: b, n: ci + 1, of: bodyClips.length }); }
   });
   if (!hookEnd) hookEnd = Math.min(2.6, R0 * .5);
 
@@ -2327,14 +2481,30 @@ function playShot(v, s, endF, emit, venc, drain) {
 function ai() { return window.INKAI && window.INKAI.json ? window.INKAI : null; }
 function history() { return lsGet(LS.hist, []); }
 function perfSummary() {
-  var h = history().filter(function (x) { return x.rating || x.views; });
+  var h = history().filter(hasData);
   if (!h.length) return '';
   h.sort(function (a, b) { return score(b) - score(a); });
-  var top = h.slice(0, 4).map(function (x) { return '"' + x.hook + '" (' + (TPL[x.tpl] ? TPL[x.tpl].name : x.tplName) + (x.views ? ', ' + x.views + ' vistas' : '') + ')'; });
+  var top = h.slice(0, 4).map(function (x) { return '"' + x.hook + '" (' + (TPL[x.tpl] ? TPL[x.tpl].name : x.tplName) + (x.hookType ? ', gancho tipo ' + x.hookType : '') + (metricTxt(x) ? ', ' + metricTxt(x) : '') + ')'; });
   var bad = h.filter(function (x) { return score(x) < 0; }).slice(0, 3).map(function (x) { return '"' + x.hook + '"'; });
   return '\nLO QUE MEJOR LE HA FUNCIONADO: ' + top.join('; ') + (bad.length ? '\nLO QUE NO FUNCIONÓ (evítalo): ' + bad.join('; ') : '');
 }
-function score(x) { return (x.rating || 0) * 1.5 + (x.views ? Math.log10(1 + x.views) : 0); }
+// Qué tan bien le fue a un reel: calificación + vistas + RETENCIÓN (tasa de omisión de Instagram: % que lo saltó en los primeros segundos) + compartidos/guardados
+function hasData(x) { return !!(x.rating || x.views || (x.skip != null && x.skip !== '' && !isNaN(x.skip))); }
+function score(x) {
+  var s = (x.rating || 0) * 1.2;
+  if (x.views) s += Math.log10(1 + x.views);
+  if (x.skip != null && x.skip !== '' && !isNaN(x.skip)) s += clamp((55 - x.skip) / 20, -1.5, 1.5);
+  if (x.views && (x.shares || x.saves)) s += clamp(((x.shares || 0) * 2 + (x.saves || 0)) / x.views * 60, 0, 2);
+  return s;
+}
+function metricTxt(x) { return [x.views ? x.views + ' vistas' : '', x.skip != null && x.skip !== '' ? x.skip + '% omisión' : '', x.shares ? x.shares + ' compartidos' : '', x.saves ? x.saves + ' guardados' : ''].filter(Boolean).join(', '); }
+// ganchos que mejor te han funcionado (con datos reales)
+function topHooks(n) { var h = history().filter(hasData); if (h.length < 2) return []; h.sort(function (a, b) { return score(b) - score(a); }); var med = score(h[Math.floor(h.length / 2)]); return h.filter(function (x) { return score(x) >= med && x.hook; }).slice(0, Math.min(n || 5, Math.ceil(h.length / 2))); }
+function hookTypeStats() {
+  var m = {}, lt = LEARN.hookTypes || {};
+  history().forEach(function (x) { if (!x.hookType || !hasData(x)) return; (m[x.hookType] = m[x.hookType] || []).push(score(x)); });
+  return HOOK_TYPES.map(function (t) { var a = m[t] || []; return { t: t, n: a.length, avg: a.length ? a.reduce(function (p, q) { return p + q; }, 0) / a.length : null, ab: lt[t] || 0 }; });
+}
 function materialSummary() {
   var v = S.clips.filter(function (c) { return c.kind === 'video'; }), p = S.clips.filter(function (c) { return c.kind === 'image'; });
   var secs = v.reduce(function (a, c) { return a + (c.dur || 0); }, 0);
@@ -2345,12 +2515,14 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
   var nCity = S.clips.filter(function (c) { return c.city; }).length, city = (CFG.ciudad || '').split(',')[0];
   var recent = history().slice(0, 8).map(function (x) { return x.hook; }).filter(Boolean);
   if (!I) return fb;
+  var hookType = nextHookType();
   var days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   var p = 'TAREA: planea un REEL VIRAL de tatuaje para Instagram Reels y TikTok.\n'
     + 'TATUADOR: ' + (CFG.handle || '') + ', estilo ' + (CFG.estilo || '') + ', de ' + (CFG.ciudad || '') + ' (México). Escribe en español de México, natural, nada de "IA".\n'
     + 'TATUAJE: ' + (S.desc ? S.desc : '(no lo describió: habla del tatuaje sin inventar el diseño exacto ni datos del cliente)') + '\n'
     + (S.about ? 'DE QUÉ QUIERE QUE TRATE EL VIDEO (PRIORIDAD, respétalo en gancho, textos y narración): ' + S.about + '\n' : '')
     + 'MATERIAL: ' + materialSummary() + '\n'
+    + (S.vision ? 'LO QUE VIO LA IA EN LOS CLIPS (es lo que de verdad sale en el video; los textos deben cuadrar con esto y no inventar otra cosa): ' + visionSummary() + (S.desc ? '' : ' Como él no describió el tatuaje, usa esta descripción.') + '\n' : '')
     + 'FORMATO: ' + tpl.name + ' — ' + tpl.desc + (tpl.hint ? ' INSTRUCCIÓN DEL FORMATO: ' + fillVars(tpl.hint) : '') + '\n'
     + 'DURACIÓN DEL REEL: ' + Math.round(secs) + ' segundos.\n'
     + (nCity ? 'LOS PRIMEROS ' + nCity + ' CLIPS MUESTRAN LA CIUDAD DE ' + city.toUpperCase() + ': el gancho y los primeros segundos deben hablarle directo a la gente de ' + city + ' (por ejemplo: si eres de ' + city + ' y buscas tatuarte, quédate a ver cómo quedó), sin sonar repetitivo.\n' : '')
@@ -2360,7 +2532,8 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
     + (LEARN.notes.length ? 'GUSTOS QUE YA APRENDISTE DE ÉL (respétalos): ' + LEARN.notes.slice(-12).join(' · ') + '\n' : '')
     + 'HOY ES: ' + days[new Date().getDay()] + perfSummary() + '\n\n'
     + 'REGLAS (fórmula viral):\n- GANCHO: atrapa en los primeros 3 a 5 segundos (título en pantalla + primera frase de la voz). Máximo 8 palabras, ESPECÍFICO de este tatuaje (la figura, la zona, el reto, el detalle). Marca 1 o 2 palabras clave con *asteriscos*.\n'
-    + '- TIPO DE GANCHO OBLIGATORIO esta vez (para que no todos se sientan iguales): ' + nextHookType() + '.\n'
+    + '- TIPO DE GANCHO OBLIGATORIO esta vez (elegido con sus datos reales): ' + hookType + '.\n'
+    + (S.hookModel ? '- GANCHO PROBADO QUE LE FUNCIONÓ: «' + S.hookModel + '». Usa la MISMA ESTRUCTURA adaptada a este tatuaje (no lo copies palabra por palabra).\n' : '')
     + '- PROHIBIDOS por gastados: «Nadie vio cómo quedó», «Nadie esperaba…», «Mira cómo quedó», «Así quedó», «Espera al final», «No vas a creer».\n'
     + '- Mini-historia (idea → proceso → resultado) y el resultado se guarda para el final. Nunca uses el apodo «Payi»; casi no nombres al tatuador.\n'
     + '- ORTOGRAFÍA PERFECTA: acentos, signos ¿ ¡, mayúsculas.\n'
@@ -2390,14 +2563,14 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
       hook: chosenHook || String(j.gancho || fb.hook).trim(), lines: Array.isArray(j.lineas) ? j.lineas.map(String) : (j.lineas ? [String(j.lineas)] : fb.lines),
       narration: voiceWanted ? String(j.narracion || fb.narration).trim() : '', question: String(j.pregunta || '').trim() || fb.question,
       seconds: +j.segundos || fb.seconds, caption: String(j.caption || fb.caption).trim(), hashtags: tags.length ? tags : fb.hashtags,
-      day: String(j.dia || fb.day), time: String(j.hora || fb.time), audioTip: String(j.audio || fb.audioTip), endText: String(j.cierre || '').trim() || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', tools: cleanTools(j.herramientas), hours: +j.horas || 0, comment: String(j.comentario || '').trim(), title: String(j.titulo || '').trim(), ai: true
+      day: String(j.dia || fb.day), time: String(j.hora || fb.time), audioTip: String(j.audio || fb.audioTip), endText: String(j.cierre || '').trim() || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', tools: cleanTools(j.herramientas), hookType: hookType, hours: +j.horas || 0, comment: String(j.comentario || '').trim(), title: String(j.titulo || '').trim(), ai: true
     };
   } catch (e) { fb.aiError = e.message; return fb; }
 }
 function localPlan(tpl, voiceWanted, chosenHook) {
   var r = Math.random, hooks = tpl.hooks.map(function (x) { return fillVars(x); });
   var hook = chosenHook || hooks[Math.floor(r() * hooks.length)];
-  var d = S.desc || 'este tatuaje', city = (CFG.ciudad || '').split(',')[0];
+  var d = S.desc || (S.vision && S.vision.desc) || 'este tatuaje', city = (CFG.ciudad || '').split(',')[0];
   var narr = voiceWanted && S.about ? (hook.replace(/\*/g, '') + '. ' + S.about.replace(/\.?$/, '.') + ' Si quieres el tuyo, mándame mensaje y lo diseñamos juntos.') : voiceWanted ? (hook.replace(/\*/g, '') + '. Hoy toca: ' + d + '. Cada línea y cada sombra está pensada para que dure toda la vida. Trabajo ' + (CFG.estilo || 'tatuaje') + ' desde ' + city + '. Si quieres el tuyo, mándame mensaje y lo diseñamos juntos.') : '';
   var tg = ['#tattoo', '#tatuajes', '#tattooartist', '#tattoomexico', '#inked', '#' + (CFG.estilo || 'tattoo').normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() + 'tattoo', '#neojapanese', '#japanesetattoo', '#colortattoo', '#tatuador', '#' + city.replace(/\s/g, '').toLowerCase(), '#veracruz', '#tattooideas', '#reels'];
   return { hook: hook, lines: tpl.base === 'etapas' ? defaultStages(Math.min(5, Math.max(1, S.clips.filter(function (c) { return c.kind === 'video'; }).length))) : tpl.base === 'pov' ? ['Le dije: confía en mí', 'Horas de línea y color', 'Cada detalle a mano', '…y así quedó 🔥'] : ['Resultado final ✨'],
@@ -2407,7 +2580,14 @@ function localPlan(tpl, voiceWanted, chosenHook) {
 }
 // Nico (variedad): rota el tipo de gancho
 var HOOK_TYPES = ['pregunta directa al público', 'POV («POV: …»)', 'reto o «¿te atreverías?»', 'dato curioso o significado del diseño', 'historia del cliente (por qué se lo hizo)', 'antes y después', 'detalle técnico que impresiona (horas, sesión, sombreado)', 'contraste inesperado'];
-function nextHookType() { var used = lsGet('reels-hooktypes', []), free = HOOK_TYPES.filter(function (t) { return used.indexOf(t) < 0; }); var t = (free.length ? free : HOOK_TYPES)[Math.floor(Math.random() * (free.length || HOOK_TYPES.length))]; lsSet('reels-hooktypes', [t].concat(used).slice(0, 4)); return t; }
+// Elige el tipo de gancho con datos: 60 % el que mejor te ha funcionado (vistas, retención, pruebas A/B), 40 % prueba uno nuevo
+function nextHookType(except) {
+  var used = lsGet('reels-hooktypes', []), recent = used.slice(0, 2), st = hookTypeStats().filter(function (x) { return recent.indexOf(x.t) < 0 && x.t !== except; });
+  var known = st.filter(function (x) { return x.n >= 1 || x.ab; }), t;
+  if (known.length && Math.random() < .6) { known.sort(function (a, b) { return ((b.avg || 0) + b.ab) - ((a.avg || 0) + a.ab); }); t = known[0].t; }
+  else { var fresh = st.filter(function (x) { return !x.n; }), pool = fresh.length ? fresh : st; t = pool[Math.floor(Math.random() * pool.length)].t; }
+  lsSet('reels-hooktypes', [t].concat(used).slice(0, 4)); return t;
+}
 // Vira (jueza viral) + Lía (correctora): califica el guion; si no engancha lo reescribe, y corrige la ortografía
 async function viraReview(j, voiceWanted, recent) {
   var I = ai(); if (!I || !j || !j.gancho) return j;
@@ -2579,6 +2759,37 @@ function resolveStyle(opts, tpl, plan, rr) {
   if (plan && plan.style && STYLES[plan.style] && recent.indexOf(plan.style) < 0) return plan.style;
   return autoStyle(tpl, rr);
 }
+/* ═══════════════ AUDIOS EN TENDENCIA (de verdad) ═══════════════
+   Guardas los audios que están pegando (subes el video de TikTok/IG que lo usa o la canción) y quedan en tu biblioteca.
+   El reel se corta al ritmo EXACTO de ese audio, con el resultado en el «drop». Lo recomendado: exportarlo SIN la canción
+   y ponerle el audio oficial al publicar (así cuenta como audio en tendencia para el algoritmo y no te lo silencian):
+   la app te dice en qué segundo debe empezar el audio para que todo cuadre. */
+var TRENDS_LS = 'reels-trends-v1';
+function trendList() { return lsGet(TRENDS_LS, []); }
+function saveTrendList(a) { lsSet(TRENDS_LS, a.slice(0, 24)); }
+function mmss(t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60); }
+async function addTrend(file, name, link) {
+  var buf = await decode(await file.arrayBuffer()), bt = detectBeats(buf), id = 'tr_' + uid();
+  await IDB.set(id, file.slice(0, file.size, file.type || 'audio/mp4'));
+  var t = { id: id, name: (name || file.name.replace(/\.[^.]+$/, '')).slice(0, 50), link: link || '', date: Date.now(), bpm: Math.round(bt.bpm), dur: +buf.duration.toFixed(1), drop: +(bt.drop || 0).toFixed(2), uses: 0 };
+  var a = trendList(); a.unshift(t); saveTrendList(a); S.trendId = t.id; S.trendMusic = { id: t.id, buffer: buf, beats: bt, trend: t };
+  return t;
+}
+async function trendMusic() {
+  var t = trendList().filter(function (x) { return x.id === S.trendId; })[0]; if (!t) return null;
+  if (S.trendMusic && S.trendMusic.id === t.id) return S.trendMusic;
+  var blob = await IDB.get(t.id); if (!blob) throw new Error('Ese audio ya no está guardado en tu celular; vuelve a subirlo.');
+  var buf = await decode(await blob.arrayBuffer());
+  S.trendMusic = { id: t.id, buffer: buf, beats: detectBeats(buf), trend: t }; return S.trendMusic;
+}
+function trendStats(id) { var h = history().filter(function (x) { return x.trendId === id && x.views; }); return h.length ? Math.round(h.reduce(function (a, x) { return a + x.views; }, 0) / h.length) : 0; }
+// el audio arranca en el inicio de un compás (como lo haría un editor), alineado con el drop
+function barStart(beats, offset, drop) {
+  var b = beats.beats || []; if (b.length < 8) return offset;
+  var di = 0, dd = 1e9; b.forEach(function (x, i) { var d = Math.abs(x - drop); if (d < dd) { dd = d; di = i; } });
+  var best = offset, bd = 1e9; b.forEach(function (x, i) { if ((i - di) % 4 !== 0 || x > offset + .3) return; var d = offset - x; if (d >= -.3 && d < bd) { bd = d; best = x; } });
+  return Math.max(0, best);
+}
 async function prepareMusic() {
   if (!S.musicFile) return null;
   if (S.music && S.music.file === S.musicFile) return S.music;
@@ -2604,6 +2815,11 @@ async function createOne(tplKey, idx, step, opts) {
   step('plan', opts.plan ? 'Aplicando tus cambios…' : 'La IA está escribiendo el gancho, textos y caption…');
   var hookChoice = S.hook && idx === 0 ? S.hook : '';
   var target = opts.T || Math.round(targetSeconds(tpl, voiceWanted) * (LEARN.durMul || 1));
+  // la IA ve tus clips (una vez por juego de clips): mejores momentos, gancho, etapas y de qué trata el tatuaje
+  var visionErr = '';
+  if (CFG.vision !== false && S.clips.some(function (c) { return c.vframes && c.vframes.length; })) {
+    try { await seeClips(S.clips, function (m) { step('plan', m); }); } catch (e) { visionErr = e.message; console.warn('[ojo]', e); }
+  }
   var plan = opts.plan || await aiPlan(tpl, voiceWanted, hookChoice, target);
   if (voiceWanted && !plan.narration) plan.narration = localPlan(tpl, true, plan.hook).narration;
   var voice = opts.voice && voiceWanted ? opts.voice : null, voiceErr = '';
@@ -2643,12 +2859,13 @@ async function createOne(tplKey, idx, step, opts) {
     var ab = await IDB.get(tpl.key);
     if (ab) { var cb = await decode(ab); music = { buffer: cb, beats: detectBeats(cb) }; bpm = music.beats.bpm; grid = music.beats.beats.slice(); if (!grid.length || grid[0] > .05) grid.unshift(0); }
   }
-  if (S.audio === 'mine') {
-    music = await prepareMusic();
+  if (S.audio === 'mine' || S.audio === 'tlib') {
+    music = S.audio === 'tlib' ? await trendMusic() : await prepareMusic();
     if (music) {
       bpm = music.beats.bpm;
       var revealGuess = T - clamp(T * .28, 2.6, 6);
       offset = Math.max(0, music.beats.drop - revealGuess);
+      offset = barStart(music.beats, offset, music.beats.drop);
       if (music.buffer.duration - offset < T) offset = Math.max(0, music.buffer.duration - T);
       if (!voice && music.buffer.duration < T) T = Math.max(8, music.buffer.duration - .2);
       grid = music.beats.beats.map(function (b) { return b - offset; }).filter(function (b) { return b >= 0; });
@@ -2657,7 +2874,7 @@ async function createOne(tplKey, idx, step, opts) {
   }
   if (!grid) grid = gridFor(bpm, T, 0);
   var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
-  var dropAt = music && S.audio === 'mine' && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
+  var dropAt = music && (S.audio === 'mine' || S.audio === 'tlib') && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
   var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat'), dropAt: dropAt });
   if (S.audio === 'beat') beat = { style: opts.beatStyle || (S.beatStyle && S.beatStyle !== 'auto' ? S.beatStyle : (STYLES[styleKey] && rr() < .8 ? pick(STYLES[styleKey].music, rr) : beatStyleFor(tpl, rr()))), bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
   R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2), x.tr || '', x.rampType || '']; });
@@ -2702,14 +2919,21 @@ async function createOne(tplKey, idx, step, opts) {
     });
     if (edl.heart) edl.heart.forEach(function (hb) { sfx.push({ t: hb, type: 'thud', v: .55 }); });
   }
-  var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx });
+  // audio en tendencia: se edita al ritmo de la canción, pero se exporta SIN ella (le pones el audio oficial al publicar)
+  var noSong = S.audio === 'tlib' && S.noSong !== false, trendTip = '';
+  if (S.audio === 'tlib' && music && music.trend) {
+    var tr0 = music.trend; saveTrendList(trendList().map(function (x) { if (x.id === tr0.id) x.uses = (x.uses || 0) + 1; return x; }));
+    trendTip = noSong ? '1) En Instagram o TikTok, al publicar, toca Audio y busca «' + tr0.name + '».\n2) Mueve el inicio del audio al ' + mmss(offset) + ' (contando desde el inicio del audio que subiste' + (music.beats.drop ? '; el golpe fuerte cae en el ' + mmss(music.beats.drop) : '') + ').\n3) ' + (voice ? 'Deja el sonido original al 100 % (es tu voz) y el audio en ~20 %.' : 'Pon el sonido original en 0 % y el audio al 100 %.') + '\nLos cortes ya están al ritmo exacto de ese audio y el resultado cae en el golpe.'
+      : 'El audio «' + tr0.name + '» ya va dentro del video (desde el ' + mmss(offset) + '). Si Instagram lo silencia, vuelve a crearlo con «Sin la canción» y pon el audio oficial.';
+  }
+  var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music && !noSong ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx });
   step('render', 'Creando el video (deja la app abierta)…');
   var prev = $('#rv-live');
   var out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
   var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
-    look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [],
+    look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
-  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
+  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], trendId: res.trendId || '', hookType: plan.hookType || '', hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
   brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · herramientas: ' + ((look.tools || []).map(function (k) { return TOOLS[k].name; }).join(', ') || 'ninguna') + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
   return res;
 }
@@ -2813,6 +3037,8 @@ var CSS = '\
 .rv-look .sw.manga i{font-family:"Permanent Marker",cursive;font-size:24px;color:#111;background:#fff;border:3px solid #111;border-radius:16px;padding:2px 10px;text-shadow:none;transform:rotate(-4deg)}\
 .rv-look .sw.lujo i{font-family:Cinzel,Georgia,serif;font-size:20px;letter-spacing:4px;color:#fff3c4;text-shadow:0 0 12px #E8B64A}\
 .rv-chip.lk{border-color:#2a3a4d}\
+.rv-hi2{padding:10px 0;border-bottom:1px solid #1a1a1a;font-size:13px}.rv-hi2 .top{display:flex;align-items:center;gap:10px}.rv-hi2 .hk{flex:1;min-width:0}.rv-hi2 .hk small{display:block;color:#666;font-size:11.5px;margin-top:2px}\
+.rv-hi2 .mx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.rv-hi2 .mx label{font-size:10.5px;color:#777;display:flex;flex-direction:column;gap:3px}.rv-hi2 .mx input{width:100%;background:#131313;border:1px solid #242424;border-radius:8px;color:#eee;padding:7px;font-size:12.5px}\
 .rv-res .st{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#9ab;background:#101820;border:1px solid #1f3346;border-radius:20px;padding:4px 10px;margin-top:10px}\
 ';
 var STEPS = ['Material', 'Estilo', 'Audio'];
@@ -2849,7 +3075,14 @@ function build() {
     // PASO 3
     + '<div class="rv-page" data-p="3"><div class="rv-h1">Música y voz</div><p class="rv-p">Los cortes siempre van al ritmo.</p>'
     + '<div class="rv-list" id="rv-audio">'
-    + '<div class="rv-it" data-a="trend"><div class="e">🔥</div><div class="t"><b>Audio en tendencia<i class="rv-tag">MEJOR</i></b><span>Al subirlo a Instagram o TikTok le pones el audio que está pegando. El algoritmo te empuja más.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="tlib"><div class="e">📈</div><div class="t"><b>Audio en tendencia (al ritmo exacto)<i class="rv-tag">MEJOR</i></b><span>Guarda los audios que están pegando: corto el reel al ritmo exacto de ese audio y el resultado cae en el golpe. Luego le pones el audio oficial al publicar.</span></div><div class="r"></div></div>'
+    + '<div class="rv-clone" id="rv-tl"><div class="rv-lb" style="margin-top:0">Tus audios en tendencia</div><div id="rv-tl-list"></div>'
+    + '<details class="rv-more" style="margin-top:10px"><summary>＋ Agregar un audio en tendencia</summary><div class="in"><ol><li>Busca qué está pegando: <a class="rv-a" style="display:inline" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">canciones en tendencia de TikTok ↗</a> o en Reels los audios con la flechita ↗.</li><li>Guarda un video que use ese audio (TikTok: Compartir → Guardar video; Instagram: grabación de pantalla) o sube la canción.</li><li>Súbelo aquí: leo su ritmo y su golpe fuerte.</li></ol>'
+    + '<input class="rv-in" id="rv-tl-name" placeholder="Nombre del audio (como aparece en IG/TikTok)"><div style="height:8px"></div><input class="rv-in" id="rv-tl-link" placeholder="Link (opcional)">'
+    + '<button class="rv-b full" id="rv-tl-up" style="margin-top:10px">Subir el video o el audio</button><input type="file" id="rv-tl-file" accept="audio/*,video/*" hidden><div class="rv-msg" id="rv-tl-st"></div></div></details>'
+    + '<div class="rv-lb">¿Cómo lo publicas?</div><div class="rv-seg" id="rv-tl-ns"><button data-n="1">Sin la canción (recomendado)</button><button data-n="0">Con la canción</button></div>'
+    + '<div class="rv-hint">«Sin la canción»: le pones el audio oficial en Instagram/TikTok y cuenta como audio en tendencia. Te digo en qué segundo empezarlo para que todo cuadre.</div></div>'
+    + '<div class="rv-it" data-a="trend"><div class="e">🔥</div><div class="t"><b>Le pongo un audio al publicar</b><span>Sin música: al subirlo a Instagram o TikTok le pones el audio que quieras.</span></div><div class="r"></div></div>'
     + '<div class="rv-it" data-a="clone" id="rv-a-clone" style="display:none"><div class="e">🔁</div><div class="t"><b>Audio del viral</b><span>El mismo audio del video que copiaste.</span></div><div class="r"></div></div>'
     + '<div class="rv-it" data-a="mine"><div class="e">🎵</div><div class="t"><b>Audio de un TikTok o mi canción</b><span id="rv-music-st">Usa el audio de cualquier video o canción; los cortes caen en cada golpe.</span></div><div class="r"></div></div>'
     + '<div class="rv-clone" id="rv-tk"><ol><li>Pega el link y ábrelo, o búscalo en TikTok.</li><li>En TikTok: Compartir → <b>Guardar video</b> (en Instagram: grabación de pantalla).</li><li>Súbelo aquí: tomo su audio completo y su ritmo.</li></ol>'
@@ -2878,12 +3111,13 @@ function build() {
     // PASO 4 · crear / resultado
     + '<div class="rv-page rv-make" data-p="4"><div id="rv-making"><div class="rv-h1" id="rv-mk-t">Creando tu reel</div><p class="rv-p" style="margin-bottom:6px">La pantalla se queda encendida. Si minimizas la app, se pausa y sigue sola cuando regreses. Al terminar se guarda en ⚙ Tus reels.</p>'
     + '<canvas class="rv-live" id="rv-live" width="180" height="320"></canvas><div class="rv-bar"><i id="rv-bar"></i></div>'
-    + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">Buscando los mejores momentos</li><li data-k="plan">Escribiendo gancho y caption</li><li data-k="voz">Grabando la voz</li><li data-k="arma">Armando los cortes al ritmo</li><li data-k="render">Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
+    + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">Buscando los mejores momentos</li><li data-k="plan">Viendo tus clips y escribiendo el guion</li><li data-k="voz">Grabando la voz</li><li data-k="arma">Armando los cortes al ritmo</li><li data-k="render">Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
     + '<div id="rv-results" style="text-align:left"></div></div>'
     + '</div>'
     + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
     // HOJA DE AJUSTES
     + '<div class="rv-sheet" id="rv-sheet"><div class="rv-top"><span style="width:40px"></span><div class="rv-tt">Ajustes</div><button class="rv-ib" id="rv-sheet-x">✕</button></div><div class="rv-body"><div class="rv-page on">'
+    + '<div class="rv-sec"><h3>🎯 Ganchos que funcionan</h3><div id="rv-hooklab"></div></div>'
     + '<div class="rv-sec"><h3>Tus reels</h3><p class="rv-p">Los últimos 8 quedan guardados en tu celular (⬇). Pon las vistas cuando los publiques: la app aprende qué te funciona.</p><div id="rv-hist"></div></div>'
     + '<div class="rv-sec"><h3>Tu marca</h3>'
     + '<div class="rv-lb">Usuario</div><input class="rv-in" id="rv-c-handle"><div class="rv-lb">Ciudad</div><input class="rv-in" id="rv-c-ciudad"><div class="rv-lb">Estilo</div><input class="rv-in" id="rv-c-estilo"><div class="rv-lb">Texto final</div><input class="rv-in" id="rv-c-cta">'
@@ -2891,6 +3125,7 @@ function build() {
     + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google y los textos salen al instante.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"></div>'
     + '<div class="rv-sec"><h3>🧠 Tu cerebro de tatuaje</h3><div class="rv-p" id="rv-brain" style="white-space:pre-wrap;max-height:260px;overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="rv-b g" id="rv-brain-go" style="padding:10px 14px">Aprender ahora</button><a class="rv-b g" href="../Neural-Brain-Claude/" target="_blank" rel="noopener" style="padding:10px 14px;text-decoration:none">Abrir Neural Brain</a></div></div>'
     + '<div class="rv-sec"><h3>Lo que la app aprendió de ti</h3><div class="rv-p" id="rv-learn" style="white-space:pre-wrap"></div><button class="rv-b g" id="rv-learn-reset" style="padding:10px 14px">Olvidar mis gustos</button></div>'
+    + '<div class="rv-sec"><h3>👁 La IA ve tus clips</h3><p class="rv-p">Antes de editar, la IA mira cuadros de tus clips: encuentra la reacción del cliente, el mejor momento del resultado, cada etapa y lo que de verdad se ve, para cortar y escribir mejor. Usa tu llave de Gemini o Groq (o la IA gratis). Solo se mandan cuadros pequeños, no el video.</p><div class="rv-seg" id="rv-c-vis"><button data-o="1">Sí</button><button data-o="0">No</button></div></div>'
     + '<div class="rv-sec"><h3>IA de textos</h3><p class="rv-p" id="rv-ai-info"></p></div>'
     + '<div class="rv-sec"><h3>¿Qué está pegando?</h3><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">Canciones en tendencia de TikTok ↗</a><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/es">Hashtags en tendencia de TikTok ↗</a><p class="rv-p" style="margin-top:6px">En Instagram, los audios con la flechita ↗ son los que están en tendencia.</p></div>'
     + '<button class="rv-b full" id="rv-c-save">Guardar</button></div></div></div>';
@@ -2963,6 +3198,13 @@ function wire() {
   $$('#rv-bstyle button').forEach(function (b) { b.onclick = function () { S.beatStyle = b.dataset.b; renderAudio(); };
   });
   $('#rv-tk-up').onclick = function () { $('#rv-music').click(); };
+  $('#rv-tl-up').onclick = function () { $('#rv-tl-file').click(); };
+  $('#rv-tl-file').onchange = function (e) {
+    var f = e.target.files[0]; e.target.value = ''; if (!f) return; var st = $('#rv-tl-st'); st.textContent = 'Leyendo el ritmo del audio…';
+    addTrend(f, $('#rv-tl-name').value.trim(), $('#rv-tl-link').value.trim()).then(function (t) { st.textContent = '✓ Guardado: ' + t.name + ' · ' + t.bpm + ' BPM · golpe fuerte en ' + mmss(t.drop); $('#rv-tl-name').value = ''; $('#rv-tl-link').value = ''; renderTrends(); })
+      .catch(function (er) { st.textContent = '⚠ No pude leer ese audio (' + er.message + '). Prueba con otro video o un MP3.'; });
+  };
+  segWire('#rv-tl-ns', 'n', function (v) { S.noSong = v === '1'; }, function () { return S.noSong === false ? '0' : '1'; });
   $('#rv-tk-open').onclick = function () { var u = $('#rv-tk-link').value.trim(); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); else window.open('https://www.tiktok.com/', '_blank', 'noopener'); };
   $('#rv-music').onchange = function (e) {
     var f = e.target.files[0]; if (!f) return; S.musicFile = f; S.music = null; $('#rv-music-st').textContent = 'Leyendo el ritmo…';
@@ -2985,6 +3227,7 @@ function wire() {
       .catch(function (e) { renderVoice(); toast('No se pudo: ' + e.message); }).then(function () { b.disabled = false; b.textContent = '▶ Escuchar'; });
   };
   renderVoice();
+  segWire('#rv-c-vis', 'o', function (v) { CFG.vision = v === '1'; saveCfg(); }, function () { return CFG.vision === false ? '0' : '1'; });
   segWire('#rv-c-marca', 'm', function (v) { CFG.marca = v === '1'; saveCfg(); }, function () { return CFG.marca ? '1' : '0'; });
   $('#rv-hooks-ai').onclick = function () {
     var b = this; b.disabled = true; b.textContent = '✨ Escribiendo… (la IA gratis puede tardar ~1 min)';
@@ -3028,7 +3271,7 @@ function fillSettings() {
     go.textContent = st.learning ? 'Aprendiendo…' : 'Aprender ahora';
     go.onclick = function () { if (st.learning) return; go.textContent = 'Aprendiendo…'; B.learnNow().then(function () { toast('Aprendido'); paintBrain(); }).catch(function (e) { toast(e.message || 'La IA no respondió'); paintBrain(); }); };
   })();
-  $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [], styles: {}, fx: 'normal' }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
+  $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [], styles: {}, fx: 'normal', tools: {}, hookTypes: {} }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
   ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { $('#rv-c-' + k).value = CFG[k] || ''; });
   $('#rv-c-eleven').value = CFG.elevenKey || ''; $('#rv-c-gem').value = CFG.geminiKey || '';
   var I = window.INKAI, own = I && I.getCfg && I.getCfg().provider !== 'auto';
@@ -3120,19 +3363,32 @@ function renderHooks() {
   var box = $('#rv-hooks'); if (!box) return;
   var list = S.hooksAI.length ? S.hooksAI : (S.tpl === 'auto' ? [] : getTpl(S.tpl).hooks.map(function (x) { return fillVars(x); }));
   var own = $('#rv-hook-own'); if (own) own.value = '';
-  box.innerHTML = '<button class="rv-chip' + (!S.hook ? ' on' : '') + '" data-h="">Automático</button>' + list.map(function (h) { return '<button class="rv-chip' + (S.hook === h ? ' on' : '') + '" data-h="' + esc(h) + '">' + hookHTML(h) + '</button>'; }).join('');
-  $$('.rv-chip', box).forEach(function (c) { c.onclick = function () { S.hook = c.dataset.h; $$('.rv-chip', box).forEach(function (x) { x.classList.toggle('on', x === c); }); }; });
+  var proven = topHooks(4);
+  box.innerHTML = '<button class="rv-chip' + (!S.hook && !S.hookModel ? ' on' : '') + '" data-h="">Automático</button>' + proven.map(function (x) { return '<button class="rv-chip' + (S.hookModel === x.hook ? ' on' : '') + '" data-m="' + esc(x.hook) + '">🏆 ' + hookHTML(x.hook) + '</button>'; }).join('') + list.map(function (h) { return '<button class="rv-chip' + (S.hook === h ? ' on' : '') + '" data-h="' + esc(h) + '">' + hookHTML(h) + '</button>'; }).join('');
+  $$('.rv-chip', box).forEach(function (c) { c.onclick = function () { if (c.dataset.m != null) { S.hookModel = c.dataset.m; S.hook = ''; } else { S.hook = c.dataset.h; S.hookModel = ''; } $$('.rv-chip', box).forEach(function (x) { x.classList.toggle('on', x === c); }); }; });
+}
+function renderTrends() {
+  var box = $('#rv-tl-list'); if (!box) return; var a = trendList();
+  if (!S.trendId && a[0]) S.trendId = a[0].id;
+  box.innerHTML = a.length ? a.map(function (t) {
+    var days = Math.floor((Date.now() - t.date) / 864e5), avg = trendStats(t.id);
+    return '<div class="rv-row-it' + (S.trendId === t.id ? ' on' : '') + '" data-id="' + t.id + '" style="border:1px solid #222;border-radius:12px;margin-bottom:6px"><span class="e">🎵</span><span class="t"><b>' + esc(t.name) + '</b><small>' + t.bpm + ' BPM · ' + Math.round(t.dur) + ' s · golpe en ' + mmss(t.drop) + ' · ' + (days ? 'hace ' + days + ' día' + (days > 1 ? 's' : '') : 'hoy') + (t.uses ? ' · ' + t.uses + ' reel' + (t.uses > 1 ? 's' : '') : '') + (avg ? ' · ' + avg + ' vistas prom.' : '') + (days >= 21 ? ' · ⚠ puede que ya no esté en tendencia' : '') + '</small></span><button class="del" data-del="' + t.id + '" aria-label="Borrar">✕</button></div>';
+  }).join('') : '<p class="rv-p" style="margin:0">Aún no guardas audios. Agrega uno abajo 👇</p>';
+  $$('.rv-row-it', box).forEach(function (el) { el.onclick = function (e) {
+    if (e.target.dataset.del) { var id = e.target.dataset.del; IDB.del(id); saveTrendList(trendList().filter(function (x) { return x.id !== id; })); if (S.trendId === id) S.trendId = ''; renderTrends(); return; }
+    S.trendId = el.dataset.id; renderTrends(); }; });
 }
 function renderAudio() {
   var tt = S.tpl !== 'auto' && getTpl(S.tpl), ca = $('#rv-a-clone'); if (ca) ca.style.display = tt && tt.hasAudio ? 'flex' : 'none';
   var tk = $('#rv-tk'); if (tk) tk.classList.toggle('on', S.audio === 'mine');
+  var tlp = $('#rv-tl'); if (tlp) { tlp.classList.toggle('on', S.audio === 'tlib'); if (S.audio === 'tlib') renderTrends(); }
   $$('.rv-it', $('#rv-audio')).forEach(function (o) { o.classList.toggle('on', o.dataset.a === S.audio); });
   var bs = $('#rv-bstyle'); if (bs) { bs.style.display = S.audio === 'beat' ? 'flex' : 'none'; $$('button', bs).forEach(function (b) { b.classList.toggle('on', b.dataset.b === (S.beatStyle || 'auto')); }); }
 }
 function resetAll() {
   S.clips.forEach(function (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} });
   S.results.forEach(function (r) { try { URL.revokeObjectURL(r.url); } catch (e) {} });
-  S.clips = []; S.results = []; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; $('#rv-results').innerHTML = ''; renderClips();
+  S.clips = []; S.results = []; S.vision = null; S.hookModel = ''; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; $('#rv-results').innerHTML = ''; renderClips();
 }
 // Progreso con lista de pasos
 function progress() {
@@ -3180,6 +3436,7 @@ async function createAll() {
   if (S.busy) return;
   if (!S.clips.length) { go(1); return toast('Primero sube tus videos o fotos'); }
   if (S.audio === 'mine' && !S.musicFile) return toast('Sube tu canción o elige otra opción de audio');
+  if (S.audio === 'tlib' && !trendList().some(function (x) { return x.id === S.trendId; })) return toast('Elige o agrega un audio en tendencia');
   S.busy = true; S.results.forEach(function (r) { try { URL.revokeObjectURL(r.url); } catch (e) {} }); S.results = [];
   $('#rv-results').innerHTML = ''; $('#rv-making').style.display = 'block'; $('#rv-mk-t').textContent = S.versions > 1 ? 'Creando ' + S.versions + ' reels' : 'Creando tu reel';
   go(4);
@@ -3228,15 +3485,18 @@ function renderResults() {
       + (r.tools && r.tools.length ? '<div class="st" style="margin-left:6px">🧰 ' + r.tools.map(function (k) { return TOOLS[k] ? TOOLS[k].emoji + ' ' + esc(TOOLS[k].name) : ''; }).join(' · ') + '</div>' : '')
       + '<div class="rv-acts"><button class="rv-b" data-act="share">Compartir a Instagram / TikTok</button><button class="rv-b g" data-act="dl" aria-label="Descargar">⬇</button></div>'
       + (r.okMsg ? '<div class="rv-ok">' + esc(r.okMsg) + '</div>' : '')
+      + (r.seen ? '<div class="rv-card"><div class="l">👁 Lo que vio la IA en tus clips' + (r.seenBy ? ' · ' + esc(r.seenBy) : '') + '</div>' + esc(r.seen) + (r.seenWarn && r.seenWarn.length ? '\n⚠ ' + esc(r.seenWarn.join(' · ')) : '') + '</div>' : (r.visionErr ? '<div class="rv-warn">👁 La IA no pudo ver tus clips (' + esc(r.visionErr.slice(0, 90)) + '). Se editó con el análisis normal. Con tu llave gratis de Gemini o Groq la ve siempre.</div>' : ''))
       + (r.warn ? '<div class="rv-warn">⚠ ' + esc(r.warn) + '</div>' : '')
       + '<div class="rv-card"><div class="l">Caption<button data-cp="1">Copiar</button></div>' + esc(p.caption + '\n\n' + p.hashtags.join(' ')) + '</div>'
       + '<div class="rv-card"><div class="l">Cuándo publicarlo</div>' + esc(cap(p.day) + ' · ' + p.time) + '</div>'
+      + (r.trendTip ? '<div class="rv-card"><div class="l">📈 Cómo ponerle el audio en tendencia<button data-cpt="1">Copiar</button></div>' + esc(r.trendTip) + '</div>' : '')
       + (r.audioMode === 'trend' ? '<div class="rv-card"><div class="l">Qué audio ponerle en IG / TikTok</div>' + esc(p.audioTip) + (r.voice ? '\nBaja ese audio a ~20 % para que se escuche la voz.' : '') + '</div>' : '')
       + '<div class="rv-edit"><div class="l">✏️ ¿Qué le cambio?</div>'
       + '<div class="rv-chips">' + ['Menos cortes', 'Más dinámico', 'Más cámara lenta', 'Empieza con el resultado', 'No muestres el final al inicio', 'Más corto', 'Más largo', 'Otro gancho', 'Voz de mujer', 'Voz de hombre'].map(function (q) { return '<button class="rv-chip" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
       + '<div class="rv-lb" style="margin:12px 0 6px">Look</div><div class="rv-chips">' + ['Otro estilo', 'Más cinematográfico', 'Estilo japonés', 'Estilo manga', 'Lujo dorado', 'Más oscuro', 'Ponle contador de horas', 'Blanco y negro al inicio', 'Con pétalos de sakura', 'Rodea el detalle', 'Antes y después deslizable', 'Emojis', 'Quita los stickers', 'Más efectos', 'Menos efectos', 'Otra letra', 'Subtítulos grandes', 'Blanco y negro', 'Más color', 'Sin barras de cine', 'Logo siempre'].filter(function (q) { return !(q === 'Sin barras de cine' && !(r.look && r.look.bars)) && !(q === 'Subtítulos grandes' && !r.voice); }).map(function (q) { return '<button class="rv-chip lk" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
       + '<div class="rv-row" style="align-items:flex-start;margin-top:10px"><textarea class="rv-in" id="rv-ed-' + i + '" rows="2" style="resize:none" placeholder="Escríbelo o díctalo: «menos cortes y que el final dure más»"></textarea><button class="rv-mic" data-for="rv-ed-' + i + '" aria-label="Dictar">🎤</button></div>'
       + '<button class="rv-b full" data-act="edit" style="margin-top:10px">Aplicar cambios</button><div class="rv-msg" id="rv-ed-st-' + i + '"></div></div>'
+      + (r.ab ? '<div class="rv-card"><div class="l">🧪 Prueba A/B · esta es la versión ' + r.ab.v + '</div>Publica A como reel normal y B como «Reel de prueba» de Instagram (solo lo ven quienes no te siguen), o publícalas con 2 o 3 días de diferencia a la misma hora. Luego pon sus vistas y su tasa de omisión en ⚙ › Tus reels: te digo cuál ganó y aprendo qué tipo de gancho te funciona.</div>' : '<button class="rv-b g full" data-act="ab" style="margin-top:12px">🧪 Probar otro gancho (A/B)</button>')
       + '<div class="rv-rate">¿Te gustó? <button data-rate="2">🔥</button><button data-rate="1">👍</button><button data-rate="-1">👎</button></div></div>';
   }).join('');
   $$('.rv-res', box).forEach(function (el) {
@@ -3245,7 +3505,9 @@ function renderResults() {
       b.onclick = function () {
         if (b.dataset.act === 'dl') download(r);
         else if (b.dataset.act === 'share') share(r);
+        else if (b.dataset.act === 'ab') abTest(+el.dataset.i);
         else if (b.dataset.cp) copy(r.plan.caption + '\n\n' + r.plan.hashtags.join(' '));
+        else if (b.dataset.cpt) copy(r.trendTip);
         else if (b.dataset.q) { var ta = $('#rv-ed-' + el.dataset.i); ta.value = (ta.value ? ta.value.replace(/[.\s]*$/, '') + ', ' : '') + b.dataset.q.toLowerCase(); }
         else if (b.dataset.act === 'edit') applyEdit(+el.dataset.i, $('#rv-ed-' + el.dataset.i).value.trim());
         else if (b.classList.contains('rv-mic')) dictate(b);
@@ -3410,10 +3672,13 @@ function rate(id, v) { var h = history(), it = null; h.forEach(function (x) { if
 function brain(act, type, title, text) { try { if (window.BRAIN) window.BRAIN.send({ act: act, type: type, title: String(title || '').replace(/\*/g, ''), text: text || '' }); } catch (e) {} }
 function renderHistory() {
   var box = $('#rv-hist'); if (!box) return; var h = history();
-  if (!h.length) { box.innerHTML = '<p class="rv-p" style="margin:0">Aún no has creado reels.</p>'; return; }
-  box.innerHTML = h.slice(0, 15).map(function (x) {
-    var t = TPL[x.tpl] ? TPL[x.tpl].emoji : '⭐';
-    return '<div class="rv-hi"><span>' + t + '</span><div class="hk">' + hookHTML(x.hook) + '<small>' + new Date(x.date).toLocaleDateString('es-MX') + ' · ' + esc(x.tplName || '') + (x.rating ? ' · ' + (x.rating > 1 ? '🔥' : x.rating > 0 ? '👍' : '👎') : '') + '</small></div>' + (x.saved ? '<button class="rv-ib" data-get="' + x.id + '" aria-label="Compartir">⬇</button>' : '') + '<input type="number" min="0" inputmode="numeric" placeholder="vistas" value="' + (x.views || '') + '" data-id="' + x.id + '"></div>';
+  if (!h.length) { box.innerHTML = '<p class="rv-p" style="margin:0">Aún no has creado reels.</p>'; renderHookLab(); return; }
+  box.innerHTML = '<div class="rv-hint" style="margin:0 0 8px">En Instagram abre el reel → <b>Ver estadísticas</b>: copia <b>Reproducciones</b>, <b>Tasa de omisión</b> (% que lo saltó al inicio: entre menos, mejor gancho), <b>Compartidos</b> y <b>Guardados</b>. Con eso aprendo qué ganchos retienen.</div>'
+    + h.slice(0, 15).map(function (x) {
+    var t = TPL[x.tpl] ? TPL[x.tpl].emoji : '⭐', ab = x.ab ? ' · 🧪 ' + x.ab.v : '';
+    function inp(f, ph) { return '<label>' + ph + '<input type="number" min="0" inputmode="numeric" value="' + (x[f] != null && x[f] !== '' ? x[f] : '') + '" data-id="' + x.id + '" data-f="' + f + '"></label>'; }
+    return '<div class="rv-hi2"><div class="top"><span>' + t + '</span><div class="hk">' + hookHTML(x.hook) + '<small>' + new Date(x.date).toLocaleDateString('es-MX') + ' · ' + esc(x.tplName || '') + (x.style && STYLES[x.style] ? ' · ' + STYLES[x.style].emoji : '') + (x.hookType ? ' · gancho: ' + esc(x.hookType) : '') + ab + (x.rating ? ' · ' + (x.rating > 1 ? '🔥' : x.rating > 0 ? '👍' : '👎') : '') + '</small></div>' + (x.saved ? '<button class="rv-ib" data-get="' + x.id + '" aria-label="Compartir">⬇</button>' : '') + '</div>'
+      + '<div class="mx">' + inp('views', 'Vistas') + inp('skip', '% omisión') + inp('shares', 'Compart.') + inp('saves', 'Guard.') + '</div></div>';
   }).join('');
   $$('[data-get]', box).forEach(function (b) {
     b.onclick = function () {
@@ -3423,7 +3688,69 @@ function renderHistory() {
       });
     };
   });
-  $$('input', box).forEach(function (inp) { inp.onchange = function () { var hh = history(); var it = null; hh.forEach(function (x) { if (x.id === inp.dataset.id) { x.views = +inp.value || 0; it = x; } }); lsSet(LS.hist, hh); if (it && it.views) brain('registró vistas', 'reel', it.hook, it.views + ' vistas · formato: ' + (it.tplName || it.tpl) + ' · ' + (it.T || '') + ' s' + (it.rating ? ' · calificación ' + it.rating : '')); toast('Guardado'); }; });
+  $$('input[data-f]', box).forEach(function (inp) { inp.onchange = function () {
+    var hh = history(), it = null, f = inp.dataset.f, val = inp.value === '' ? '' : +inp.value;
+    if (f === 'skip' && val !== '') val = clamp(val, 0, 100);
+    hh.forEach(function (x) { if (x.id === inp.dataset.id) { x[f] = val; it = x; } }); lsSet(LS.hist, hh);
+    if (it && hasData(it)) brain('registró resultados', 'reel', it.hook, metricTxt(it) + ' · formato: ' + (it.tplName || it.tpl) + (it.hookType ? ' · tipo de gancho: ' + it.hookType : '') + (it.style ? ' · look: ' + it.style : ''));
+    abDecide(); renderHookLab(); toast('Guardado');
+  }; });
+  renderHookLab();
+}
+// ── Pruebas A/B y ganchos que funcionan ──
+function markHistAB(id, g, v) { var h = history(); h.forEach(function (x) { if (x.id === id) x.ab = { g: g, v: v }; }); lsSet(LS.hist, h); }
+function abPairs() { var m = {}; history().forEach(function (x) { if (x.ab) (m[x.ab.g] = m[x.ab.g] || {})[x.ab.v] = x; }); return Object.keys(m).map(function (g) { return { g: g, A: m[g].A, B: m[g].B }; }).filter(function (p) { return p.A && p.B; }); }
+// cuando las dos versiones tienen resultados, decide cuál ganó y aprende el tipo de gancho (una sola vez)
+function abDecide() {
+  var done = lsGet('reels-ab-v1', {}), changed = false;
+  abPairs().forEach(function (p) {
+    if (done[p.g] || !hasData(p.A) || !hasData(p.B)) return;
+    var sa = score(p.A), sb = score(p.B); if (Math.abs(sa - sb) < .15) { done[p.g] = { win: '=' }; changed = true; return; }
+    var w = sa > sb ? p.A : p.B, l = sa > sb ? p.B : p.A; LEARN.hookTypes = LEARN.hookTypes || {};
+    if (w.hookType) LEARN.hookTypes[w.hookType] = clamp((LEARN.hookTypes[w.hookType] || 0) + .6, -3, 3);
+    if (l.hookType) LEARN.hookTypes[l.hookType] = clamp((LEARN.hookTypes[l.hookType] || 0) - .3, -3, 3);
+    if (w.hook && LEARN.notes.indexOf('gancho ganador: ' + w.hook) < 0) LEARN.notes.push('gancho ganador en prueba A/B: ' + w.hook);
+    done[p.g] = { win: w.ab.v }; changed = true; saveLearn();
+    brain('prueba A/B', 'reel', w.hook, 'Ganó la versión ' + w.ab.v + ' (' + (w.hookType || '') + ') contra «' + String(l.hook || '').replace(/\*/g, '') + '» (' + (l.hookType || '') + '). ' + metricTxt(w) + ' vs ' + metricTxt(l));
+  });
+  if (changed) lsSet('reels-ab-v1', done);
+}
+function renderHookLab() {
+  var box = $('#rv-hooklab'); if (!box) return; var done = lsGet('reels-ab-v1', {}), pairs = abPairs(), tops = topHooks(5), ts = hookTypeStats().filter(function (x) { return x.n || x.ab; }).sort(function (a, b) { return ((b.avg || 0) + b.ab) - ((a.avg || 0) + a.ab); });
+  var html = '';
+  html += tops.length ? '<div class="rv-lb" style="margin-top:0">🏆 Ganchos que mejor te han funcionado</div>' + tops.map(function (x) { return '<div class="rv-card" style="margin-top:6px"><div class="l">' + esc(metricTxt(x) || 'calificado') + '<button data-model="' + esc(x.hook) + '">Usar estructura</button></div>' + hookHTML(x.hook) + '</div>'; }).join('') : '<p class="rv-p" style="margin:0">Pon los resultados de al menos 2 reels y aquí verás qué ganchos retienen más.</p>';
+  if (ts.length) html += '<div class="rv-lb">Tipos de gancho (de mejor a peor)</div><div class="rv-p" style="margin:0">' + ts.map(function (x, i) { return (i + 1) + '. ' + esc(x.t) + (x.n ? ' · ' + x.n + ' reel' + (x.n > 1 ? 's' : '') : '') + (x.ab > 0 ? ' · ganó A/B' : x.ab < 0 ? ' · perdió A/B' : ''); }).join('<br>') + '</div>';
+  if (pairs.length) html += '<div class="rv-lb">🧪 Pruebas A/B</div>' + pairs.slice(0, 6).map(function (p) { var d = done[p.g]; return '<div class="rv-card" style="margin-top:6px"><div class="l">' + (d ? (d.win === '=' ? 'Empate' : '🏆 Ganó ' + d.win) : '⏳ Falta poner resultados de las dos') + '</div>A: ' + hookHTML(p.A.hook) + (metricTxt(p.A) ? ' (' + esc(metricTxt(p.A)) + ')' : '') + '\nB: ' + hookHTML(p.B.hook) + (metricTxt(p.B) ? ' (' + esc(metricTxt(p.B)) + ')' : '') + '</div>'; }).join('');
+  box.innerHTML = html;
+  $$('[data-model]', box).forEach(function (b) { b.onclick = function () { S.hookModel = b.dataset.model; S.hook = ''; toast('Tu próximo reel usará la estructura de ese gancho'); $('#rv-sheet').classList.remove('on'); renderHooks(); }; });
+}
+// Versión B: mismo reel, otro tipo de gancho y otra apertura (para probar cuál retiene más)
+async function altHook(r, type) {
+  var I = ai(), tpl = getTpl(r.tpl), old = String(r.plan.hook || '');
+  if (I) { try { var j = await withTimeout(I.json('TAREA: escribe UN gancho distinto para el primer segundo de este reel de tatuaje. Tipo de gancho OBLIGATORIO: ' + type + '. Tatuaje: ' + (S.desc || (S.vision && S.vision.desc) || 'tatuaje ' + CFG.estilo) + '. ' + (S.vision ? visionSummary() : '') + ' Gancho actual (NO lo repitas ni copies su estructura): «' + old + '». Máximo 8 palabras, español de México, ortografía perfecta, palabra clave entre *asteriscos*. Responde SOLO JSON: {"gancho":"…"}', { maxTokens: 200, temperature: .9, verify: false }), 60000); if (j && j.gancho && String(j.gancho).trim() !== old) return String(j.gancho).trim(); } catch (e) {} }
+  var opts = tpl.hooks.map(function (x) { return fillVars(x); }).filter(function (x) { return x !== old; });
+  return opts[Math.floor(Math.random() * opts.length)] || '¿Te lo harías?';
+}
+async function abTest(i) {
+  var r = S.results[i]; if (!r || S.busy) return;
+  var stl = $('#rv-ed-st-' + i); stl.textContent = 'Escribiendo un gancho de otro tipo…';
+  var type = nextHookType(r.plan.hookType), hook = await altHook(r, type), g = r.ab ? r.ab.g : uid();
+  var plan = JSON.parse(JSON.stringify(r.plan)); plan.hook = hook; plan.hookType = type;
+  var voice = r.voiceObj;
+  if (r.voice && plan.narration) { var rest = plan.narration.split(/(?<=[.!?…])\s+/).slice(1).join(' '); plan.narration = hook.replace(/\*/g, '').replace(/[.!?…]*$/, '.') + ' ' + rest; voice = null; } // la voz también abre con el gancho nuevo
+  r.ab = { g: g, v: 'A' }; markHistAB(r.id, g, 'A');
+  var opts = { look: r.look, plan: plan, voice: voice, edit: r.edit, T: r.T, hookMode: r.look && r.look.hookMode === 'teaser' ? 'order' : 'teaser' };
+  if (r.voiceWanted) opts.voiceOn = true; else opts.voiceOff = true;
+  S.busy = true; $('#rv-making').style.display = 'block'; $('#rv-mk-t').textContent = 'Creando la versión B'; go(4);
+  var step = progress(); keepAwake(true);
+  try {
+    var nr = await createOne(r.tpl, r.idx || 0, step, opts);
+    nr.ab = { g: g, v: 'B' }; markHistAB(nr.id, g, 'B');
+    nr.okMsg = '🧪 Versión B: gancho tipo «' + type + '» y ' + (opts.hookMode === 'teaser' ? 'abre con el resultado' : 'guarda el resultado para el final') + '.';
+    S.results.splice(i + 1, 0, nr); step('done', '', 1); $('#rv-making').style.display = 'none'; renderResults(); await saveReel(nr);
+    if (document.hidden) notify('🧪 Tu versión B está lista', 'Toca para verla.');
+  } catch (e) { $('#rv-making').style.display = 'none'; renderResults(); toast('No se pudo: ' + e.message); }
+  finally { S.busy = false; keepAwake(false); go(4); }
 }
 // ── Dictado: escucha sin cortarse hasta que vuelvas a tocar 🎤; luego limpia muletillas y ordena el texto ──
 var rec = null;
@@ -3473,5 +3800,5 @@ function dictate(b) {
 R.open = function () { build(); root.classList.add('show'); if (!S.busy && UI.step === 4 && !S.results.length) go(1); document.body.style.overflow = 'hidden'; };
 R.hide = function () { if (root) root.classList.remove('show'); document.body.style.overflow = ''; };
 // Para pruebas automáticas
-R._t = { S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords };
+R._t = { addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords };
 })();

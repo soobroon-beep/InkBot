@@ -25,6 +25,24 @@ En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Auto
 - **Destellos** sobre el tatuaje terminado, sonidos «pop» cuando entran los textos y campanita al revelar.
 - Los textos entran en un golpe de la música, los cortes caen en las pausas de la voz (no a media palabra) y cada corte cae exacto en un cuadro.
 
+## 👁 La IA ve tus clips (nuevo)
+- Al crear, la IA mira cuadros de cada clip (hojas de contacto numeradas, solo imágenes pequeñas) con Gemini o Groq si tienes llave (o la IA gratis): dice qué momento es cada cuadro (diseño, plantilla, línea, sombra, color, limpieza, resultado, **reacción del cliente**…), su calidad y qué tanto detiene el scroll.
+- Con eso: los cortes escogen los mejores momentos de verdad (y evitan limpiezas, guantes o cuadros borrosos), el gancho abre con la reacción o el mejor momento, las etapas se nombran solas, y el guion habla de lo que realmente se ve (si no describiste el tatuaje, usa lo que vio).
+- Te avisa si algo está mal (clip oscuro, resultado en medio…). Se guarda por juego de clips: «Otra versión» no la vuelve a pedir. Se apaga en ⚙.
+- En el Taller de Éxito la usa con la llave de Groq del servidor (Ojo aparece en el historial de la pieza).
+
+## 📈 Audios en tendencia de verdad (nuevo)
+- Guardas los audios que están pegando (subes el video de TikTok/IG que lo usa o la canción): quedan en tu biblioteca con su ritmo, su golpe fuerte, cuántos reels hiciste con él y sus vistas promedio; a los 21 días te avisa que puede que ya no esté en tendencia.
+- El reel se corta al ritmo exacto de ese audio, arranca en inicio de compás y el resultado cae en el golpe.
+- **Sin la canción (recomendado):** exporta sin la música y te dice cómo ponerle el audio oficial en Instagram/TikTok y en qué segundo empezarlo para que cuadre (así cuenta como audio en tendencia y no te lo silencian). O «con la canción» incluida.
+
+## 🎯 Ganchos probados con datos (nuevo)
+- En ⚙ › Tus reels pones las estadísticas de Instagram: reproducciones, **tasa de omisión** (cuántos lo saltan al inicio), compartidos y guardados.
+- El tipo de gancho de cada reel se elige con esos datos: 60 % el que mejor te retiene, 40 % prueba uno nuevo.
+- **🏆 Ganchos que funcionan:** tus mejores ganchos con sus números; «Usar estructura» (o los chips 🏆 en el paso 3) hace que el próximo reel use esa estructura adaptada, sin copiarla.
+- **🧪 Prueba A/B:** debajo de cada reel, «Probar otro gancho» crea la versión B (otro tipo de gancho, otra apertura y la voz abre con el gancho nuevo). Publicas A normal y B como «Reel de prueba» de Instagram; al poner los resultados te dice cuál ganó y aprende.
+- En el Taller de Éxito, Nico elige el tipo de gancho con la retención real de Instagram (segundos promedio que lo ven).
+
 ## Caja de herramientas (tipo CapCut)
 La IA elige de 2 a 5 por reel (y varía), las eliges tú en Audio → «Más opciones», o se las pides en «¿Qué le cambio?» («ponle contador», «quita los emojis», «con pétalos de sakura»…). Aprende cuáles te gustan con 🔥👍👎.
 - 🎨 Blanco y negro → color · ⏱ Contador de horas · 📍 Ubicación animada · 💬 Respuesta a comentario (estilo TikTok) · ❓ Sticker de pregunta (estilo Instagram)
