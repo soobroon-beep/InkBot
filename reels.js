@@ -104,9 +104,11 @@ Object.assign(TPL, {
     desc: 'Anuncia que tienes lugares disponibles para tatuar.',
     hooks: ['*Agenda abierta* este mes', 'Quedan pocos lugares 🔥'] }
 });
+TPL.respuesta = { like: 'narrado', name: 'Responder comentario', emoji: '💬', dur: [15, 40], bpm: 88, voice: true, hint: 'Formato «respondiendo al comentario»: escribe en "comentario" una pregunta realista de un seguidor (sobre el dolor, el tiempo, el diseño o los cuidados; nunca precios) y la narración la responde con datos verídicos.',
+  desc: 'Responde la pregunta de un seguidor con la burbuja de comentario de TikTok.', hooks: ['Me preguntaron si *duele*…', 'Respondiendo: ¿cuánto *tardaste*?', '¿Se puede tatuar *encima*?'] };
 var GROUPS = [
   ['Proceso y resultado', ['revelacion', 'antesdespues', 'timelapse', 'etapas', 'diseno', 'asmr', 'sanado']],
-  ['Con voz', ['narrado', 'significado', 'cuidados', 'cliente', 'marca', 'local']],
+  ['Con voz', ['narrado', 'respuesta', 'significado', 'cuidados', 'cliente', 'marca', 'local']],
   ['Texto en pantalla', ['pov', 'tendencia', 'mitos', 'encuesta']],
   ['Promoción', ['promo']]
 ];
@@ -420,11 +422,223 @@ function srcAt(s, t) {
 }
 function minRealFor(clip) { return (clip && clip.fps >= 48) ? .5 : .95; }
 
+/* ═══════════════ CAJA DE HERRAMIENTAS (tipo CapCut) ═══════════════
+   La IA elige cuáles usar en cada reel (o las eliges tú en «Más opciones», o se las pides en «¿Qué le cambio?»).
+   Cada herramienta agrega textos, stickers, efectos o partículas que se dibujan sobre el video. */
+var TOOLS = {
+  colorpop: { name: 'Blanco y negro → color', emoji: '🎨', desc: 'El proceso en blanco y negro y el tatuaje terminado explota a todo color.' },
+  contador: { name: 'Contador de horas', emoji: '⏱', desc: 'Un reloj cuenta las horas de trabajo mientras ves el proceso.' },
+  ubicacion: { name: 'Ubicación', emoji: '📍', desc: 'Etiqueta animada con tu ciudad y estilo (atrae clientes locales).' },
+  comentario: { name: 'Respuesta a comentario', emoji: '💬', desc: 'Burbuja de «Respondiendo al comentario de…» como en TikTok.' },
+  pregunta: { name: 'Sticker de pregunta', emoji: '❓', desc: 'Sticker tipo Instagram al final para que te comenten.' },
+  emojis: { name: 'Emojis automáticos', emoji: '😍', desc: 'Emojis que saltan cuando la voz dice palabras clave (koi 🐟, dragón 🐉, horas ⏱…).' },
+  rodear: { name: 'Rodear el detalle', emoji: '⭕', desc: 'Un círculo dibujado a mano y una flecha señalan el tatuaje terminado.' },
+  deslizador: { name: 'Antes / después deslizable', emoji: '↔️', desc: 'Una barra desliza del inicio al resultado con etiquetas ANTES / DESPUÉS.' },
+  zoomdetalle: { name: 'Zoom al detalle', emoji: '🔍', desc: 'Acercamiento suave al detalle del tatuaje terminado.' },
+  rayos: { name: 'Rayos de luz', emoji: '✨', desc: 'Rayos de luz que giran detrás del resultado.' },
+  particulas: { name: 'Partículas', emoji: '🌸', desc: 'Pétalos de sakura, chispas de fuego o polvo dorado según el look.' },
+  velocidad: { name: 'Líneas de velocidad', emoji: '💨', desc: 'Líneas tipo anime en el gancho, los golpes y la revelación.' },
+  latido: { name: 'Latido', emoji: '💓', desc: 'Pulso de zoom doble (como un corazón) antes del resultado.' },
+  cuenta: { name: 'Cuenta regresiva', emoji: '3️⃣', desc: '3, 2, 1… justo antes de revelar el tatuaje.' },
+  parte: { name: 'Etiqueta «Parte 1»', emoji: '🔖', desc: 'Etiqueta de serie para que vuelvan por la parte 2.' },
+  titulo: { name: 'Nombre del diseño', emoji: '🏷️', desc: 'El nombre del tatuaje aparece como título de película sobre el resultado.' }
+};
+var TOOL_KEYS = Object.keys(TOOLS);
+// Elige las herramientas cuando no las pide ni la IA ni tú: según formato, look, voz y lo que te ha gustado
+function autoTools(tpl, styleKey, voice, rr) {
+  rr = rr || Math.random; var base = tpl.base, calm = paramsOf(tpl).calm, ls = LEARN.tools || {}, out = [];
+  function maybe(k, p) { p = clamp(p + (ls[k] || 0) * .12, 0, .95); if (rr() < p && out.indexOf(k) < 0) out.push(k); }
+  maybe('colorpop', base === 'revelacion' || tpl.key === 'antesdespues' ? .45 : .2);
+  maybe('contador', base === 'revelacion' || base === 'etapas' || tpl.key === 'timelapse' ? .5 : .2);
+  maybe('ubicacion', S.clips.some(function (c) { return c.city; }) || base === 'marca' ? .85 : .25);
+  maybe('emojis', voice ? (styleKey === 'minimal' || styleKey === 'cine' ? .2 : .6) : 0);
+  maybe('rodear', calm ? .15 : .3);
+  maybe('deslizador', tpl.key === 'antesdespues' || tpl.key === 'sanado' ? .8 : .15);
+  maybe('zoomdetalle', .55);
+  maybe('rayos', styleKey === 'lujo' || styleKey === 'cine' || styleKey === 'japones' ? .45 : .2);
+  maybe('particulas', styleKey === 'japones' || styleKey === 'lujo' || styleKey === 'oscuro' ? .6 : .15);
+  maybe('velocidad', styleKey === 'manga' ? .9 : styleKey === 'viral' ? .3 : 0);
+  maybe('latido', calm ? .1 : .3);
+  maybe('cuenta', base === 'revelacion' || base === 'encuesta' ? .25 : .05);
+  maybe('pregunta', base === 'encuesta' ? .8 : .15);
+  maybe('titulo', S.desc ? (calm ? .45 : .3) : 0);
+  maybe('parte', .08);
+  if (tpl.key === 'respuesta') out.push('comentario');
+  // no saturar: máximo 5 herramientas, y no dos stickers que peleen por el mismo lugar
+  if (out.indexOf('pregunta') >= 0 && out.indexOf('titulo') >= 0) out.splice(out.indexOf('titulo'), 1);
+  if (out.indexOf('cuenta') >= 0 && out.indexOf('latido') >= 0) out.splice(out.indexOf('latido'), 1);
+  return out.slice(0, 5);
+}
+function cleanTools(list) { return (Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(function (x) { return String(x).toLowerCase().trim(); }).filter(function (x, i, a) { return TOOLS[x] && a.indexOf(x) === i; }); }
+// Emojis automáticos: palabra (sin acentos) → emoji
+var EMOJI_MAP = [[/^(koi|carpa|pez|peces)/, '🐟'], [/^(dragon|dragones)/, '🐉'], [/^(tigre|tigres)/, '🐯'], [/^(serpiente|vibora)/, '🐍'], [/^(rosa|rosas|flor|flores|peonia|loto)/, '🌹'], [/^(sakura|cerezo)/, '🌸'],
+  [/^(ola|olas|mar|agua)/, '🌊'], [/^(fuego|llama|llamas)/, '🔥'], [/^(calavera|muerte|craneo)/, '💀'], [/^(samurai|katana|espada)/, '⚔️'], [/^(mascara|hannya|oni|demonio)/, '👹'], [/^(fenix|ave|pajaro|aguila)/, '🦅'],
+  [/^(gato|gatos)/, '🐱'], [/^(lobo|lobos)/, '🐺'], [/^(luna)/, '🌙'], [/^(sol)$/, '☀️'], [/^(horas?|minutos|tiempo|sesion|sesiones)/, '⏱'], [/^(color|colores|tinta|tintas)/, '🎨'], [/^(dolor|duele|dolio|aguanto)/, '😬'],
+  [/^(amor|corazon|mama|papa|hijo|hija|familia)/, '❤️'], [/^(brazo|antebrazo)/, '💪'], [/^(espalda)/, '🔙'], [/^(primer|primero|primera)/, '🥇'], [/^(perfect|increible|brutal|espectacular|hermoso|hermosa)/, '😍'],
+  [/^(agenda|agendar|cita|citas|mensaje|dm|escribeme)/, '📩'], [/^(orizaba|veracruz|mexico|ciudad)/, '📍'], [/^(diseno|boceto|dibujo|plantilla)/, '✏️'], [/^(cuidado|cuidados|crema|sanar|sanado)/, '🧴'], [/^(dinero|precio|ahorro)/, '💸']];
+function emojiFor(w) { var c = cleanW(w).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]/g, ''); if (c.length < 3 && c !== 'dm' && c !== 'sol') return ''; for (var i = 0; i < EMOJI_MAP.length; i++) if (EMOJI_MAP[i][0].test(c)) return EMOJI_MAP[i][1]; return ''; }
+function drawEmoji(ctx, e, x, y, size, lt) {
+  var p = clamp(lt / .28, 0, 1), sc = easeOutBack(p) * (1 + .06 * Math.sin(lt * 9) * (lt < 1 ? 1 : 0)), a = clamp(lt / .1, 0, 1);
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y - (1 - p) * 40); ctx.rotate(Math.sin(lt * 5) * .12); ctx.scale(sc, sc);
+  ctx.font = size + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 18; ctx.fillText(e, 0, 0); ctx.restore();
+}
+// trazo «a mano» (círculo) que se dibuja solo
+function handCircle(ctx, cx, cy, rx, ry, prog, color, seed) {
+  if (prog <= 0) return; var n = 60, end = Math.floor(n * 1.12 * clamp(prog, 0, 1));
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 10; ctx.beginPath();
+  for (var i = 0; i <= end; i++) { var a = -2.2 + i / n * Math.PI * 2, wob = 1 + .05 * Math.sin(i * .7 + seed) + .03 * (i / n); var x = cx + Math.cos(a) * rx * wob, y = cy + Math.sin(a) * ry * wob; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+  ctx.stroke(); ctx.restore();
+}
+function handArrow(ctx, x1, y1, x2, y2, prog, color) {
+  if (prog <= 0) return; var p = easeOut(prog), mx = (x1 + x2) / 2 + 80, my = (y1 + y2) / 2 - 40, ex = x1 + (x2 - x1) * p, ey = y1 + (y2 - y1) * p;
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(x1 + (mx - x1) * p, y1 + (my - y1) * p, ex, ey); ctx.stroke();
+  if (p > .95) { var ang = Math.atan2(y2 - my, x2 - mx); ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - Math.cos(ang - .5) * 46, y2 - Math.sin(ang - .5) * 46); ctx.moveTo(x2, y2); ctx.lineTo(x2 - Math.cos(ang + .5) * 46, y2 - Math.sin(ang + .5) * 46); ctx.stroke(); }
+  ctx.restore();
+}
+// partículas: pétalos de sakura, chispas, polvo dorado
+function particles(ctx, t, kind, amt, seed) {
+  var n = Math.round((kind === 'oro' ? 34 : kind === 'chispas' ? 40 : 26) * clamp(amt, .4, 1.6));
+  ctx.save();
+  for (var i = 0; i < n; i++) {
+    var h1 = hash(seed + i * 3.1), h2 = hash(seed + i * 7.7), h3 = hash(seed + i * 13.3);
+    if (kind === 'sakura') {
+      var v = 90 + 110 * h2, y = ((h1 * (H + 200)) + t * v) % (H + 200) - 100, x = (h3 * W + Math.sin(t * 1.3 + i) * 70 + t * 40) % (W + 100) - 50, s = 14 + 16 * h2;
+      ctx.globalAlpha = .85; ctx.translate(x, y); ctx.rotate(t * (1 + h1) + i); ctx.scale(1, .55 + .45 * Math.sin(t * 3 + i));
+      ctx.fillStyle = h3 < .5 ? '#ffc4d8' : '#ff9ec0'; ctx.beginPath(); ctx.ellipse(0, 0, s, s * .62, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-s * .2, -s * .1, s * .4, s * .2, 0, 0, 7); ctx.fill();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else if (kind === 'chispas') {
+      var life = 2.2 + 2 * h2, ph = ((t + h1 * life) % life) / life, x2 = h3 * W + Math.sin(t * 2 + i) * 30, y2 = H * (1.02 - ph * (.7 + .4 * h1)), r = (2 + 4 * h2) * (1 - ph);
+      ctx.globalAlpha = (1 - ph) * (.6 + .4 * Math.sin(t * 20 + i)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = h1 < .5 ? '#ffb347' : '#ff5a1f';
+      ctx.beginPath(); ctx.arc(x2, y2, r + 3, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    } else {
+      var tw = .5 + .5 * Math.sin(t * (2 + 3 * h2) + i * 2), x3 = h3 * W + Math.sin(t * .5 + i) * 40, y3 = ((h1 * H) - t * (20 + 30 * h2)) % H; if (y3 < 0) y3 += H;
+      var r3 = (3 + 6 * h2) * tw; ctx.globalAlpha = tw * .9; ctx.globalCompositeOperation = 'lighter';
+      var g = ctx.createRadialGradient(x3, y3, 0, x3, y3, r3 * 3); g.addColorStop(0, 'rgba(255,240,190,1)'); g.addColorStop(.4, 'rgba(232,182,74,.7)'); g.addColorStop(1, 'rgba(232,182,74,0)'); ctx.fillStyle = g; ctx.fillRect(x3 - r3 * 3, y3 - r3 * 3, r3 * 6, r3 * 6);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.restore();
+}
+// líneas de velocidad tipo anime alrededor del cuadro
+function speedLines(ctx, t, k) {
+  if (k <= .02) return; var r = rng(Math.floor(t * FPS) * 131 + 7), cx = W / 2, cy = H * .45;
+  ctx.save(); ctx.globalAlpha = .85 * k; ctx.fillStyle = '#fff';
+  for (var i = 0; i < 70; i++) { var a = r() * Math.PI * 2, w = .004 + r() * .012, r0 = 520 + r() * 260, r1 = 1500; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a - w) * r1, cy + Math.sin(a - w) * r1); ctx.lineTo(cx + Math.cos(a + w) * r1, cy + Math.sin(a + w) * r1); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+// rayos de luz que giran detrás del resultado
+function lightRays(ctx, t, a, col) {
+  if (a <= .01) return; var cx = W / 2, cy = H * .3, n = 14;
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.translate(cx, cy); ctx.rotate(t * .12);
+  var g = ctx.createRadialGradient(0, 0, 0, 0, 0, H); g.addColorStop(0, 'rgba(' + col.join(',') + ',' + (.5 * a) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g;
+  for (var i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, H, i * Math.PI * 2 / n, i * Math.PI * 2 / n + .1); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+// puntos de cómic (manga)
+function halftone() { var c = mk(16, 16), x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.6)'; x.beginPath(); x.arc(4, 4, 2.4, 0, 7); x.arc(12, 12, 2.4, 0, 7); x.fill(); return c; }
+// dibuja los stickers y textos de las herramientas
+function drawTool(ctx, o, t, lt, out, sty, edl) {
+  var acc = sty.accent === '#ffffff' ? GOLD : sty.accent;
+  if (o.type === 'counter') {
+    var p = clamp((t - o.a) / Math.max(.5, o.b - o.a), 0, 1), mins = Math.round(o.hours * 60 * easeInOut(p)), hh = Math.floor(mins / 60), mm = mins % 60;
+    var txt = hh + 'h ' + (mm < 10 ? '0' : '') + mm + 'm', ap = clamp(lt / .3, 0, 1) * out, done = p >= 1;
+    ctx.save(); ctx.globalAlpha *= ap; var x = 54, y = sty.bars ? 230 : 150, sc = done ? 1 + .15 * Math.max(0, 1 - (t - o.b) / .3) : 1;
+    ctx.translate(x, y); ctx.scale(sc, sc); ctx.font = FONTS.anton(58); var tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(10,10,10,.78)'; roundRect(ctx, 0, -46, tw + 120, 92, 46); ctx.fill();
+    ctx.strokeStyle = acc; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(46, 0, 24, 0, 7); ctx.stroke(); ctx.save(); ctx.translate(46, 0); ctx.rotate(p * Math.PI * 2 * Math.max(1, o.hours)); ctx.fillStyle = acc; ctx.fillRect(-2.5, -18, 5, 18); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 84, 3); ctx.font = FONTS.montl(24); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('de trabajo', 86, 60);
+    ctx.restore();
+  } else if (o.type === 'loc') {
+    var e = easeOut(lt / .45), x0 = -700 + 760 * e - (1 - out) * 120, y0 = H * (sty.bars ? .22 : .19);
+    ctx.save(); ctx.globalAlpha *= out; ctx.font = FONTS.anton(64); var w1 = ctx.measureText(o.text).width; ctx.font = FONTS.montl(32); var w2 = ctx.measureText(o.sub).width;
+    var bw = Math.max(w1, w2) + 110; ctx.fillStyle = 'rgba(10,10,10,.8)'; roundRect(ctx, x0, y0 - 62, bw, 132, 18); ctx.fill(); ctx.fillStyle = acc; ctx.fillRect(x0, y0 - 62, 12, 132);
+    ctx.font = '52px "Apple Color Emoji","Noto Color Emoji",sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText('📍', x0 + 26, y0 - 14);
+    ctx.fillStyle = '#fff'; ctx.font = FONTS.anton(64); ctx.fillText(o.text, x0 + 86, y0 - 14); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = FONTS.montl(32); ctx.fillText(o.sub, x0 + 88, y0 + 42);
+    ctx.restore();
+  } else if (o.type === 'comment') {
+    var e2 = easeOutBack(clamp(lt / .4, 0, 1)), cy = H * .44;
+    ctx.save(); ctx.globalAlpha *= clamp(lt / .15, 0, 1) * out; ctx.translate(W / 2, cy); ctx.scale(e2, e2); ctx.translate(-W / 2, -cy);
+    var f = cachedFit(ctx, 'cm' + o.text, function () { return fitText(ctx, o.text, FONTS.mont8, 50, 36, W * .7, 3, false); }); ctx.font = FONTS.mont8(f.size);
+    var bw2 = Math.max(W * .62, Math.max.apply(null, f.lines.map(function (l) { return l.w; })) + 80), bh2 = f.lines.length * f.size * 1.25 + 118, bx = W / 2 - bw2 / 2, by = cy - bh2 / 2;
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 30; ctx.fillStyle = '#fff'; roundRect(ctx, bx, by, bw2, bh2, 30); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(bx + 70, by + bh2 - 2); ctx.lineTo(bx + 56, by + bh2 + 34); ctx.lineTo(bx + 112, by + bh2 - 2); ctx.fill();
+    ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(bx + 54, by + 52, 26, 0, 7); ctx.fill();
+    ctx.fillStyle = '#888'; ctx.font = FONTS.montl(28); ctx.textBaseline = 'middle'; ctx.fillText('Respondiendo al comentario de ' + (o.user || '@cliente'), bx + 92, by + 52);
+    ctx.fillStyle = '#111'; ctx.font = FONTS.mont8(f.size); f.lines.forEach(function (ln, i) { ctx.fillText(ln.t.map(function (x) { return x.w; }).join(' '), bx + 40, by + 110 + i * f.size * 1.25); });
+    ctx.restore();
+  } else if (o.type === 'question') {
+    var e3 = easeOutBack(clamp(lt / .4, 0, 1)), qy = H * .4, qw = W * .74;
+    ctx.save(); ctx.globalAlpha *= clamp(lt / .15, 0, 1) * out; ctx.translate(W / 2, qy); ctx.rotate(-.03); ctx.scale(e3, e3); ctx.translate(-W / 2, -qy);
+    var fq = cachedFit(ctx, 'q' + o.text, function () { return fitText(ctx, o.text, FONTS.mont8, 52, 36, qw - 80, 3, false); }); ctx.font = FONTS.mont8(fq.size);
+    var qh = fq.lines.length * fq.size * 1.2 + 190, qx = W / 2 - qw / 2, qt = qy - qh / 2;
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 30; ctx.fillStyle = '#fff'; roundRect(ctx, qx, qt, qw, qh, 34); ctx.fill(); ctx.shadowBlur = 0;
+    var gq = ctx.createLinearGradient(qx, 0, qx + qw, 0); gq.addColorStop(0, '#CC0000'); gq.addColorStop(1, acc === '#CC0000' ? GOLD : acc); ctx.fillStyle = gq;
+    ctx.save(); roundRect(ctx, qx, qt, qw, fq.lines.length * fq.size * 1.2 + 70, 34); ctx.clip(); ctx.fillRect(qx, qt, qw, qh); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; fq.lines.forEach(function (ln, i) { ctx.fillText(ln.t.map(function (x) { return x.w; }).join(' '), W / 2, qt + 48 + i * fq.size * 1.2); });
+    ctx.fillStyle = '#f0f0f0'; roundRect(ctx, qx + 30, qt + qh - 100, qw - 60, 72, 20); ctx.fill(); ctx.fillStyle = '#999'; ctx.font = FONTS.montl(32);
+    var typing = 'Escribe tu respuesta' + (Math.floor(lt * 2) % 2 ? '|' : ''); ctx.fillText(typing, W / 2, qt + qh - 64);
+    ctx.restore();
+  } else if (o.type === 'circle') {
+    var cx = W / 2, cyc = H * .47, pr = (lt - .2) / .7;
+    handCircle(ctx, cx, cyc, W * .36, H * .19, pr * out, acc, 3);
+    if (pr > 1) { ctx.save(); ctx.globalAlpha *= out; handArrow(ctx, W * .88, H * .2, W * .74, H * .32, (lt - .9) / .4, acc); ctx.restore(); }
+  } else if (o.type === 'slider' && o.img) {
+    var hold = .35, sp = clamp((lt - hold) / 1.5, 0, 1), d = W * (1 - easeInOut(sp)), im = o.img;
+    if (d > 2) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, d, H); ctx.clip(); ctx.filter = 'grayscale(.3)'; drawImg(ctx, im, im.width || im.naturalWidth, im.height || im.naturalHeight, 0, W, H, 'cover', .5, .5, 1.02, 0, 0, 0); ctx.filter = 'none'; ctx.restore(); }
+    ctx.save(); ctx.globalAlpha *= out; if (d > 2 && d < W - 2) { ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 16; ctx.fillRect(d - 4, 0, 8, H); ctx.beginPath(); ctx.arc(d, H * .5, 40, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.font = FONTS.anton(36); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('↔', d, H * .5); }
+    ctx.shadowBlur = 0; ctx.font = FONTS.anton(52); ctx.textBaseline = 'middle';
+    if (d > 260) { ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(0,0,0,.6)'; roundRect(ctx, 40, H * .62, 230, 80, 16); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('ANTES', 64, H * .62 + 42); }
+    if (d < W - 260) { ctx.textAlign = 'right'; ctx.fillStyle = acc; roundRect(ctx, W - 300, H * .62, 260, 80, 16); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillText('DESPUÉS', W - 64, H * .62 + 42); }
+    ctx.restore();
+  } else if (o.type === 'countdown') {
+    var n = 3 - Math.floor(lt / (o.to - o.from) * 3), fr = (lt / ((o.to - o.from) / 3)) % 1;
+    if (n < 1) return; ctx.save(); ctx.globalAlpha *= 1 - fr * .7; ctx.translate(W / 2, H * .45); ctx.scale(1.6 - .6 * easeOut(fr), 1.6 - .6 * easeOut(fr));
+    ctx.font = FONTS.anton(320); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 18; ctx.strokeStyle = '#000'; ctx.strokeText(String(n), 0, 0); ctx.fillStyle = acc; ctx.fillText(String(n), 0, 0); ctx.restore();
+  } else if (o.type === 'part') {
+    ctx.save(); ctx.globalAlpha *= clamp(lt / .3, 0, 1) * out; ctx.translate(W - 60, sty.bars ? 230 : 150); ctx.rotate(.06); ctx.font = FONTS.anton(50); var pw = ctx.measureText(o.text).width + 50;
+    ctx.fillStyle = acc; roundRect(ctx, -pw, -40, pw, 80, 14); ctx.fill(); ctx.fillStyle = '#111'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(o.text, -25, 3); ctx.restore();
+  } else if (o.type === 'title') {
+    var ft = cachedFit(ctx, 'tt' + o.text, function () { return fitText(ctx, o.text, FONTS.serif, 92, 50, W * .84, 2, true); }), ty = H * (o.y || .68);
+    blockLines(ctx, ft, ty, lt, acc, out); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 24;
+    drawAnimatedBlock(ctx, ft, FONTS.serif, ty, lt, { anim: 'spread', deco: 'none', stroke: .04, out: out });
+    var sub = clamp((lt - .6) / .4, 0, 1) * out; if (sub > 0 && o.sub) { ctx.save(); ctx.globalAlpha *= sub; ctx.font = FONTS.montl(34); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(o.sub, W / 2, ty + blockSize(ft, 1.06).h / 2 + 70); ctx.restore(); }
+  }
+}
+
 /* ═══════════════════════ 3 · ARMADO DEL REEL (EDL) ═══════════════════════ */
 // duración de cada transición (s) y cuáles son suaves / fuertes
 var TR_DUR = { dissolve: .32, zoom: .34, whip: .3, glitch: .3, flash: .3, spin: .36, ink: .62, iris: .5, leak: .6, blurdis: .5, slideL: .34, slideU: .36, shake: .3, pixel: .36, stretch: .3, punch: .22 };
 var SOFT_TR = ['dissolve', 'blurdis', 'leak', 'ink'], HEAVY_TR = ['glitch', 'shake', 'pixel', 'flash', 'stretch'], TR_SAME = ['whip', 'shake', 'slideL', 'slideU', 'zoom'];
 // textos finales comunes: tarjeta con tu logo, usuario, barra de progreso y logo en la esquina
+// Agrega al reel las herramientas elegidas (stickers, contador, ubicación, etc.) sin que se encimen
+function toolOverlays(ov, c) {
+  var tl = c.V.tools || [], has = function (k) { return tl.indexOf(k) >= 0; }, T = c.T, R0 = c.R0, endT = T - c.endLen - .1, out = {}, plan = c.plan || {};
+  var city = (CFG.ciudad || '').split(',')[0].trim(), proc = R0 > 3;
+  if (has('colorpop') && proc) out.colorPop = true;
+  if (has('particulas')) out.particles = c.V.particles || c.sty.particles || (c.sty.key === 'japones' ? 'sakura' : c.sty.key === 'oscuro' ? 'chispas' : 'oro');
+  if (has('rayos') || c.sty.rays) out.rays = true;
+  if (has('velocidad') || c.sty.speed) out.speedAt = [0.02].concat(R0 > 0 ? [R0] : []);
+  if (has('latido') && R0 > 2.5) out.heart = [R0 - 1.15, R0 - .82];
+  if (has('zoomdetalle') && T - R0 > 3.5) out.zoomDetail = { a: R0 + 1.3, b: Math.min(endT, R0 + 4.2) };
+  if (has('contador') && proc) { var hrs = +plan.hours || +((String(S.desc || '') + ' ' + String(S.about || '')).match(/(\d+(?:[.,]\d)?)\s*(h\b|hr|horas?)/i) || [])[1] || 0; hrs = clamp(hrs ? +String(hrs).replace(',', '.') : 3 + Math.round(Math.random() * 4), .5, 40);
+    ov.push({ type: 'counter', hours: hrs, a: Math.max(.3, c.hookEnd), b: R0, from: .3, to: Math.min(R0 + 1.6, endT) }); }
+  if (has('ubicacion') && city) { var la = c.hookTo + .15; if (la + 2.4 < Math.max(R0, T * .6)) ov.push({ type: 'loc', text: city, sub: 'Tatuador · ' + (CFG.estilo || 'tatuajes'), from: la, to: la + 2.9 }); }
+  if (has('comentario')) { var cm = String(plan.comment || '').trim() || ('¿Cuánto tardaste en ' + (S.desc ? 'el ' + S.desc.split(/[,.]/)[0] : 'este tatuaje') + '?'); var cto = Math.max(c.hookTo, 2.8);
+    ov.push({ type: 'comment', text: cm, user: '@' + (plan.commentUser || 'cliente'), from: .15, to: cto });
+    ov.forEach(function (x) { if ((x.type === 'pill' || x.type === 'label') && x.from < cto + .1) { x.from = cto + .15; } }); }
+  if (has('cuenta') && R0 > 3.5) ov.push({ type: 'countdown', from: R0 - 1.5, to: R0 - .02 });
+  if (has('deslizador') && R0 > 0) { var bc = (c.bodyClips || [])[0], img = bc ? (bc.kind === 'image' ? bc.el : bc.still) : null; if (img && T - R0 > 2.4) { ov.unshift({ type: 'slider', img: img, from: R0, to: R0 + 2.3 }); out.noFlash = true; } }
+  var revEnd = endT, busy = [];
+  if (has('pregunta') && R0 > 0) { var q = String(plan.question || '').trim() || '¿Te harías uno así?'; for (var i = ov.length - 1; i >= 0; i--) if ((ov[i].type === 'pill' || ov[i].type === 'big') && ov[i].from >= R0 - .1) ov.splice(i, 1);
+    var qa = R0 + (has('deslizador') ? 2.4 : .8); if (revEnd - qa > 1.6) { ov.push({ type: 'question', text: q, from: qa, to: revEnd }); busy.push([qa, revEnd]); } }
+  if (has('rodear') && R0 > 0) { var ra = R0 + (has('deslizador') ? 2.4 : .7), rb = Math.min(ra + 2.6, revEnd); if (rb - ra > 1.4 && !busy.some(function (b) { return ra < b[1] && rb > b[0]; })) { ov.push({ type: 'circle', from: ra, to: rb }); busy.push([ra, rb]); } }
+  if (has('titulo') && R0 > 0) { var tt = String(plan.title || S.desc || '').split(/[,.]/)[0].trim(); var ta = R0 + 1, tb = Math.min(ta + 3.2, revEnd);
+    if (tt && tb - ta > 1.5 && !busy.some(function (b) { return ta < b[1] && tb > b[0]; })) ov.push({ type: 'title', text: tt, sub: (CFG.estilo || '') + (city ? ' · ' + city : ''), from: ta, to: tb, y: c.voice ? .3 : .68 }); }
+  if (has('parte') && c.V.logo !== 'siempre') ov.push({ type: 'part', text: plan.part || 'PARTE 1', from: .4, to: endT });
+  if (has('emojis')) ov.forEach(function (x) { if (x.type === 'subs') x.emojis = true; });
+  return out;
+}
 function finishOverlays(overlays, T, V, sty, endLen, noEnd) {
   if (LOGO.img && V.logo !== 'no' && CFG.marca && !noEnd) overlays.push({ type: 'end', from: Math.max(0, T - endLen), to: T });
   overlays.push({ type: 'mark', from: 0, to: T });
@@ -638,6 +852,7 @@ function buildEDL(o) {
   if (voice) overlays.push({ type: 'subs', words: o.words, offset: o.voiceStart || 0, color: V.subColor, mode: V.subs });
   if (CFG.marca && base !== 'encuesta') overlays.push({ type: 'cta', text: plan.endText || CFG.cta, from: Math.max(R0 + .5, T - endLen), to: T });
   finishOverlays(overlays, T, V, sty, endLen, base === 'encuesta');
+  var TX = toolOverlays(overlays, { V: V, sty: sty, T: T, R0: R0, hookTo: hookTo, hookEnd: hookEnd, endLen: endLen, plan: plan, bodyClips: bodyClips, revItems: revItems, voice: voice, base: base, grid: o.musicSync ? g : null, shots: shots });
   // los textos entran en un golpe de la música
   if (o.musicSync && g.length > 2) overlays.forEach(function (ov) { if (ov.type === 'pill' || ov.type === 'label' || ov.type === 'big') { var sn = snap(g, ov.from); if (Math.abs(sn - ov.from) < .3 && sn > hookTo - .05 && ov.to - sn > .8) ov.from = sn; } });
 
@@ -676,7 +891,8 @@ function buildEDL(o) {
   if (hookMode === 'teaser' && shots[0]) impacts.push({ t: 0.02, a: .6 });
   var downs = o.musicSync && g.length > 3 ? g.filter(function (b, i) { return i % 4 === 0 && b > 1 && (b >= R0 + .4 || sty.key === 'oscuro') && b < T - endLen - .2; }) : [];
   var revFirst = shots.filter(function (x) { return x.role === 'reveal'; })[0] || null;
-  return { T: T, shots: shots, overlays: overlays, reveal: R0, impacts: impacts, grade: V.grade || 'base', beats: V.pulse ? g.filter(function (b) { return b > .3 && b < T - endLen; }) : [], downs: downs, sty: sty, seed: o.seed % 9973, revealFirst: revFirst };
+  if (TX.noFlash) shots.forEach(function (x) { x.flash = false; });
+  return { colorPop: TX.colorPop, heart: TX.heart, zoomDetail: TX.zoomDetail, rays: TX.rays, particles: TX.particles, speedAt: TX.speedAt ? TX.speedAt.concat(downs) : null, tools: V.tools || [], T: T, shots: shots, overlays: overlays, reveal: R0, impacts: impacts, grade: V.grade || 'base', beats: V.pulse ? g.filter(function (b) { return b > .3 && b < T - endLen; }) : [], downs: downs, sty: sty, seed: o.seed % 9973, revealFirst: revFirst };
 }
 function defaultStages(n) {
   var all = ['PLANTILLA', 'LÍNEA', 'SOMBRA', 'COLOR', 'DETALLES'];
@@ -772,8 +988,19 @@ var STYLES = {
     grades: ['neon'], tint: 'neon', grain: .05, leaks: .35, dust: 0, scan: .08, bars: false, accent: '#3BE3A6',
     hook: { font: 'anton', anim: 'flicker', deco: 'neon', em: '#FF2D75' }, text: { font: 'mont8', anim: 'pop', deco: 'neon' }, cta: { font: 'anton', anim: 'flicker', deco: 'neon', em: '#FF2D75' }, subs: 'neon', subColor: '#3BE3A6',
     pool: ['spin', 'zoom', 'iris', 'whip', 'slideL'], calmPool: ['iris', 'dissolve', 'zoom'], revTr: ['iris', 'flash', 'zoom'],
-    beatZoom: .02, beatFlash: .12, chroma: true, progress: false, sparkle: true, music: ['trap', 'phonk'] }
+    beatZoom: .02, beatFlash: .12, chroma: true, progress: false, sparkle: true, music: ['trap', 'phonk'] },
+  manga: { name: 'Manga / Anime', emoji: '💥', desc: 'Líneas de velocidad, puntos de cómic, globos de texto y golpes como en un anime.', sw: 'linear-gradient(135deg,#fff,#ffe14d 45%,#111)',
+    grades: ['punch'], grain: .04, leaks: 0, dust: 0, scan: 0, bars: false, accent: '#FFE14D', halftone: true, particles: 'chispas',
+    hook: { font: 'marker', anim: 'stamp', deco: 'box', em: '#FFE14D' }, text: { font: 'mont8', anim: 'pop', deco: 'comic' }, cta: { font: 'marker', anim: 'stamp', deco: 'box', em: '#FFE14D' }, subs: 'word', subColor: '#FFE14D',
+    pool: ['shake', 'whip', 'zoom', 'slideL', 'stretch'], calmPool: ['zoom', 'whip', 'dissolve'], revTr: ['flash', 'shake'],
+    beatZoom: .03, beatFlash: .14, chroma: false, progress: false, sparkle: true, speed: true, music: ['trap', 'dembow'] },
+  lujo: { name: 'Lujo dorado', emoji: '👑', desc: 'Polvo dorado, rayos de luz, títulos de lujo y música épica. Para piezas grandes.', sw: 'linear-gradient(135deg,#1a1206,#E8B64A 55%,#fff3c4)',
+    grades: ['calido', 'cine'], tint: 'lujo', grain: .06, leaks: .45, dust: .1, scan: 0, bars: false, accent: GOLD, slow: true, particles: 'oro',
+    hook: { font: 'serif', anim: 'spread', deco: 'line', em: GOLD }, text: { font: 'montl', anim: 'fade', deco: 'underline' }, cta: { font: 'serif', anim: 'spread', deco: 'line', em: GOLD }, subs: 'clean',
+    pool: ['blurdis', 'leak', 'zoom', 'dissolve', 'iris'], calmPool: ['blurdis', 'leak', 'dissolve'], revTr: ['leak', 'flash'],
+    beatZoom: .01, beatFlash: 0, chroma: false, progress: false, sparkle: true, rays: true, music: ['epico', 'lofi'] }
 };
+STYLES.japones.particles = 'sakura'; STYLES.oscuro.particles = 'chispas'; STYLES.viral.speed = false;
 var STYLE_KEYS = Object.keys(STYLES);
 var SUBS_STYLES = { karaoke: 'Karaoke', word: 'Palabra grande', box: 'Caja blanca', clean: 'Limpio', neon: 'Neón' };
 var FX_LEVELS = { suave: .55, normal: 1, intenso: 1.5 };
@@ -869,24 +1096,28 @@ function drawBase(c, edl, s, t, el) {
   if (s.role === 'hook' && t < .45) z *= 1 + .22 * (1 - easeOut(t / .45));            // arranque: zoom de entrada
   var bz = sty ? sty.beatZoom * sty.k : .012;                                           // zoom al ritmo (según el estilo)
   if (bz && (s.role === 'process' || (s.role === 'reveal' && t - s.outStart > 1.2))) z *= 1 + bz * beatPulse(edl, t);
+  if (edl.heart) z *= 1 + .07 * beatHit(edl.heart, t, .22);                                   // latido antes del resultado
+  if (edl.zoomDetail && s.role === 'reveal') { var zd = edl.zoomDetail, zp = (t - zd.a) / (zd.b - zd.a); if (zp > 0 && zp < 1) z *= 1 + .24 * (zp < .3 ? easeInOut(zp / .3) : zp > .8 ? easeInOut((1 - zp) / .2) : 1); }
   var drift = (s.drift || 0) * (p - .5) * 60, rot = (s.rot || 0) * (p - .5), shk = shakeAt(edl, t);
   if (shk.z) { z *= 1 + shk.z; drift += shk.x; rot += shk.r; }
   var src = el || s.clip.el || s.clip.still, isVF = typeof VideoFrame !== 'undefined' && src instanceof VideoFrame;
   var sw = s.kind === 'image' ? s.clip.w : (src && (isVF ? src.displayWidth : (src.videoWidth || src.width))), sh = s.kind === 'image' ? s.clip.h : (src && (isVF ? src.displayHeight : (src.videoHeight || src.height)));
   var deg = src && isVF && FX_ROT ? FX_ROT : 0, side = deg === 90 || deg === 270, ew = side ? sh : sw, eh = side ? sw : sh;
-  if (useFilter) c.filter = GRADE || GRADES.base;
+  var gradeNow = GRADE || GRADES.base, bw = edl.colorPop && s.role !== 'reveal' && !s.teaser;   // blanco y negro → color
+  if (useFilter) c.filter = gradeNow;
   if (src && ew && eh && ew / eh > 1.05 && edl.fit !== false) {
     // clip horizontal: fondo con la misma toma difuminada + la toma completa al centro (no se corta el tatuaje)
     var f = fx(); f.sctx.fillStyle = '#000'; f.sctx.fillRect(0, 0, 180, 320);
     drawImg(f.sctx, src, sw, sh, deg, 180, 320, 'cover', .5, .5, 1.15, 0, 0, 0);
     f.s2ctx.drawImage(f.small, 0, 0, 45, 80); f.sctx.drawImage(f.small2, 0, 0, 45, 80, 0, 0, 180, 320);
     c.filter = 'none'; c.drawImage(f.small, 0, 0, 180, 320, -40, -70, W + 80, H + 140); c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(0, 0, W, H);
-    if (useFilter) c.filter = GRADE || GRADES.base;
+    if (useFilter) c.filter = gradeNow;
     drawImg(c, src, sw, sh, deg, W, H, 'fit', s.cx == null ? .5 : clamp(s.cx, .2, .8), .5, z * 1.2, drift, shk.y, rot);
   }
   else if (src && isVF && FX_ROT) drawCoverRot(c, src, sw, sh, FX_ROT, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, rot, shk.y);
   else if (src) drawCover(c, src, sw, sh, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, shk.y, rot);
   c.filter = 'none';
+  if (bw) { c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); c.restore(); }
 }
 // Desenfoque barato: reduce y vuelve a agrandar
 function blurred(srcCanvas, k) { var f = fx(), sc = f.sctx; sc.drawImage(srcCanvas, 0, 0, 180, 320); if (k > 1) { f.s2ctx.drawImage(f.small, 0, 0, 90, 160); sc.drawImage(f.small2, 0, 0, 90, 160, 0, 0, 180, 320); } return f.small; }
@@ -1017,12 +1248,14 @@ function setupStyleFX(sty) {
     if (sty.tint === 'cine') { g = x.createRadialGradient(W / 2, H * .45, H * .08, W / 2, H * .5, H * .75); g.addColorStop(0, 'rgba(255,170,90,.55)'); g.addColorStop(.55, 'rgba(120,120,110,.1)'); g.addColorStop(1, 'rgba(0,90,110,.85)'); }
     else if (sty.tint === 'japon') { g = x.createRadialGradient(W / 2, H * .45, H * .1, W / 2, H * .5, H * .78); g.addColorStop(0, 'rgba(250,220,170,.5)'); g.addColorStop(1, 'rgba(110,20,10,.8)'); }
     else if (sty.tint === 'dark') { g = x.createRadialGradient(W / 2, H * .45, H * .12, W / 2, H * .5, H * .8); g.addColorStop(0, 'rgba(128,128,128,0)'); g.addColorStop(1, 'rgba(120,0,0,.9)'); }
+    else if (sty.tint === 'lujo') { g = x.createRadialGradient(W / 2, H * .4, H * .1, W / 2, H * .5, H * .8); g.addColorStop(0, 'rgba(255,215,140,.55)'); g.addColorStop(1, 'rgba(60,35,5,.85)'); }
     else if (sty.tint === 'neon') { g = x.createLinearGradient(0, 0, W * .4, H); g.addColorStop(0, 'rgba(255,40,120,.6)'); g.addColorStop(.5, 'rgba(110,40,160,.25)'); g.addColorStop(1, 'rgba(0,200,140,.6)'); }
     if (g) { x.fillStyle = g; x.fillRect(0, 0, W, H); f.tint = c; }
   }
+  if (sty.halftone && !f.half) f.half = halftone();
   if (sty.scan && !f.scan) { f.scan = mk(8, 8); var sx = f.scan.getContext('2d'); sx.fillStyle = 'rgba(0,0,0,.55)'; sx.fillRect(0, 0, 8, 3); }
 }
-var REVEAL_GLOW = { viral: [[255, 190, 90], [204, 40, 0]], cine: [[255, 205, 140], [180, 90, 20]], japones: [[255, 190, 150], [200, 16, 46]], oscuro: [[255, 90, 90], [150, 0, 0]], minimal: [[255, 255, 255], [200, 200, 200]], neon: [[255, 80, 160], [0, 200, 140]] };
+var REVEAL_GLOW = { manga: [[255, 240, 120], [255, 60, 60]], lujo: [[255, 225, 150], [200, 140, 40]], viral: [[255, 190, 90], [204, 40, 0]], cine: [[255, 205, 140], [180, 90, 20]], japones: [[255, 190, 150], [200, 16, 46]], oscuro: [[255, 90, 90], [150, 0, 0]], minimal: [[255, 255, 255], [200, 200, 200]], neon: [[255, 80, 160], [0, 200, 140]] };
 function beatHit(list, t, w) { if (!list) return 0; var p = 0; for (var i = 0; i < list.length; i++) { var d = t - list[i]; if (d >= 0 && d < w) p = Math.max(p, 1 - d / w); if (list[i] > t) break; } return p; }
 // destellos tipo estrella sobre el tatuaje terminado
 function sparkles(ctx, lt, seed, col) {
@@ -1096,6 +1329,10 @@ function drawFrame(ctx, edl, t, srcEl) {
   if (s && s.flash) { var fa = .9 * (1 - (t - s.outStart) / .32); if (fa > 0) { ctx.fillStyle = 'rgba(255,248,235,' + fa + ')'; ctx.fillRect(0, 0, W, H); } }
   if (sty) {
     if (sty.leaks) leaks(ctx, t, sty.leaks * K, (edl.seed || 1) % 7, gc[1]);
+    if (edl.rays && s && s.role === 'reveal') { var rl = t - s.outStart; lightRays(ctx, t, Math.min(1, rl / .6) * (rl < 3.6 ? 1 : Math.max(0, 1 - (rl - 3.6) / .8)) * Math.min(1.3, K), gc[0]); }
+    if (edl.particles) particles(ctx, t, edl.particles, K, (edl.seed || 1) % 97);
+    if (edl.speedAt) speedLines(ctx, t, beatHit(edl.speedAt, t, .4) * Math.min(1.2, K));
+    if (sty.halftone && f.half && useFilter) { ctx.save(); ctx.globalAlpha = .18; ctx.globalCompositeOperation = 'multiply'; if (!f.hpat || f.hctx !== ctx) { f.hpat = ctx.createPattern(f.half, 'repeat'); f.hctx = ctx; } ctx.fillStyle = f.hpat; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (sty.beatFlash) { var bf = beatHit(edl.downs, t, .12) * sty.beatFlash * K; if (bf > .01) { ctx.fillStyle = 'rgba(255,250,240,' + bf + ')'; ctx.fillRect(0, 0, W, H); } }
     if (sty.dust) dust(ctx, t, sty.dust * K);
     if (sty.scan && f.scan) {
@@ -1241,6 +1478,7 @@ function textBox(ctx, cx, cy, bw, bh, deco, sty, lt, kind) {
   if (deco === 'none' || deco === 'underline') return;
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 30;
   if (deco === 'neon') { ctx.fillStyle = 'rgba(8,6,16,.62)'; roundRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, 26); ctx.fill(); ctx.shadowColor = sty.accent; ctx.shadowBlur = 26; ctx.strokeStyle = sty.accent; ctx.lineWidth = 4; ctx.stroke(); }
+  else if (deco === 'comic') { ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 8; roundRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, 40); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - bw * .2, cy + bh / 2 - 4); ctx.lineTo(cx - bw * .28, cy + bh / 2 + 44); ctx.lineTo(cx - bw * .08, cy + bh / 2 - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillRect(cx - bw * .21, cy + bh / 2 - 12, bw * .14, 10); }
   else { ctx.fillStyle = 'rgba(10,10,10,.78)'; roundRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, deco === 'redbar' ? 10 : 28); ctx.fill(); }
   ctx.shadowBlur = 0;
   if (deco === 'redbar' || kind === 'label') { ctx.fillStyle = deco === 'redbar' ? '#FF2A2A' : (sty.accent === '#ffffff' ? GOLD : sty.accent); roundRect(ctx, cx - bw / 2, cy - bh / 2, 12, bh, 6); ctx.fill(); }
@@ -1273,7 +1511,7 @@ function drawOverlays(ctx, edl, t) {
       if (deco !== 'none' && deco !== 'underline') { ctx.translate(W / 2, cy2 + sy); ctx.scale(.85 + .15 * e2, .85 + .15 * e2); ctx.translate(-W / 2, -cy2); }
       textBox(ctx, W / 2, cy2, bw, bh, deco, sty, lt, o.type);
       if (deco === 'none' || deco === 'underline') { ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 22; }
-      drawAnimatedBlock(ctx, fp, TF, cy2, lt, { anim: ts.anim === 'glitch' ? 'glitch' : ts.anim, lh: 1.22, stagger: ts.anim === 'fade' ? .06 : .03, deco: deco === 'neon' ? 'neon' : 'none', em: sty.accent === '#ffffff' ? GOLD : sty.accent, glow: sty.accent, stroke: deco === 'none' ? .07 : 0 });
+      drawAnimatedBlock(ctx, fp, TF, cy2, lt, { anim: ts.anim === 'glitch' ? 'glitch' : ts.anim, lh: 1.22, stagger: ts.anim === 'fade' ? .06 : .03, deco: deco === 'neon' ? 'neon' : 'none', em: deco === 'comic' ? '#CC0000' : sty.accent === '#ffffff' ? GOLD : sty.accent, glow: sty.accent, stroke: deco === 'none' ? .07 : 0, color: deco === 'comic' ? '#111' : undefined });
       if (o.type === 'label' && o.of > 1) {
         for (var i = 0; i < o.of; i++) { ctx.fillStyle = i < o.n ? (sty.accent === '#ffffff' ? GOLD : sty.accent) : 'rgba(255,255,255,.3)'; roundRect(ctx, W / 2 - o.of * 26 + i * 52 + 6, cy2 + bh / 2 + 22, 40, 8, 4); ctx.fill(); }
       }
@@ -1289,6 +1527,8 @@ function drawOverlays(ctx, edl, t) {
         var hw = ctx.measureText(CFG.handle).width + 48, hy = ccy + fc.lines.length * fc.size * .55 + 62;
         ctx.fillStyle = sty.accent === '#ffffff' ? GOLD : sty.accent; roundRect(ctx, W / 2 - hw / 2, hy - 38, hw, 76, 38); ctx.fill(); ctx.fillStyle = '#0a0a0a'; ctx.fillText(CFG.handle, W / 2, hy + 2);
       }
+    } else if (TOOL_TYPES.indexOf(o.type) >= 0) {
+      drawTool(ctx, o, t, lt, out, sty, edl);
     } else if (o.type === 'end') {
       drawEnd(ctx, lt, out, sty);
     } else if (o.type === 'mark' && CFG.showHandle && CFG.handle && !ends) {
@@ -1327,6 +1567,7 @@ function drawEnd(ctx, lt, out, sty) {
     ctx.shadowBlur = 0; ctx.fillStyle = '#0a0a0a'; ctx.fillText(CFG.handle, W / 2, hy + 2); ctx.restore();
   }
 }
+var TOOL_TYPES = ['counter', 'loc', 'comment', 'question', 'circle', 'slider', 'countdown', 'part', 'title'];
 function hexA(hex, a) { var h = String(hex).replace('#', ''); if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join(''); var n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
 
 // ── Subtítulos (karaoke, palabra grande, caja blanca, limpio, neón) ──
@@ -1406,6 +1647,8 @@ function drawSubs(ctx, o, t, sty) {
     });
   }
   ctx.restore();
+  // emojis automáticos: saltan junto a la palabra clave que se está diciendo
+  if (o.emojis) for (var ei = 0; ei < grp.length; ei++) { var emj = emojiFor(grp[ei].w); if (emj && tt >= grp[ei].start - .05) { drawEmoji(ctx, emj, W / 2 + (gi % 2 ? 300 : -300), H * (o.y || (mode === 'clean' ? .76 : mode === 'box' ? .66 : .62)) - 150, 130, tt - grp[ei].start + .05); break; } }
 }
 function shotAt(edl, t) { var s = edl.shots; for (var i = 0; i < s.length; i++) if (t < s[i].outEnd) return s[i]; return s[s.length - 1]; }
 
@@ -1600,7 +1843,7 @@ function noise(oc) {
   for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return noiseBuf;
 }
 // Estilos de música INKBOT (todos sintetizados aquí: libres de derechos). taiko = japonés original
-var BEAT_STYLES = { taiko: 'Taiko japonés', phonk: 'Phonk', trap: 'Trap japonés', lofi: 'Lo-fi', drill: 'Drill oscuro' };
+var BEAT_STYLES = { taiko: 'Taiko japonés', phonk: 'Phonk', trap: 'Trap japonés', lofi: 'Lo-fi', drill: 'Drill oscuro', dembow: 'Dembow', epico: 'Épico cinematográfico' };
 function beatStyleFor(tpl, seed) {
   var base = tpl && (tpl.base || tpl.key), calm = ['narrado', 'significado', 'asmr', 'marca'].indexOf(base) >= 0;
   var pool = calm ? ['lofi', 'lofi', 'taiko'] : base === 'revelacion' || base === 'timelapse' ? ['phonk', 'trap', 'taiko', 'drill'] : ['trap', 'taiko', 'phonk'];
@@ -1633,6 +1876,23 @@ function makeBeat2(oc, dest, bpm, T, R, hookEnd, style) {
     if (style === 'lofi') {
       if (inBar === 0 || (inBar === 2 && seed() < .5)) kick(t, .5); if (inBar === 1 || inBar === 3) snare(t + .02, .22);
       hat(t + bi / 2 + .015, .06); if (inBar === 0) keys(t, chords[bar % 4], bi * 3.8, .05);
+      continue;
+    }
+    var mn0 = mel[(b * 2) % 16];
+    if (style === 'dembow') {
+      // dembow: bombo en cada tiempo y la tarola «chick» a destiempo
+      kick(t, intro ? .5 : .78); if (!intro) { snare(t + bi * .75, .36); if (inBar % 2 === 1) snare(t + bi * .5, .3); }
+      hat(t + bi / 2, .07); if (!intro) hat(t + bi * .25, .04);
+      if (inBar === 0) b808(t, root * (prog[bar % 4] ? Math.pow(2, prog[bar % 4] / 12) : 1), bi * 1.8, intro ? .35 : .55);
+      if (mn0 && b % 2 === 0 && !intro) pluck(t, mn0, .07);
+      continue;
+    }
+    if (style === 'epico') {
+      // épico: acordes graves largos, tambores grandes y golpe
+      if (inBar === 0) { keys(t, chords[bar % 4].map(function (f) { return f / 2; }), bi * 3.9, intro ? .05 : .085); b808(t, root, bi * 3, .42); }
+      if (!intro && (inBar === 0 || inBar === 2)) { kick(t, .8); nz(t, 'lowpass', 380, .7, .32); }
+      if (!intro && inBar === 2) snare(t, .42);
+      if (afterR && inBar % 2 === 1) hat(t, .06);
       continue;
     }
     // phonk / trap / drill: 808 en el 1, clap en el 3, hats en 8vos o 16vos con redobles
@@ -1726,6 +1986,9 @@ function makeSfx(oc, dest, list) {
       g10.gain.setValueAtTime(v10, t); g10.gain.exponentialRampToValueAtTime(.001, t + .4); o10.connect(g10); g10.connect(out); o10.start(t); o10.stop(t + .45);
       var s10 = oc.createBufferSource(), f10 = oc.createBiquadFilter(), gn = oc.createGain(); s10.buffer = nb; f10.type = 'lowpass'; f10.frequency.value = x.type === 'stamp' ? 2200 : 1200;
       gn.gain.setValueAtTime(.45 * v10, t); gn.gain.exponentialRampToValueAtTime(.001, t + .12); s10.connect(f10); f10.connect(gn); gn.connect(out); s10.start(t, Math.random()); s10.stop(t + .15);
+    } else if (x.type === 'beep') {
+      // bip de cuenta regresiva
+      var o13 = oc.createOscillator(), g13 = oc.createGain(); o13.type = 'square'; o13.frequency.value = (x.v || 1) > 1 ? 1320 : 880; g13.gain.setValueAtTime(.0001, t); g13.gain.exponentialRampToValueAtTime(.12, t + .01); g13.gain.exponentialRampToValueAtTime(.0001, t + .18); o13.connect(g13); g13.connect(out); o13.start(t); o13.stop(t + .2);
     } else if (x.type === 'pop') {
       // pop corto cuando entra un texto
       var o11 = oc.createOscillator(), g11 = oc.createGain(); o11.type = 'sine'; o11.frequency.setValueAtTime(900, t); o11.frequency.exponentialRampToValueAtTime(280, t + .07);
@@ -2113,7 +2376,11 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
     + '- "audio": qué tipo de audio en tendencia elegir en Instagram/TikTok para este reel (estilo, energía, si debe tener un golpe fuerte) en 1 frase.\n'
     + '- "cierre": texto final corto de llamada a la acción (máx 5 palabras).\n'
     + '- "estilo": el estilo de EDICIÓN que mejor le queda a este tatuaje y formato, uno de: ' + STYLE_KEYS.map(function (k) { return k + ' (' + STYLES[k].desc + ')'; }).join('; ') + '. No repitas: ' + (history().slice(0, 2).map(function (x) { return x.style; }).filter(Boolean).join(', ') || '—') + '.\n\n'
-    + 'Responde SOLO JSON con estas claves: gancho, lineas, narracion, pregunta, caption, hashtags, dia, hora, audio, cierre, estilo.';
+    + '- "herramientas": elige de 2 a 5 herramientas de edición que hagan este reel más viral y profesional (no las mismas de siempre; que no se estorben): ' + TOOL_KEYS.map(function (k) { return k + ' (' + TOOLS[k].desc + ')'; }).join('; ') + '.\n'
+    + '- "horas": número de horas que tomó el tatuaje si se sabe por la descripción (si no, 0).\n'
+    + '- "comentario": si usas «comentario», la pregunta realista de un seguidor que el reel responde (máx 12 palabras, sin precios); si no, "".\n'
+    + '- "titulo": nombre corto y elegante del diseño para mostrarlo sobre el resultado (máx 4 palabras, ej. «Koi del río»).\n\n'
+    + 'Responde SOLO JSON con estas claves: gancho, lineas, narracion, pregunta, caption, hashtags, dia, hora, audio, cierre, estilo, herramientas, horas, comentario, titulo.';
   try {
     var j = await withTimeout(I.json(p, { maxTokens: 1600, temperature: 1, verify: tpl.base === 'significado' }), 120000, 'La IA tardó demasiado');
     j = await viraReview(j, voiceWanted, recent);
@@ -2123,7 +2390,7 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
       hook: chosenHook || String(j.gancho || fb.hook).trim(), lines: Array.isArray(j.lineas) ? j.lineas.map(String) : (j.lineas ? [String(j.lineas)] : fb.lines),
       narration: voiceWanted ? String(j.narracion || fb.narration).trim() : '', question: String(j.pregunta || '').trim() || fb.question,
       seconds: +j.segundos || fb.seconds, caption: String(j.caption || fb.caption).trim(), hashtags: tags.length ? tags : fb.hashtags,
-      day: String(j.dia || fb.day), time: String(j.hora || fb.time), audioTip: String(j.audio || fb.audioTip), endText: String(j.cierre || '').trim() || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', ai: true
+      day: String(j.dia || fb.day), time: String(j.hora || fb.time), audioTip: String(j.audio || fb.audioTip), endText: String(j.cierre || '').trim() || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', tools: cleanTools(j.herramientas), hours: +j.horas || 0, comment: String(j.comentario || '').trim(), title: String(j.titulo || '').trim(), ai: true
     };
   } catch (e) { fb.aiError = e.message; return fb; }
 }
@@ -2360,6 +2627,11 @@ async function createOne(tplKey, idx, step, opts) {
   if (opts.look && opts.look.style === styleKey) look = Object.assign({}, opts.look, opts.lookPatch || {});
   else look = Object.assign(makeLook(styleKey, tpl, rr, opts.look), opts.lookPatch || {});
   if (opts.lookPatch && opts.lookPatch.restyleText) { look.textAlt = (look.textAlt || 0) + 1 + Math.floor(rr() * 3); delete look.restyleText; }
+  // herramientas (contador, ubicación, stickers, partículas…): las que pediste → las que eligió la IA → automáticas
+  if (opts.tools) look.tools = cleanTools(opts.tools);
+  else if (!look.tools) look.tools = S.tools && S.tools.length ? S.tools.slice() : (plan.tools && plan.tools.length ? cleanTools(plan.tools).slice(0, 6) : autoTools(tpl, styleKey, voiceWanted, rr));
+  if (look.toolsAdd) { look.tools = cleanTools(look.tools.concat(look.toolsAdd)); delete look.toolsAdd; }
+  if (look.toolsDel) { look.tools = look.tools.filter(function (k) { return look.toolsDel.indexOf(k) < 0; }); delete look.toolsDel; }
   // gancho de apertura: los primeros segundos con lo más llamativo (el resultado) y luego "rebobina" al inicio
   if (!opts.look || opts.hookMode) {
     var suspense = tpl.base === 'revelacion' || tpl.base === 'encuesta' || tpl.key === 'sanado', cityFirst = S.clips.some(function (c) { return c.city; });
@@ -2418,16 +2690,27 @@ async function createOne(tplKey, idx, step, opts) {
       else if (ov.type === 'cta' && sty0.cta.anim === 'stamp' && !edl.overlays.some(function (z) { return z.type === 'end'; })) sfx.push({ t: ov.from + .28, type: 'thud', v: .5 });
     });
     if (sty0.sparkle && edl.reveal > 0) sfx.push({ t: edl.reveal + .35, type: 'chime' });
+    // sonidos de las herramientas
+    edl.overlays.forEach(function (ov) {
+      if (ov.type === 'loc' || ov.type === 'slider') sfx.push({ t: ov.from + (ov.type === 'slider' ? .35 : 0), type: 'whoosh', d: ov.type === 'slider' ? 1.4 : .45 });
+      else if (ov.type === 'comment' || ov.type === 'question' || ov.type === 'part') sfx.push({ t: ov.from + .05, type: 'pop', v: .6 });
+      else if (ov.type === 'circle') sfx.push({ t: ov.from + .2, type: 'swish', d: .7 });
+      else if (ov.type === 'title') sfx.push({ t: ov.from, type: 'swell', d: .9 });
+      else if (ov.type === 'countdown') [0, 1, 2].forEach(function (k) { sfx.push({ t: ov.from + k * (ov.to - ov.from) / 3, type: 'beep', v: k === 2 ? 1.2 : 1 }); });
+      else if (ov.type === 'counter') sfx.push({ t: ov.b || ov.to, type: 'click', v: .7 });
+      else if (ov.type === 'subs' && ov.emojis) { var ne = 0; (ov.words || []).forEach(function (w) { if (ne < 8 && emojiFor(w.w)) { ne++; sfx.push({ t: (ov.offset || 0) + w.start, type: 'pop', v: .35 }); } }); }
+    });
+    if (edl.heart) edl.heart.forEach(function (hb) { sfx.push({ t: hb, type: 'thud', v: .55 }); });
   }
   var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx });
   step('render', 'Creando el video (deja la app abierta)…');
   var prev = $('#rv-live');
   var out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
   var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
-    look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '',
+    look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [],
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
-  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
-  brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
+  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
+  brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · herramientas: ' + ((look.tools || []).map(function (k) { return TOOLS[k].name; }).join(', ') || 'ninguna') + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
   return res;
 }
 
@@ -2527,6 +2810,8 @@ var CSS = '\
 .rv-look .sw.minimal i{font-family:Montserrat,sans-serif;font-weight:600;font-size:18px;color:#111;text-shadow:none;border-bottom:2px solid #E8B64A}\
 .rv-look .sw.neon i{font-family:Anton,Impact,sans-serif;font-size:24px;color:#fff;text-shadow:0 0 8px #3BE3A6,0 0 18px #3BE3A6,0 0 30px #ff2d75}\
 .rv-look .sw.auto{background:linear-gradient(135deg,#1d1d1d,#2b2b2b)}\
+.rv-look .sw.manga i{font-family:"Permanent Marker",cursive;font-size:24px;color:#111;background:#fff;border:3px solid #111;border-radius:16px;padding:2px 10px;text-shadow:none;transform:rotate(-4deg)}\
+.rv-look .sw.lujo i{font-family:Cinzel,Georgia,serif;font-size:20px;letter-spacing:4px;color:#fff3c4;text-shadow:0 0 12px #E8B64A}\
 .rv-chip.lk{border-color:#2a3a4d}\
 .rv-res .st{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#9ab;background:#101820;border:1px solid #1f3346;border-radius:20px;padding:4px 10px;margin-top:10px}\
 ';
@@ -2572,7 +2857,7 @@ function build() {
     + '<button class="rv-b full" id="rv-tk-up" style="margin-top:10px">Subir el video o el audio</button>'
     + '<div class="rv-hint">Con solo el link no se puede: TikTok no deja que una app web descargue sus videos.</div></div>'
     + '<div class="rv-it" data-a="beat"><div class="e">🥁</div><div class="t"><b>Música INKBOT</b><span>Libre de derechos, al ritmo de los cortes y con golpe en el resultado.</span></div><div class="r"></div></div>'
-    + '<div class="rv-seg" id="rv-bstyle" style="display:none;flex-wrap:wrap;margin:8px 0 4px"><button data-b="auto">Automático</button><button data-b="taiko">Taiko japonés</button><button data-b="phonk">Phonk</button><button data-b="trap">Trap japonés</button><button data-b="lofi">Lo-fi</button><button data-b="drill">Drill</button></div>'
+    + '<div class="rv-seg" id="rv-bstyle" style="display:none;flex-wrap:wrap;margin:8px 0 4px"><button data-b="auto">Automático</button><button data-b="taiko">Taiko japonés</button><button data-b="phonk">Phonk</button><button data-b="trap">Trap japonés</button><button data-b="lofi">Lo-fi</button><button data-b="drill">Drill</button><button data-b="dembow">Dembow</button><button data-b="epico">Épico</button></div>'
     + '</div><input type="file" id="rv-music" accept="audio/*,video/mp4" hidden>'
     + '<div class="rv-lb">Voz narrando</div><div class="rv-seg" id="rv-voz"><button data-v="auto">Automático</button><button data-v="siempre">Sí</button><button data-v="off">No</button></div>'
     + '<div class="rv-lb">Tipo de voz</div><div class="rv-row"><div class="rv-seg" id="rv-gen" style="flex:1"><button data-g="hombre">Hombre</button><button data-g="mujer">Mujer</button></div><button class="rv-b g" id="rv-listen" style="padding:12px 16px">▶ Escuchar</button></div>'
@@ -2586,6 +2871,7 @@ function build() {
     + '<div class="rv-lb">Efectos de sonido (whoosh en transiciones)</div><div class="rv-seg" id="rv-sfx"><button data-x="1">Sí</button><button data-x="0">No</button></div>'
     + '<div class="rv-lb">Subtítulos de la voz</div><div class="rv-seg" id="rv-subs" style="flex-wrap:wrap"><button data-s="auto">Auto</button><button data-s="karaoke">Karaoke</button><button data-s="word">Palabra grande</button><button data-s="box">Caja</button><button data-s="clean">Limpio</button></div>'
     + '<div class="rv-lb">Intensidad de efectos</div><div class="rv-seg" id="rv-fx"><button data-f="">Auto</button><button data-f="suave">Suave</button><button data-f="normal">Normal</button><button data-f="intenso">Intenso</button></div>'
+    + '<div class="rv-lb">Herramientas de edición</div><div class="rv-chips" id="rv-tools"></div><div class="rv-hint">Si no eliges ninguna, la IA escoge las mejores para cada reel (y varía para que no se repitan).</div>'
     + '<div class="rv-lb">Tu logo en el video</div><div class="rv-seg" id="rv-logo"><button data-l="final">Al final</button><button data-l="siempre">Siempre</button><button data-l="no">No</button></div>'
     + '<div class="rv-hint">Usa el logo que tienes en INKBOT (gato samurái por defecto). Se cambia en el menú principal → Diseño.</div>'
     + '</div></details></div>'
@@ -2710,7 +2996,7 @@ function wire() {
     ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { CFG[k] = $('#rv-c-' + k).value.trim(); });
     $('#rv-hname').textContent = CFG.handle; CFG.elevenKey = $('#rv-c-eleven').value.trim(); setGemKey($('#rv-c-gem').value.trim()); saveCfg(); renderVoice(); fitCache = {}; renderHooks(); toast('Guardado'); $('#rv-sheet').classList.remove('on');
   };
-  renderTpls(); renderLooks(); renderHooks(); renderAudio(); renderClips(); go(1);
+  renderTpls(); renderLooks(); renderTools(); renderHooks(); renderAudio(); renderClips(); go(1);
 }
 function setGemKey(k) {
   CFG.geminiKey = k || ''; saveCfg();
@@ -2816,7 +3102,7 @@ function renderTpls() {
     };
   });
 }
-var LOOK_SAMPLE = { viral: '<i>ASÍ <u>QUEDÓ</u></i>', cine: '<i>KOI</i>', japones: '<i>彫</i>', oscuro: '<i>DARK</i>', minimal: '<i>Koi</i>', neon: '<i>NEÓN</i>' };
+var LOOK_SAMPLE = { manga: '<i>¡BAM!</i>', lujo: '<i>KOI</i>', viral: '<i>ASÍ <u>QUEDÓ</u></i>', cine: '<i>KOI</i>', japones: '<i>彫</i>', oscuro: '<i>DARK</i>', minimal: '<i>Koi</i>', neon: '<i>NEÓN</i>' };
 function renderLooks() {
   var box = $('#rv-looks'); if (!box) return;
   var items = [{ k: 'auto', name: 'Automático', desc: 'La IA elige el look que mejor le queda a tu tatuaje.', sw: '', em: '✨' }].concat(STYLE_KEYS.map(function (k) { var st = STYLES[k]; return { k: k, name: st.name, desc: st.desc, sw: st.sw }; }));
@@ -2824,6 +3110,11 @@ function renderLooks() {
     return '<button class="rv-look' + ((S.style || 'auto') === it.k ? ' on' : '') + '" data-s="' + it.k + '"><span class="sw ' + it.k + '"' + (it.sw ? ' style="background:' + it.sw + '"' : '') + '>' + (it.k === 'auto' ? '<i>✨</i>' : LOOK_SAMPLE[it.k]) + '</span><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></button>';
   }).join('');
   $$('.rv-look', box).forEach(function (b) { b.onclick = function () { S.style = b.dataset.s; renderLooks(); }; });
+}
+function renderTools() {
+  var box = $('#rv-tools'); if (!box) return; var on = S.tools || [];
+  box.innerHTML = '<button class="rv-chip' + (!on.length ? ' on' : '') + '" data-t="">✨ Automático</button>' + TOOL_KEYS.map(function (k) { return '<button class="rv-chip' + (on.indexOf(k) >= 0 ? ' on' : '') + '" data-t="' + k + '" title="' + esc(TOOLS[k].desc) + '">' + TOOLS[k].emoji + ' ' + esc(TOOLS[k].name) + '</button>'; }).join('');
+  $$('.rv-chip', box).forEach(function (b) { b.onclick = function () { var k = b.dataset.t; if (!k) S.tools = []; else { S.tools = (S.tools || []).slice(); var i = S.tools.indexOf(k); if (i >= 0) S.tools.splice(i, 1); else S.tools.push(k); } renderTools(); }; });
 }
 function renderHooks() {
   var box = $('#rv-hooks'); if (!box) return;
@@ -2934,6 +3225,7 @@ function renderResults() {
       + (S.results.length > 1 ? '<div class="rv-lb" style="margin-top:0">' + r.emoji + ' ' + esc(r.tplName) + '</div>' : '')
       + '<video src="' + r.url + '" controls playsinline preload="metadata"></video>'
       + (r.styleName ? '<div class="st">' + r.styleEmoji + ' ' + esc(r.styleName) + (r.look && r.look.subs && r.voice ? ' · subtítulos ' + esc((SUBS_STYLES[r.look.subs] || '').toLowerCase()) : '') + (r.look && r.look.fx && r.look.fx !== 'normal' ? ' · efectos ' + r.look.fx : '') + '</div>' : '')
+      + (r.tools && r.tools.length ? '<div class="st" style="margin-left:6px">🧰 ' + r.tools.map(function (k) { return TOOLS[k] ? TOOLS[k].emoji + ' ' + esc(TOOLS[k].name) : ''; }).join(' · ') + '</div>' : '')
       + '<div class="rv-acts"><button class="rv-b" data-act="share">Compartir a Instagram / TikTok</button><button class="rv-b g" data-act="dl" aria-label="Descargar">⬇</button></div>'
       + (r.okMsg ? '<div class="rv-ok">' + esc(r.okMsg) + '</div>' : '')
       + (r.warn ? '<div class="rv-warn">⚠ ' + esc(r.warn) + '</div>' : '')
@@ -2942,7 +3234,7 @@ function renderResults() {
       + (r.audioMode === 'trend' ? '<div class="rv-card"><div class="l">Qué audio ponerle en IG / TikTok</div>' + esc(p.audioTip) + (r.voice ? '\nBaja ese audio a ~20 % para que se escuche la voz.' : '') + '</div>' : '')
       + '<div class="rv-edit"><div class="l">✏️ ¿Qué le cambio?</div>'
       + '<div class="rv-chips">' + ['Menos cortes', 'Más dinámico', 'Más cámara lenta', 'Empieza con el resultado', 'No muestres el final al inicio', 'Más corto', 'Más largo', 'Otro gancho', 'Voz de mujer', 'Voz de hombre'].map(function (q) { return '<button class="rv-chip" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
-      + '<div class="rv-lb" style="margin:12px 0 6px">Look</div><div class="rv-chips">' + ['Otro estilo', 'Más cinematográfico', 'Estilo japonés', 'Más oscuro', 'Más efectos', 'Menos efectos', 'Otra letra', 'Subtítulos grandes', 'Blanco y negro', 'Más color', 'Sin barras de cine', 'Logo siempre'].filter(function (q) { return !(q === 'Sin barras de cine' && !(r.look && r.look.bars)) && !(q === 'Subtítulos grandes' && !r.voice); }).map(function (q) { return '<button class="rv-chip lk" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
+      + '<div class="rv-lb" style="margin:12px 0 6px">Look</div><div class="rv-chips">' + ['Otro estilo', 'Más cinematográfico', 'Estilo japonés', 'Estilo manga', 'Lujo dorado', 'Más oscuro', 'Ponle contador de horas', 'Blanco y negro al inicio', 'Con pétalos de sakura', 'Rodea el detalle', 'Antes y después deslizable', 'Emojis', 'Quita los stickers', 'Más efectos', 'Menos efectos', 'Otra letra', 'Subtítulos grandes', 'Blanco y negro', 'Más color', 'Sin barras de cine', 'Logo siempre'].filter(function (q) { return !(q === 'Sin barras de cine' && !(r.look && r.look.bars)) && !(q === 'Subtítulos grandes' && !r.voice); }).map(function (q) { return '<button class="rv-chip lk" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
       + '<div class="rv-row" style="align-items:flex-start;margin-top:10px"><textarea class="rv-in" id="rv-ed-' + i + '" rows="2" style="resize:none" placeholder="Escríbelo o díctalo: «menos cortes y que el final dure más»"></textarea><button class="rv-mic" data-for="rv-ed-' + i + '" aria-label="Dictar">🎤</button></div>'
       + '<button class="rv-b full" data-act="edit" style="margin-top:10px">Aplicar cambios</button><div class="rv-msg" id="rv-ed-st-' + i + '"></div></div>'
       + '<div class="rv-rate">¿Te gustó? <button data-rate="2">🔥</button><button data-rate="1">👍</button><button data-rate="-1">👎</button></div></div>';
@@ -2963,12 +3255,18 @@ function renderResults() {
   });
 }
 // ── Pedirle cambios al reel (escrito o dictado) y que aprenda tus gustos ──
+var TOOL_RX = [['colorpop', /blanco y negro (al|en el) (inicio|principio|proceso)|de blanco y negro a color|color pop/], ['contador', /contador|reloj|cuenta (de )?las horas/], ['ubicacion', /ubicaci[oó]n|etiqueta (de|con) (mi )?ciudad/],
+  ['comentario', /burbuja|respondiendo|respuesta a (un )?comentario/], ['pregunta', /sticker de pregunta|caja de pregunta|pregunta al final/], ['emojis', /emojis?/], ['rodear', /c[ií]rculo|rodea|flecha|se[nñ]ala el/],
+  ['deslizador', /deslizable|barra que desliza|desliza(dor)?|comparaci[oó]n/], ['zoomdetalle', /zoom al detalle|acercamiento|acerca(te)? al (detalle|tatuaje)/], ['rayos', /rayos|luz detr[aá]s/],
+  ['particulas', /p[eé]talos|sakura|chispas|part[ií]culas|polvo dorado|brillitos/], ['velocidad', /l[ií]neas de velocidad/], ['latido', /latido|coraz[oó]n/], ['cuenta', /cuenta regresiva|3,? 2,? 1/], ['parte', /parte (1|uno)|como serie/], ['titulo', /nombre del dise[nñ]o|t[ií]tulo (del|sobre el) (dise[nñ]o|resultado)/]];
 function parseLocal(t) {
   t = ' ' + String(t || '').toLowerCase() + ' ';
   var c = { cortes: 0, velocidad: 0, transiciones: 0, rampa: 0, abrir: 'igual', dur: 0, durRel: 0, voz: 'igual', gancho: '', otroGancho: false, aprender: [], estilo: 'igual', subs: 'igual', efectos: 'igual', color: 'igual', barras: 'igual', letra: false, logo: 'igual' };
   // look de la edición
   if (/otro estilo|cambia el estilo|otro look|cambia el look/.test(t)) c.estilo = 'otro';
   else if (/cinematogr|de cine\b|pel[ií]cula|cinem/.test(t)) c.estilo = 'cine';
+  else if (/manga|anime|c[oó]mic/.test(t)) c.estilo = 'manga';
+  else if (/lujo|dorado|premium|[eé]pico/.test(t)) c.estilo = 'lujo';
   else if (/japon[eé]s|tinta|sumi|oriental|irezumi/.test(t)) c.estilo = 'japones';
   else if (/m[aá]s oscuro|oscuro|phonk|dark|siniestr|terror/.test(t)) c.estilo = 'oscuro';
   else if (/minimal|elegante|limpio|sobrio|sencillo|discreto/.test(t) && !/subt[ií]tulo/.test(t)) c.estilo = 'minimal';
@@ -2983,6 +3281,12 @@ function parseLocal(t) {
   if (/blanco y negro|b\/n|sin color|escala de grises/.test(t)) c.color = 'mono'; else if (/m[aá]s color|m[aá]s saturad|colores? (m[aá]s )?vivos?/.test(t)) c.color = 'punch';
   else if (/m[aá]s c[aá]lido|tono c[aá]lido/.test(t)) c.color = 'calido'; else if (/colores? natural|color real/.test(t)) c.color = 'base'; else if (/vintage|retro|antiguo/.test(t)) c.color = 'vintage';
   if (/otra letra|otra fuente|otro tipo de letra|cambia la letra|otro estilo de texto|otros textos animados/.test(t)) c.letra = true;
+  // herramientas: «ponle contador», «quita los emojis», «con pétalos de sakura»…
+  c.toolsAdd = []; c.toolsDel = [];
+  TOOL_RX.forEach(function (tr) { var m = t.match(tr[1]); if (!m) return; var pre = t.slice(Math.max(0, m.index - 22), m.index); (/(sin|quita\w*|no (pongas|uses|quiero|me gusta)|elimina\w*|borra\w*)\s+(el |la |los |las |un |una |esa? |esos? )?$/.test(pre) ? c.toolsDel : c.toolsAdd).push(tr[0]); });
+  if (/(quita|sin|elimina)\w* (los |todos los )?stickers|menos cosas encima|m[aá]s limpio/.test(t)) c.toolsDel = c.toolsDel.concat(['comentario', 'pregunta', 'rodear', 'titulo', 'parte', 'ubicacion', 'contador', 'cuenta']);
+  if (c.toolsAdd.indexOf('colorpop') >= 0 && c.color === 'mono') c.color = 'igual';
+  c.particles = /sakura|p[eé]talos/.test(t) ? 'sakura' : /chispas|fuego|brasas/.test(t) ? 'chispas' : /polvo dorado|brillitos|destellos dorados/.test(t) ? 'oro' : '';
   if (/sin logo|quita (el|mi) logo/.test(t)) c.logo = 'no'; else if (/logo siempre|logo en la esquina|logo todo el video/.test(t)) c.logo = 'siempre'; else if (/logo al final/.test(t)) c.logo = 'final';
   if (/sin c[aá]mara lenta|quita la c[aá]mara lenta|velocidad pareja|sin rampas?/.test(t)) { c.rampa = -2; c.aprender.push('prefiere velocidad pareja, sin cámara lenta'); }
   else if (/c[aá]mara lenta|slow ?mo|rampas?|velocity/.test(t)) c.rampa = 1;
@@ -3009,7 +3313,7 @@ async function interpretEdit(text, r) {
       + '\nREEL ACTUAL: formato ' + r.tplName + ', look de edición ' + (r.styleName || '—') + ', ' + Math.round(r.T) + ' s, gancho "' + (r.plan.hook || '') + '", ' + (r.voice ? 'con voz' : 'sin voz') + '.\n'
       + 'Responde SOLO JSON: {"cortes":-2..2 (negativo = menos cortes/tomas más largas),"velocidad":-2..2 (negativo = más lento/natural),"transiciones":-2..2,"camara_lenta":-2..2 (rampas de velocidad: negativo = velocidad pareja),"abrir_con_resultado":"igual|si|no","duracion_seg":número o 0,'
       + '"voz":"igual|hombre|mujer|sin|con","gancho":"nuevo gancho si lo pide (máx 8 palabras, *palabra clave* entre asteriscos) o vacío","narracion":"instrucción para reescribir la narración si lo pide, o vacío",'
-      + '"estilo":"igual|viral|cine|japones|oscuro|minimal|neon|otro (look de la edición: viral dinámico, cinematográfico, japonés con tinta, oscuro/phonk, minimal elegante, neón)","subtitulos":"igual|karaoke|word (palabra grande)|box (caja blanca)|clean (limpio y pequeño)|neon","efectos":"igual|suave|normal|intenso","color":"igual|base|calido|punch|suave|mono|vintage|cine","barras":"igual|si|no (barras de cine)","letra":"igual|otra","logo":"igual|final|siempre|no",'
+      + '"estilo":"igual|viral|cine|japones|oscuro|minimal|neon|manga|lujo|otro (look de la edición: viral dinámico, cinematográfico, japonés con tinta, oscuro/phonk, minimal elegante, neón, manga/anime, lujo dorado)","agregar_herramientas":["claves de: ' + TOOL_KEYS.join(', ') + '"],"quitar_herramientas":["claves"],"subtitulos":"igual|karaoke|word (palabra grande)|box (caja blanca)|clean (limpio y pequeño)|neon","efectos":"igual|suave|normal|intenso","color":"igual|base|calido|punch|suave|mono|vintage|cine","barras":"igual|si|no (barras de cine)","letra":"igual|otra","logo":"igual|final|siempre|no",'
       + '"caption":"instrucción para cambiar el caption si lo pide, o vacío","aprender":"regla corta de gusto GENERAL que sirva para futuros reels (ej. prefiere tomas largas), o vacío si es algo solo de este video","resumen":"qué vas a cambiar, 1 frase, en español"}',
       { maxTokens: 500, temperature: .3, verify: false }), 100000);
     c.cortes = clamp(+j.cortes || c.cortes, -2, 2); c.velocidad = clamp(+j.velocidad || c.velocidad, -2, 2); c.transiciones = clamp(+j.transiciones || c.transiciones, -2, 2);
@@ -3026,6 +3330,8 @@ async function interpretEdit(text, r) {
     if (j.barras === 'si' || j.barras === 'no') c.barras = j.barras;
     if (j.letra === 'otra') c.letra = true;
     if (j.logo === 'final' || j.logo === 'siempre' || j.logo === 'no') c.logo = j.logo;
+    if (Array.isArray(j.agregar_herramientas)) c.toolsAdd = cleanTools((c.toolsAdd || []).concat(j.agregar_herramientas));
+    if (Array.isArray(j.quitar_herramientas)) c.toolsDel = cleanTools((c.toolsDel || []).concat(j.quitar_herramientas));
   } catch (e) {}
   return c;
 }
@@ -3054,6 +3360,10 @@ async function applyEdit(i, text) {
   if (c.color !== 'igual') { lp.grade = c.color; lp.gradeLock = true; }
   if (c.barras !== 'igual') { lp.bars = c.barras === 'si'; lp.barsLock = true; }
   if (c.letra) lp.restyleText = true;
+  if (c.particles) lp.particles = c.particles;
+  LEARN.tools = LEARN.tools || {};
+  if (c.toolsAdd && c.toolsAdd.length) { lp.toolsAdd = c.toolsAdd; c.toolsAdd.forEach(function (k) { LEARN.tools[k] = clamp((LEARN.tools[k] || 0) + .5, -3, 3); }); }
+  if (c.toolsDel && c.toolsDel.length) { lp.toolsDel = c.toolsDel; c.toolsDel.forEach(function (k) { LEARN.tools[k] = clamp((LEARN.tools[k] || 0) - .7, -3, 3); }); }
   if (c.logo !== 'igual') { CFG.logo = c.logo; saveCfg(); lp.logo = c.logo; LOGO.p = null; }
   saveLearn();
   if (Object.keys(lp).length) opts.lookPatch = lp;
@@ -3095,7 +3405,7 @@ function copy(t, silent) {
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
   else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); }
 }
-function rate(id, v) { var h = history(), it = null; h.forEach(function (x) { if (x.id === id) { x.rating = v; it = x; } }); lsSet(LS.hist, h); if (it && it.style) { LEARN.styles = LEARN.styles || {}; LEARN.styles[it.style] = clamp((LEARN.styles[it.style] || 0) + v * .5, -3, 4); saveLearn(); } if (it) brain(v > 1 ? 'le encantó 🔥' : v > 0 ? 'le gustó 👍' : 'no le gustó 👎', 'reel', it.hook, 'formato: ' + (it.tplName || it.tpl) + ' · ' + (it.T || '') + ' s'); }
+function rate(id, v) { var h = history(), it = null; h.forEach(function (x) { if (x.id === id) { x.rating = v; it = x; } }); lsSet(LS.hist, h); if (it && it.style) { LEARN.styles = LEARN.styles || {}; LEARN.styles[it.style] = clamp((LEARN.styles[it.style] || 0) + v * .5, -3, 4); LEARN.tools = LEARN.tools || {}; (it.tools || []).forEach(function (k) { LEARN.tools[k] = clamp((LEARN.tools[k] || 0) + v * .3, -3, 3); }); saveLearn(); } if (it) brain(v > 1 ? 'le encantó 🔥' : v > 0 ? 'le gustó 👍' : 'no le gustó 👎', 'reel', it.hook, 'formato: ' + (it.tplName || it.tpl) + ' · ' + (it.T || '') + ' s'); }
 // recuerdo para el cerebro de tatuaje (Neural Brain)
 function brain(act, type, title, text) { try { if (window.BRAIN) window.BRAIN.send({ act: act, type: type, title: String(title || '').replace(/\*/g, ''), text: text || '' }); } catch (e) {} }
 function renderHistory() {

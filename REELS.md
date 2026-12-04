@@ -25,6 +25,14 @@ En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Auto
 - **Destellos** sobre el tatuaje terminado, sonidos «pop» cuando entran los textos y campanita al revelar.
 - Los textos entran en un golpe de la música, los cortes caen en las pausas de la voz (no a media palabra) y cada corte cae exacto en un cuadro.
 
+## Caja de herramientas (tipo CapCut)
+La IA elige de 2 a 5 por reel (y varía), las eliges tú en Audio → «Más opciones», o se las pides en «¿Qué le cambio?» («ponle contador», «quita los emojis», «con pétalos de sakura»…). Aprende cuáles te gustan con 🔥👍👎.
+- 🎨 Blanco y negro → color · ⏱ Contador de horas · 📍 Ubicación animada · 💬 Respuesta a comentario (estilo TikTok) · ❓ Sticker de pregunta (estilo Instagram)
+- 😍 Emojis automáticos en los subtítulos · ⭕ Círculo a mano y flecha sobre el detalle · ↔️ Antes / después deslizable · 🔍 Zoom al detalle · ✨ Rayos de luz
+- 🌸 Partículas (sakura, chispas o polvo dorado) · 💨 Líneas de velocidad anime · 💓 Latido antes del resultado · 3️⃣ Cuenta regresiva · 🔖 «Parte 1» · 🏷️ Nombre del diseño como título de película
+- Looks nuevos: 💥 **Manga / Anime** (globos de cómic, puntos, líneas de velocidad) y 👑 **Lujo dorado** (polvo dorado, rayos, música épica).
+- Música nueva: **Dembow** y **Épico cinematográfico**. Formato nuevo: **Responder comentario**.
+
 ## Voz y mezcla (nuevo)
 - Cada palabra de los subtítulos se afina con la energía real de la voz: se ilumina justo cuando suena.
 - Voz de locutor: quita retumbe y «lodo», agrega presencia y brillo, compresor propio.
