@@ -25,6 +25,25 @@ En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Auto
 - **Destellos** sobre el tatuaje terminado, sonidos «pop» cuando entran los textos y campanita al revelar.
 - Los textos entran en un golpe de la música, los cortes caen en las pausas de la voz (no a media palabra) y cada corte cae exacto en un cuadro.
 
+## ✍️ Texto y narración (nuevo)
+- **Tu voz clonada:** en ⚙ › Voz pon el «Voice ID» de tu voz de ElevenLabs y todos los reels narran con tu voz.
+- **Guion humano:** frases de máximo 10 palabras, sin relleno; las largas se parten solas y el cierre siempre pide un comentario concreto.
+- **Subtítulos con palabras clave de color:** el diseño, la zona, los colores y las horas se pintan del color del look.
+
+## 🎬 Edición más humana (nuevo)
+- **Ritmo con respiros:** después de 2 cortes rápidos viene una toma más larga, y se acelera antes del resultado.
+- **Loop perfecto:** el final se funde con el primer cuadro y el reel se repite sin que se note.
+- **Reencuadre inteligente:** la cámara virtual sigue suave a la aguja y la mano.
+- **Estabilizador:** compensa la vibración del celular en los clips movidos (Auto / Siempre / No).
+- **Sonido real de tus clips:** la máquina de tatuar bajita debajo de la música (más fuerte en ASMR).
+- **Que no se sature:** nunca más de 2 textos o stickers a la vez (1 si hay voz) y cada esquina con uno solo; los demás se recorren a un hueco libre o se quitan.
+
+## 🔥 Formatos nuevos (nuevo)
+- ☀️ **Un día en mi vida**, 🆚 **¿Cuál elegirías?** (sube primero 2 diseños: A, B, pantalla dividida con «VS» y la pregunta), 🖼️ **Carrusel de fotos con música** (cada foto cambia en el golpe) y 🔖 **Serie por partes** (lleva la cuenta: Parte 1, 2, 3… del mismo tatuaje).
+
+## ⚙️ Calidad técnica (nuevo)
+- 60 fps automáticos si todos tus clips son de 60 (más fluido), H.264 High a 10 Mbps (16 Mbps a 60 fps) y audio AAC a 192 kbps.
+
 ## 👁 La IA ve tus clips (nuevo)
 - Al crear, la IA mira cuadros de cada clip (hojas de contacto numeradas, solo imágenes pequeñas) con Gemini o Groq si tienes llave (o la IA gratis): dice qué momento es cada cuadro (diseño, plantilla, línea, sombra, color, limpieza, resultado, **reacción del cliente**…), su calidad y qué tanto detiene el scroll.
 - Con eso: los cortes escogen los mejores momentos de verdad (y evitan limpiezas, guantes o cuadros borrosos), el gancho abre con la reacción o el mejor momento, las etapas se nombran solas, y el guion habla de lo que realmente se ve (si no describiste el tatuaje, usa lo que vio).

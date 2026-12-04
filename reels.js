@@ -106,9 +106,20 @@ Object.assign(TPL, {
 });
 TPL.respuesta = { like: 'narrado', name: 'Responder comentario', emoji: '💬', dur: [15, 40], bpm: 88, voice: true, hint: 'Formato «respondiendo al comentario»: escribe en "comentario" una pregunta realista de un seguidor (sobre el dolor, el tiempo, el diseño o los cuidados; nunca precios) y la narración la responde con datos verídicos.',
   desc: 'Responde la pregunta de un seguidor con la burbuja de comentario de TikTok.', hooks: ['Me preguntaron si *duele*…', 'Respondiendo: ¿cuánto *tardaste*?', '¿Se puede tatuar *encima*?'] };
+Object.assign(TPL, {
+  dia: { like: 'etapas', keepCase: true, noDots: true, name: 'Un día en mi vida', emoji: '☀️', dur: [18, 45], bpm: 96, voice: false, hint: 'Formato «un día en la vida de un tatuador»: en "lineas" pon UNA línea por clip, en orden, con hora y acción, cortas y reales (ej. «8:30 · Café y diseño», «11:00 · Plantilla», «14:00 · Color»), sin inventar lo que no se ve.',
+    desc: 'Tu día de tatuador clip por clip, con la hora y lo que haces.', hooks: ['Un día en mi vida como *tatuador*', 'Así es un día en el *estudio*', 'De 8 a.m. a *este resultado*'] },
+  fotos: { like: 'revelacion', photo: true, name: 'Carrusel de fotos con música', emoji: '🖼️', dur: [8, 18], bpm: 104, voice: false, hint: 'Video de fotos al ritmo: textos muy cortos (máx 4 palabras).',
+    desc: 'Tus fotos cambian al golpe de la música, con movimiento y destellos.', hooks: ['Mis favoritos del *mes*', 'Puro *{estilo}*', '¿Cuál es tu *favorito*?'] },
+  eleccion: { like: 'encuesta', choice: true, name: '¿Cuál elegirías?', emoji: '🆚', dur: [12, 24], bpm: 100, voice: false, hint: 'Formato «¿cuál elegirías?»: las 2 primeras fotos son dos opciones de diseño (A y B). El gancho pregunta cuál se tatuarían y la pregunta final pide comentar A o B.',
+    desc: 'Sube 2 diseños primero: el video pregunta A o B y la gente comenta.', hooks: ['¿Cuál te *tatuarías*?', '¿A o B? *Comenta*', 'Solo puedes elegir *uno*'] },
+  serie: { like: 'revelacion', series: true, name: 'Serie por partes', emoji: '🔖', dur: [14, 30], bpm: 96, voice: false, hint: 'Es una SERIE: el gancho menciona la parte y el cierre invita a seguirte para ver la siguiente parte.',
+    desc: 'Parte 1, 2, 3… del mismo tatuaje: la gente te sigue para ver la siguiente.', hooks: ['Parte {parte}: *{desc}*', 'Así va este *tatuaje* (parte {parte})', 'No te pierdas la *siguiente parte*'] }
+});
 var GROUPS = [
-  ['Proceso y resultado', ['revelacion', 'antesdespues', 'timelapse', 'etapas', 'diseno', 'asmr', 'sanado']],
-  ['Con voz', ['narrado', 'respuesta', 'significado', 'cuidados', 'cliente', 'marca', 'local']],
+  ['Proceso y resultado', ['revelacion', 'antesdespues', 'timelapse', 'etapas', 'diseno', 'asmr', 'sanado', 'serie']],
+  ['Lo que está pegando', ['dia', 'eleccion', 'fotos', 'respuesta']],
+  ['Con voz', ['narrado', 'significado', 'cuidados', 'cliente', 'marca', 'local']],
   ['Texto en pantalla', ['pov', 'tendencia', 'mitos', 'encuesta']],
   ['Promoción', ['promo']]
 ];
@@ -123,6 +134,7 @@ var PARAMS = {
   asmr: { k: [3, 5], speed: .85, revFrac: .3, calm: true },
   marca: { k: [2, 4], speed: 1.8, revFrac: .26, calm: true }
 };
+function seriesPart() { var d = (S.desc || 'serie').toLowerCase().trim(), m = lsGet('reels-series-v1', {}); return (m[d] || 0) + 1; }
 function paramsOf(tpl) { var p = Object.assign({}, PARAMS[tpl.base] || PARAMS.revelacion); ['k', 'speed', 'revFrac', 'accel', 'calm'].forEach(function (k) { if (tpl[k] != null) p[k] = tpl[k]; }); return p; }
 var BASES = Object.keys(TPL);
 function customTpls() { return lsGet(LS.tpl, []); }
@@ -138,7 +150,7 @@ function getTpl(key) {
 }
 function fillVars(s, extra) {
   var horas = (extra && extra.horas) || 6;
-  return String(s || '').replace(/\{ciudad\}/g, (CFG.ciudad || '').split(',')[0]).replace(/\{estilo\}/g, CFG.estilo || 'tatuaje')
+  return String(s || '').replace(/\{parte\}/g, (extra && extra.parte) || seriesPart()).replace(/\{desc\}/g, (S.desc || 'este tatuaje').split(/[,.]/)[0]).replace(/\{ciudad\}/g, (CFG.ciudad || '').split(',')[0]).replace(/\{estilo\}/g, CFG.estilo || 'tatuaje')
     .replace(/\{horas\}/g, horas).replace(/\{seg\}/g, (extra && extra.seg) || 15);
 }
 
@@ -238,6 +250,7 @@ async function analyzeClip(clip, onp) {
   for (var si = 1; si < samples.length - 1; si++) { samples[si].fcx = (samples[si - 1].cx + samples[si].cx * 2 + samples[si + 1].cx) / 4; samples[si].fcy = (samples[si - 1].cy + samples[si].cy * 2 + samples[si + 1].cy) / 4; }
   samples.forEach(function (x) { if (x.fcx == null) { x.fcx = x.cx; x.fcy = x.cy; } x.cx = x.fcx; x.cy = x.fcy; });
   clip.an = { samples: samples, step: step };
+  var sprs = samples.map(function (x) { return x.spread || 0; }); clip.shaky = pct(sprs, .5) > .36 || pct(sprs, .75) > .5; // cámara movida → se estabiliza
   // cuadros por segundo reales del clip (para saber cuánta cámara lenta aguanta sin repetir cuadros)
   try { var dm = await demux(clip); if (dm && dm.fps) clip.fps = dm.fps; } catch (e) {}
   if (!clip.fps) clip.fps = 30;
@@ -380,12 +393,16 @@ function snap(grid, t) { var b = grid[0], d = 1e9; for (var i = 0; i < grid.leng
 // Corta un tramo [a,b] siguiendo el ritmo: k beats por toma (con variación natural)
 function cutsBetween(grid, a, b, k, r, minLen) {
   minLen = minLen || 0.35;
-  var bi = grid.length > 1 ? grid[1] - grid[0] : 0.6, out = [], t = a;
+  var bi = grid.length > 1 ? grid[1] - grid[0] : 0.6, out = [], t = a, short = 0;
   while (t < b - 1e-3) {
-    var kk = k >= 2 ? k + (r() < .25 ? -1 : r() < .2 ? 1 : 0) : k;
+    var kk = k >= 2 ? k + (r() < .25 ? -1 : r() < .2 ? 1 : 0) : k, prog = (t - a) / Math.max(.1, b - a);
+    // edición humana: después de 2 cortes rápidos viene una toma más larga (respiro) y antes del resultado se acelera
+    if (short >= 2 && r() < .75) { kk = k + 2; short = 0; }
+    else if (prog > .7 && kk > 1 && r() < .55) kk = Math.max(1, kk - 1);
     var next = snap(grid, t + Math.max(minLen, kk * bi));
     if (next <= t + 1e-3) next = t + Math.max(minLen, kk * bi);
     if (b - next < minLen) next = b;
+    if (next - t <= bi * 2.1) short++; else short = 0;
     out.push(next - t); t = next;
   }
   return out;
@@ -470,7 +487,7 @@ function autoTools(tpl, styleKey, voice, rr) {
   // no saturar: máximo 5 herramientas, y no dos stickers que peleen por el mismo lugar
   if (out.indexOf('pregunta') >= 0 && out.indexOf('titulo') >= 0) out.splice(out.indexOf('titulo'), 1);
   if (out.indexOf('cuenta') >= 0 && out.indexOf('latido') >= 0) out.splice(out.indexOf('latido'), 1);
-  return out.slice(0, 5);
+  return out.slice(0, 4);
 }
 function cleanTools(list) { return (Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(function (x) { return String(x).toLowerCase().trim(); }).filter(function (x, i, a) { return TOOLS[x] && a.indexOf(x) === i; }); }
 // Emojis automáticos: palabra (sin acentos) → emoji
@@ -601,6 +618,26 @@ function drawTool(ctx, o, t, lt, out, sty, edl) {
   } else if (o.type === 'part') {
     ctx.save(); ctx.globalAlpha *= clamp(lt / .3, 0, 1) * out; ctx.translate(W - 60, sty.bars ? 230 : 150); ctx.rotate(.06); ctx.font = FONTS.anton(50); var pw = ctx.measureText(o.text).width + 50;
     ctx.fillStyle = acc; roundRect(ctx, -pw, -40, pw, 80, 14); ctx.fill(); ctx.fillStyle = '#111'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(o.text, -25, 3); ctx.restore();
+  } else if (o.type === 'ablabel') {
+    // letra grande de la opción (A / B) en una esquina
+    var e4 = easeOutBack(clamp(lt / .35, 0, 1)); ctx.save(); ctx.globalAlpha *= out; ctx.translate(W - 150, H * .3); ctx.scale(e4, e4); ctx.rotate(.08);
+    ctx.fillStyle = o.text === 'A' ? '#CC0000' : acc === '#CC0000' ? GOLD : acc; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(0, 0, 105, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.font = FONTS.anton(150); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.text, 0, 8); ctx.restore();
+  } else if (o.type === 'split') {
+    // las dos opciones lado a lado + pregunta
+    var se = easeInOut(clamp(lt / .45, 0, 1)), half = W / 2;
+    ctx.save(); ctx.globalAlpha *= out; ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H);
+    [[o.a, 0, 'A'], [o.b, 1, 'B']].forEach(function (z) {
+      var im = z[0]; if (!im) return; ctx.save(); var x0 = z[1] ? half + (1 - se) * half : -(1 - se) * half; ctx.beginPath(); ctx.rect(x0, 0, half, H); ctx.clip(); ctx.translate(x0, 0);
+      drawImg(ctx, im, im.naturalWidth || im.width, im.naturalHeight || im.height, 0, half, H, 'cover', .5, .5, 1.02 + .04 * lt / 3, 0, 0, 0); ctx.restore();
+      ctx.save(); ctx.translate((z[1] ? half * 1.5 : half * .5), H * .36); ctx.fillStyle = z[2] === 'A' ? '#CC0000' : (acc === '#CC0000' ? GOLD : acc); ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = FONTS.anton(96); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(z[2], 0, 6); ctx.restore();
+    });
+    ctx.fillStyle = '#fff'; ctx.fillRect(half - 4, 0, 8, H);
+    var vs = easeOutBack(clamp((lt - .35) / .3, 0, 1)); ctx.translate(half, H * .5); ctx.scale(vs, vs); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 74, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = FONTS.anton(70); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('VS', 0, 4); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    var fq2 = cachedFit(ctx, 'sq' + o.q, function () { return fitText(ctx, o.q, FONTS.anton, 96, 56, W * .86, 2, true); });
+    ctx.globalAlpha = out * clamp((lt - .5) / .3, 0, 1); ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 24;
+    drawAnimatedBlock(ctx, fq2, FONTS.anton, H * .78, Math.max(0, lt - .5), { anim: 'pop', deco: 'box', em: acc, stroke: .1 });
+    ctx.restore();
   } else if (o.type === 'title') {
     var ft = cachedFit(ctx, 'tt' + o.text, function () { return fitText(ctx, o.text, FONTS.serif, 92, 50, W * .84, 2, true); }), ty = H * (o.y || .68);
     blockLines(ctx, ft, ty, lt, acc, out); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 24;
@@ -771,7 +808,7 @@ function toolOverlays(ov, c) {
   if (has('latido') && R0 > 2.5) out.heart = [R0 - 1.15, R0 - .82];
   if (has('zoomdetalle') && T - R0 > 3.5) out.zoomDetail = { a: R0 + 1.3, b: Math.min(endT, R0 + 4.2) };
   if (has('contador') && proc) { var hrs = +plan.hours || +((String(S.desc || '') + ' ' + String(S.about || '')).match(/(\d+(?:[.,]\d)?)\s*(h\b|hr|horas?)/i) || [])[1] || 0; hrs = clamp(hrs ? +String(hrs).replace(',', '.') : 3 + Math.round(Math.random() * 4), .5, 40);
-    ov.push({ type: 'counter', hours: hrs, a: Math.max(.3, c.hookEnd), b: R0, from: .3, to: Math.min(R0 + 1.6, endT) }); }
+    ov.push({ type: 'counter', hours: hrs, a: Math.max(.3, c.hookEnd), b: R0, from: .3, to: Math.min(R0 + (c.voice ? .9 : 1.6), endT) }); }
   if (has('ubicacion') && city) { var la = c.hookTo + .15; if (la + 2.4 < Math.max(R0, T * .6)) ov.push({ type: 'loc', text: city, sub: 'Tatuador · ' + (CFG.estilo || 'tatuajes'), from: la, to: la + 2.9 }); }
   if (has('comentario')) { var cm = String(plan.comment || '').trim() || ('¿Cuánto tardaste en ' + (S.desc ? 'el ' + S.desc.split(/[,.]/)[0] : 'este tatuaje') + '?'); var cto = Math.max(c.hookTo, 2.8);
     ov.push({ type: 'comment', text: cm, user: '@' + (plan.commentUser || 'cliente'), from: .15, to: cto });
@@ -787,6 +824,25 @@ function toolOverlays(ov, c) {
   if (has('parte') && c.V.logo !== 'siempre') ov.push({ type: 'part', text: plan.part || 'PARTE 1', from: .4, to: endT });
   if (has('emojis')) ov.forEach(function (x) { if (x.type === 'subs') x.emojis = true; });
   return out;
+}
+// Que no se sature: nunca más de 2 textos/stickers a la vez (además de los subtítulos). Gana el más importante;
+// los demás se recorren a un hueco libre o se quitan. Con voz, los stickers chicos dejan espacio a los subtítulos.
+var OV_PRI = { hook: 10, split: 10, cta: 9, end: 9, big: 8, countdown: 8, question: 7, comment: 7, ablabel: 7, label: 6, title: 6, slider: 6, pill: 5, circle: 5, loc: 4, counter: 3, part: 2 };
+function declutter(ov, T, voice) {
+  var busy = ov.filter(function (o) { return OV_PRI[o.type] != null; }).sort(function (a, b) { return OV_PRI[b.type] - OV_PRI[a.type]; }), kept = [];
+  // cada zona de la pantalla aguanta su propio límite: esquina sup. izquierda (contador, ubicación), esquina sup. derecha (parte, A/B) y el centro
+  var ZONE = { counter: 'tl', loc: 'tl', part: 'tr', ablabel: 'tr' };
+  function load(a, b, z) { var m = 0; for (var t = a; t < b; t += .2) { var c = 0; kept.forEach(function (k) { if ((ZONE[k.type] || 'c') === z && t >= k.from && t < k.to && k.type !== 'end' && k.type !== 'slider') c++; }); m = Math.max(m, c); } return m; }
+  var limit = voice ? 1 : 2;
+  busy.forEach(function (o) {
+    var z = ZONE[o.type] || 'c', lim = z !== 'c' ? 1 : OV_PRI[o.type] >= 8 ? 3 : limit;
+    if (o.type === 'end' || o.type === 'slider' || load(o.from, o.to, z) < lim) { kept.push(o); return; }
+    // se busca un hueco libre más adelante (sin salirse de su ventana razonable)
+    var len = o.to - o.from;
+    for (var st = o.from + .4; st + 1.4 <= T - 2.6; st += .4) { var en = Math.min(Math.max(o.to, st + 1.4), T - 2.6); if (en - st >= 1.4 && load(st, en, z) < lim) { o.from = st; o.to = en; kept.push(o); return; } }
+    o._drop = true;
+  });
+  for (var i = ov.length - 1; i >= 0; i--) if (ov[i]._drop) ov.splice(i, 1);
 }
 function finishOverlays(overlays, T, V, sty, endLen, noEnd) {
   if (LOGO.img && V.logo !== 'no' && CFG.marca && !noEnd) overlays.push({ type: 'end', from: Math.max(0, T - endLen), to: T });
@@ -869,12 +925,19 @@ function buildEDL(o) {
     else { var tsh = bestShot([tz], tzd, 1, 'reveal', st, [], r); if (tsh) { tsh.zoomA = 1.14; tsh.zoomB = 1.03; push([tsh], 'hook'); } }
     if (shots.length) { shots[shots.length - 1].teaser = true; hookEnd = tzd; }
   }
+  if (tpl.choice && !hookEnd && clips[0].kind === 'image' && clips[1] && clips[1].kind === 'image' && bodyClips.length >= 3 && R0 > 9) {
+    // opción A, opción B y las dos juntas con la pregunta
+    var cA = clips[0], cB = clips[1], dA = 2.1, dB = 2.1, dS = 2.8;
+    push([imgShot(cA, dA, 1.02, 1.1)], 'hook'); push([imgShot(cB, dB, 1.1, 1.02)], 'process'); push([imgShot(cA, dS, 1, 1)], 'process');
+    overlays.push({ type: 'ablabel', text: 'A', from: .15, to: dA - .05 }, { type: 'ablabel', text: 'B', from: dA + .1, to: dA + dB - .05 }, { type: 'split', a: cA.el, b: cB.el, q: plan.question || '¿A o B? Comenta', from: dA + dB, to: dA + dB + dS });
+    hookEnd = dA + dB + dS; bodyClips = bodyClips.filter(function (c) { return c !== cA && c !== cB; });
+  }
   var maxSp = (tpl.key === 'timelapse' ? 4 : base === 'asmr' ? 1 : P.calm ? 2 : 1.8) * Math.max(.6, spdF);
   var rampLv = lvl(E.ramp || 0), rampOK = rampLv > -2 && base !== 'asmr' && tpl.key !== 'timelapse', rampP = (rampLv <= -1 ? .3 : rampLv >= 1 ? .95 : .7) * (P.calm ? .65 : 1);
   var B = Math.max(0, R0 - hookEnd);
   var usable = bodyClips.map(function (c) { return c.kind === 'image' ? 0 : Math.max(.5, (c.dur || 1) - .5); });
-  var cap = bodyClips.map(function (c, i) { return c.kind === 'image' ? 3.5 : usable[i] / .85; });
-  var want = bodyClips.map(function (c, i) { return c.kind === 'image' ? 2.6 : Math.pow(usable[i], .7); });
+  var cap = bodyClips.map(function (c, i) { return c.kind === 'image' ? (tpl.photo ? bi * 3 : 3.5) : usable[i] / .85; });
+  var want = bodyClips.map(function (c, i) { return c.kind === 'image' ? (tpl.photo ? bi * 2 : 2.6) : Math.pow(usable[i], .7); });
   var alloc = bodyClips.map(function () { return 0; }), left = B;
   for (var pass = 0; pass < 6 && left > .05; pass++) {
     var open = alloc.map(function (a, i) { return a < cap[i] - 1e-3; }), ws = 0;
@@ -935,7 +998,7 @@ function buildEDL(o) {
       // en el resto de la lista, el primer tramo del primer clip hace de gancho
       if (ci === 0 && !hookEnd) for (var z = 1; z < segs.length; z++) segs[z].role = 'process';
     }
-    if (base === 'etapas') { var vl = bodyClips.map(function (bc) { return bc.visTag && MOMENTS[bc.visTag] ? MOMENTS[bc.visTag] : ''; }), lbs = stageLabels || (vl.filter(Boolean).length >= Math.ceil(bodyClips.length * .6) ? vl.map(function (x, k) { return x || defaultStages(bodyClips.length)[k]; }) : null) || defaultStages(bodyClips.length); overlays.push({ type: 'label', text: lbs[ci] || ('PASO ' + (ci + 1)), from: a, to: b, n: ci + 1, of: bodyClips.length }); }
+    if (base === 'etapas') { var vl = bodyClips.map(function (bc) { return bc.visTag && MOMENTS[bc.visTag] ? MOMENTS[bc.visTag] : ''; }), lbs = stageLabels || (vl.filter(Boolean).length >= Math.ceil(bodyClips.length * .6) ? vl.map(function (x, k) { return x || defaultStages(bodyClips.length)[k]; }) : null) || defaultStages(bodyClips.length); overlays.push({ type: 'label', text: lbs[ci] || ('PASO ' + (ci + 1)), from: a, to: b, n: ci + 1, of: tpl.noDots ? 0 : bodyClips.length, keep: !!tpl.keepCase }); }
   });
   if (!hookEnd) hookEnd = Math.min(2.6, R0 * .5);
 
@@ -1045,6 +1108,7 @@ function buildEDL(o) {
   if (hookMode === 'teaser' && shots[0]) impacts.push({ t: 0.02, a: .6 });
   var downs = o.musicSync && g.length > 3 ? g.filter(function (b, i) { return i % 4 === 0 && b > 1 && (b >= R0 + .4 || sty.key === 'oscuro') && b < T - endLen - .2; }) : [];
   var revFirst = shots.filter(function (x) { return x.role === 'reveal'; })[0] || null;
+  declutter(overlays, T, voice);
   if (TX.noFlash) shots.forEach(function (x) { x.flash = false; });
   return { colorPop: TX.colorPop, heart: TX.heart, zoomDetail: TX.zoomDetail, rays: TX.rays, particles: TX.particles, speedAt: TX.speedAt ? TX.speedAt.concat(downs) : null, tools: V.tools || [], T: T, shots: shots, overlays: overlays, reveal: R0, impacts: impacts, grade: V.grade || 'base', beats: V.pulse ? g.filter(function (b) { return b > .3 && b < T - endLen; }) : [], downs: downs, sty: sty, seed: o.seed % 9973, revealFirst: revFirst };
 }
@@ -1075,7 +1139,7 @@ function fx() {
   var bg = c.createLinearGradient(0, H * .55, 0, H); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = bg; c.fillRect(0, H * .55, W, H * .45);
   return FX;
 }
-function resetFX() { var f = fx(); f.hasPrev = false; f.lastShot = null; fitCache = {}; }
+function resetFX() { var f = fx(); f.hasPrev = false; f.lastShot = null; fitCache = {}; TRK = null; SB = null; }
 function drawCover(ctx, src, sw, sh, cx, cy, zoom, dx, dy, rot) {
   if (!sw || !sh) return;
   var sc = Math.max(W / sw, H / sh) * zoom, dw = sw * sc, dh = sh * sc;
@@ -1230,6 +1294,32 @@ function shakeAt(edl, t) {
   });
   return o;
 }
+var TRK = null, SB = null;
+// centro de la acción en este momento del clip (interpolado de las muestras del análisis)
+function trackAt(s, t) {
+  var ss = s.clip.an.samples; if (!ss || ss.length < 3) return null;
+  var ts = srcAt(s, t), i = 0; while (i < ss.length - 2 && ss[i + 1].t < ts) i++;
+  var a = ss[i], b = ss[i + 1], k = clamp((ts - a.t) / Math.max(.01, b.t - a.t), 0, 1);
+  return { x: a.cx + (b.cx - a.cx) * k, y: a.cy + (b.cy - a.cy) * k };
+}
+// estabilizador digital: mide cuánto se movió toda la imagen entre cuadros (en miniatura) y lo compensa suave
+function stabStep(s, src, sw, sh, deg) {
+  var f = fx(); if (!f.stc) { f.stc = mk(48, 86); f.stx = f.stc.getContext('2d', { willReadFrequently: true }); }
+  if (!SB || SB.s !== s) SB = { s: s, prev: null, px: 0, py: 0, sx: 0, sy: 0 };
+  try { drawImg(f.sctx, src, sw, sh, deg, 180, 320, 'cover', .5, .5, 1, 0, 0, 0); f.stx.drawImage(f.small, 0, 0, 180, 320, 0, 0, 48, 86); } catch (e) { return null; }
+  var d = f.stx.getImageData(0, 0, 48, 86).data, g = new Float32Array(48 * 86);
+  for (var i = 0, j = 0; i < d.length; i += 4, j++) g[j] = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+  if (SB.prev) {
+    var P = SB.prev, best = 1e18, bx = 0, by = 0;
+    for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+      var sad = 0; for (var y = 6; y < 80; y += 2) { var r0 = y * 48, r1 = (y - dy) * 48; for (var x = 6; x < 42; x += 2) sad += Math.abs(g[r0 + x] - P[r1 + x - dx]); }
+      if (sad < best) { best = sad; bx = dx; by = dy; }
+    }
+    SB.px += bx; SB.py += by;
+  }
+  SB.prev = g; SB.sx += (SB.px - SB.sx) * .08; SB.sy += (SB.py - SB.sy) * .08;
+  var k = W / 48; return { x: clamp((SB.sx - SB.px) * k, -70, 70), y: clamp((SB.sy - SB.py) * k, -70, 70) };
+}
 // Dibuja una imagen/cuadro rotado en un lienzo de tw×th, cubriendo (cover) o completo (fit)
 function drawImg(ctx, src, sw, sh, deg, tw, th, mode, cx, cy, zoom, dx, dy, rot) {
   if (!sw || !sh) return;
@@ -1257,6 +1347,13 @@ function drawBase(c, edl, s, t, el) {
   var src = el || s.clip.el || s.clip.still, isVF = typeof VideoFrame !== 'undefined' && src instanceof VideoFrame;
   var sw = s.kind === 'image' ? s.clip.w : (src && (isVF ? src.displayWidth : (src.videoWidth || src.width))), sh = s.kind === 'image' ? s.clip.h : (src && (isVF ? src.displayHeight : (src.videoHeight || src.height)));
   var deg = src && isVF && FX_ROT ? FX_ROT : 0, side = deg === 90 || deg === 270, ew = side ? sh : sw, eh = side ? sw : sh;
+  var scx = s.cx == null ? .5 : s.cx, scy = s.cy == null ? .5 : s.cy;
+  if (s.kind === 'video' && src) {
+    // reencuadre inteligente: la cámara virtual sigue suave a la aguja / la mano
+    if (edl.track !== false && s.clip.an) { var tk = trackAt(s, t); if (tk) { if (!TRK || TRK.s !== s) TRK = { s: s, x: scx * .4 + tk.x * .6, y: scy * .4 + tk.y * .6 }; TRK.x += (scx * .4 + tk.x * .6 - TRK.x) * .1; TRK.y += (scy * .4 + tk.y * .6 - TRK.y) * .1; scx = TRK.x; scy = TRK.y; } }
+    // estabilizador: compensa la vibración del celular (solo en clips movidos)
+    if (edl.stab === 'si' || (edl.stab !== 'no' && s.clip.shaky)) { var sb = stabStep(s, src, sw, sh, deg); if (sb) { z *= 1.08; drift += sb.x; shk.y += sb.y; } }
+  }
   var gradeNow = GRADE || GRADES.base, bw = edl.colorPop && s.role !== 'reveal' && !s.teaser;   // blanco y negro → color
   if (useFilter) c.filter = gradeNow;
   if (src && ew && eh && ew / eh > 1.05 && edl.fit !== false) {
@@ -1268,8 +1365,8 @@ function drawBase(c, edl, s, t, el) {
     if (useFilter) c.filter = gradeNow;
     drawImg(c, src, sw, sh, deg, W, H, 'fit', s.cx == null ? .5 : clamp(s.cx, .2, .8), .5, z * 1.2, drift, shk.y, rot);
   }
-  else if (src && isVF && FX_ROT) drawCoverRot(c, src, sw, sh, FX_ROT, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, rot, shk.y);
-  else if (src) drawCover(c, src, sw, sh, s.cx == null ? .5 : clamp(s.cx, .2, .8), s.cy == null ? .5 : clamp(s.cy, .25, .75), z, drift, shk.y, rot);
+  else if (src && isVF && FX_ROT) drawCoverRot(c, src, sw, sh, FX_ROT, clamp(scx, .2, .8), clamp(scy, .25, .75), z, drift, rot, shk.y);
+  else if (src) drawCover(c, src, sw, sh, clamp(scx, .2, .8), clamp(scy, .25, .75), z, drift, shk.y, rot);
   c.filter = 'none';
   if (bw) { c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, W, H); c.restore(); }
 }
@@ -1502,6 +1599,11 @@ function drawFrame(ctx, edl, t, srcEl) {
   // barras de cine
   if (sty && sty.bars) { var bh = 170 * easeOut(t / .7); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
   drawOverlays(ctx, edl, t);
+  // loop perfecto: el final se funde con el primer cuadro, así el reel se repite sin que se note el corte
+  if (edl.loop && edl.T > 6) {
+    if (t < .5 / FPS) { if (!edl._first) edl._first = mk(W, H); edl._first.getContext('2d').drawImage(ctx.canvas, 0, 0); }
+    var la = (t - (edl.T - .42)) / .42; if (la > 0 && edl._first) { ctx.save(); ctx.globalAlpha = easeInOut(la); ctx.drawImage(edl._first, 0, 0); ctx.restore(); }
+  }
 }
 var TR_NEED_A = ['dissolve', 'ink', 'iris', 'leak', 'slideL', 'slideU', 'blurdis'];
 
@@ -1655,7 +1757,7 @@ function drawOverlays(ctx, edl, t) {
       ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 26;
       drawAnimatedBlock(ctx, f, FF, cy, lt + .05, { anim: hs.anim, deco: hs.deco, em: hs.em || sty.accent, stroke: hs.deco === 'neon' ? 0 : (fk === 'montl' || fk === 'serif') ? .05 : .11, lh: 1.06, out: out, glow: sty.accent });
     } else if (o.type === 'pill' || o.type === 'label') {
-      var ts = sty.text, tk2 = FONTS[ts.font] ? ts.font : 'mont8', TF = FONTS[tk2], txt = o.type === 'label' ? o.text.toUpperCase() : o.text;
+      var ts = sty.text, tk2 = FONTS[ts.font] ? ts.font : 'mont8', TF = FONTS[tk2], txt = o.type === 'label' && !o.keep ? o.text.toUpperCase() : o.text;
       var deco = o.type === 'label' && (ts.deco === 'none' || ts.deco === 'underline') ? 'pill' : ts.deco;
       var fp = cachedFit(ctx, 'p' + tk2 + txt, function () { return fitText(ctx, txt, TF, tk2 === 'oswald' ? 66 : tk2 === 'montl' ? 58 : 56, 34, W * .76, 3, tk2 === 'oswald'); });
       ctx.font = TF(fp.size);
@@ -1721,7 +1823,7 @@ function drawEnd(ctx, lt, out, sty) {
     ctx.shadowBlur = 0; ctx.fillStyle = '#0a0a0a'; ctx.fillText(CFG.handle, W / 2, hy + 2); ctx.restore();
   }
 }
-var TOOL_TYPES = ['counter', 'loc', 'comment', 'question', 'circle', 'slider', 'countdown', 'part', 'title'];
+var TOOL_TYPES = ['counter', 'loc', 'comment', 'question', 'circle', 'slider', 'countdown', 'part', 'title', 'ablabel', 'split'];
 function hexA(hex, a) { var h = String(hex).replace('#', ''); if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join(''); var n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
 
 // ── Subtítulos (karaoke, palabra grande, caja blanca, limpio, neón) ──
@@ -1743,7 +1845,15 @@ function wordGroups(words) {
   if (cur.length) g.push(cur);
   return g;
 }
-function isKey(w) { var c = cleanW(w).replace(/[^\wáéíóúñü]/gi, ''); return /\*/.test(w) || /\d/.test(c) || c.length >= 7 || /!$/.test(w); }
+var SUB_KEYS = {};
+function keyNorm(w) { return cleanW(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]/g, ''); }
+function isKey(w) { var c = cleanW(w).replace(/[^\wáéíóúñü]/gi, ''); return /\*/.test(w) || /\d/.test(c) || SUB_KEYS[keyNorm(w)] || (c.length >= 8 && !Object.keys(SUB_KEYS).length) || /!$/.test(w); }
+// palabras que importan (el diseño, la zona, horas, colores) → se pintan de color en los subtítulos
+function buildSubKeys(plan) {
+  SUB_KEYS = {}; var src = [S.desc, S.vision && S.vision.desc, S.vision && S.vision.zona, S.vision && S.vision.colores, (String(plan && plan.hook || '').match(/\*([^*]+)\*/g) || []).join(' ')].join(' ');
+  src.split(/[\s,.;:()]+/).forEach(function (w) { var k = keyNorm(w); if (k.length >= 3 && !SHORT_W.test(k) && !/^(para|con|sobre|entre|este|esta|todo|toda|muy|como|desde|hasta)$/.test(k)) SUB_KEYS[k] = 1; });
+  ['horas', 'hora', 'sesion', 'sesiones', 'color', 'colores', 'primer', 'primera', 'agenda', 'diseno', 'significa', 'dolor'].forEach(function (k) { SUB_KEYS[k] = 1; });
+}
 function drawSubs(ctx, o, t, sty) {
   var mode = o.mode || 'karaoke';
   if (!o.groups) o.groups = mode === 'word' ? wordGroups(o.words) : subGroups(o.words, mode === 'clean' ? 5 : mode === 'box' ? 3 : 3);
@@ -1756,7 +1866,7 @@ function drawSubs(ctx, o, t, sty) {
   var hi = o.color || sty.subColor || GOLD, ga = tt - grp[0].start;
   ctx.save(); ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   if (mode === 'word') {
-    var txt = grp.map(function (w) { return cleanW(w.w); }).join(' ').toUpperCase(), key = isKey(grp.map(function (w) { return w.w; }).join(' '));
+    var txt = grp.map(function (w) { return cleanW(w.w); }).join(' ').toUpperCase(), key = grp.some(function (w) { return isKey(w.w); });
     var f = cachedFit(ctx, 'sw' + txt, function () { return fitText(ctx, txt, FONTS.anton, 150, 80, W * .86, 2, false); });
     var pop = .78 + .22 * easeOutBack(clamp(ga / .15, 0, 1)), cy = H * (o.y || .62), rot = (gi % 2 ? 1 : -1) * .025;
     ctx.translate(W / 2, cy); ctx.rotate(rot); ctx.scale(pop, pop); ctx.translate(-W / 2, -cy);
@@ -1777,7 +1887,7 @@ function drawSubs(ctx, o, t, sty) {
       ln.t.forEach(function (tk) {
         var w = grp[wi++] || grp[grp.length - 1], on = tt >= w.start && tt < w.end + .06;
         if (on) { ctx.fillStyle = hi === '#ffffff' ? GOLD : hi; roundRect(ctx, x - 10, y - fb.size * .62, tk.width + 20, fb.size * 1.24, 12); ctx.fill(); }
-        ctx.fillStyle = on ? '#fff' : '#111'; ctx.textAlign = 'left'; ctx.fillText(tk.w, x, y + 2); x += tk.width + spb;
+        ctx.fillStyle = on ? '#fff' : SUB_KEYS[keyNorm(w.w)] ? '#B3001B' : '#111'; ctx.textAlign = 'left'; ctx.fillText(tk.w, x, y + 2); x += tk.width + spb;
       });
     });
   } else {
@@ -1793,9 +1903,10 @@ function drawSubs(ctx, o, t, sty) {
       ln.t.forEach(function (tk) {
         var w = grp[wk++] || grp[grp.length - 1], on = tt >= w.start && tt < w.end + .06, ws = on && !clean ? 1 + .12 * (1 - easeOut((tt - w.start) / .18)) : 1;
         ctx.save(); ctx.translate(x + tk.width / 2, y); ctx.scale(ws, ws);
-        if (clean) { ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 16; ctx.fillStyle = on ? (sty.accent === '#ffffff' ? '#fff' : sty.accent) : 'rgba(255,255,255,.92)'; ctx.fillText(tk.w, -tk.width / 2, 0); }
+        var kw = !on && SUB_KEYS[keyNorm(w.w)];
+        if (clean) { ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 16; ctx.fillStyle = on ? (sty.accent === '#ffffff' ? '#fff' : sty.accent) : kw ? (sty.accent === '#ffffff' ? GOLD : sty.accent) : 'rgba(255,255,255,.92)'; ctx.fillText(tk.w, -tk.width / 2, 0); }
         else if (mode === 'neon') { ctx.lineWidth = fk.size * .2; ctx.strokeStyle = '#000'; ctx.strokeText(tk.w, -tk.width / 2, 0); if (on) { ctx.shadowColor = hi; ctx.shadowBlur = 30; } ctx.fillStyle = on ? hi : '#fff'; ctx.fillText(tk.w, -tk.width / 2, 0); }
-        else { ctx.lineWidth = fk.size * .22; ctx.strokeStyle = '#000'; ctx.strokeText(tk.w, -tk.width / 2, 0); ctx.fillStyle = on ? hi : '#fff'; ctx.fillText(tk.w, -tk.width / 2, 0); }
+        else { ctx.lineWidth = fk.size * .22; ctx.strokeStyle = '#000'; ctx.strokeText(tk.w, -tk.width / 2, 0); ctx.fillStyle = on ? hi : kw ? (hi === GOLD ? '#FFE9B0' : hi) : '#fff'; if (kw) ctx.globalAlpha *= .92; ctx.fillText(tk.w, -tk.width / 2, 0); }
         ctx.restore(); x += tk.width + spk;
       });
     });
@@ -1810,7 +1921,7 @@ function shotAt(edl, t) { var s = edl.shots; for (var i = 0; i < s.length; i++) 
 var decodeCtx = null;
 function decode(ab) {
   if (!decodeCtx) decodeCtx = new OfflineAudioContext(1, 1, SR);
-  return new Promise(function (res, rej) { decodeCtx.decodeAudioData(ab.slice(0), res, rej); });
+  return new Promise(function (res, rej) { var pr = decodeCtx.decodeAudioData(ab.slice(0), res, rej); if (pr && pr.catch) pr.catch(function () {}); });
 }
 // Voz gratis que corre DENTRO del celular (Piper, español de México). Sin cuentas ni ventanas.
 // La primera vez descarga la voz (~60 MB) y queda guardada en el teléfono.
@@ -1872,7 +1983,8 @@ function floatToWav(f, rate) {
 function ttsChain(onp) {
   var v = VOICES[CFG.genero] || VOICES.hombre, list = [];
   if (geminiKey()) list.push({ id: 'gemini', name: 'Voz natural (Gemini)', whole: true, fn: geminiTTS });
-  if (CFG.elevenKey) list.push({ id: 'mine', name: 'ElevenLabs', fn: function (tx) { return elevenDirect(tx, v.eleven); } });
+  if (CFG.elevenKey && CFG.elevenVoice) list.unshift({ id: 'clon', name: 'Tu voz clonada', fn: function (tx) { return elevenDirect(tx, CFG.elevenVoice.trim()); } }); // tu propia voz va primero
+  else if (CFG.elevenKey) list.push({ id: 'mine', name: 'ElevenLabs', fn: function (tx) { return elevenDirect(tx, v.eleven); } });
   list.push({ id: 'supertonic', name: 'Voz natural', fn: function (tx) {
     return supertonic().then(function (M) { return M.speak(tx, { sid: M.VOICES[CFG.genero] != null ? M.VOICES[CFG.genero] : M.VOICES.hombre, speed: 1.05, steps: 8, onProgress: onp }); })
       .then(function (r) { return { ab: floatToWav(r.pcm, r.rate) }; });
@@ -1951,6 +2063,25 @@ function refineWords(buf, words) {
   }
   for (var q = 0; q < out.length; q++) if (out[q].end <= out[q].start) out[q].end = out[q].start + .08;
   return out;
+}
+// Pule la narración para que suene humana: sin relleno, frases cortas y cierre que pide comentar
+function tightenScript(text) {
+  var t = String(text || '').replace(/\s+/g, ' ').trim(); if (!t) return t;
+  t = t.replace(/\b(realmente|básicamente|literalmente|obviamente|definitivamente|simplemente|sinceramente)\b,?\s*/gi, '').replace(/\s+([,.!?])/g, '$1');
+  var sents = t.match(/[^.!?…]+[.!?…]*/g) || [t], out = [];
+  function split(x) {
+    x = x.trim(); if (!x) return; var w = x.split(/\s+/);
+    if (w.length > 12) { // frase larga: se parte en la coma o en «y / pero / porque» más cercana a la mitad
+      var mid = Math.floor(w.length / 2), cut = -1, bd = 99;
+      for (var i = 3; i < w.length - 3; i++) { var ok = /,$/.test(w[i]) || /^(y|pero|porque|así|entonces)$/i.test(w[i + 1] || ''); if (ok && Math.abs(i - mid) < bd) { bd = Math.abs(i - mid); cut = i; } }
+      if (cut > 0) { var a = w.slice(0, cut + 1).join(' ').replace(/[,;:]?$/, '.'), b = w.slice(cut + 1).join(' ').replace(/^(y|pero|entonces)\s+/i, ''); split(a); split(b.charAt(0).toUpperCase() + b.slice(1)); return; }
+    }
+    out.push(x);
+  }
+  sents.forEach(split);
+  t = out.join(' ');
+  if (!/coment|¿[^?]*\?\s*[^?]*$/i.test(out.slice(-2).join(' '))) t += ' ¿Tú te lo harías? Déjamelo en comentarios.';
+  return t;
 }
 function splitSentences(text) {
   var s = String(text || '').replace(/\s+/g, ' ').trim().match(/[^.!?…]+[.!?…]*/g) || [];
@@ -2162,7 +2293,7 @@ function speechRegions(words, off, dur) {
 }
 async function buildAudio(o) {
   // o: {T, voice, voiceStart, music:{buffer,offset}, beat:{bpm,R,hookEnd}}
-  if (!o.voice && !o.music && !o.beat && !(o.sfx && o.sfx.length)) return null;
+  if (!o.voice && !o.music && !o.beat && !(o.sfx && o.sfx.length) && !(o.ambient && o.ambient.list.length)) return null;
   var oc = new OfflineAudioContext(2, Math.ceil(o.T * SR), SR);
   var comp = oc.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 3.5; comp.attack.value = .005; comp.release.value = .2;
   var master = oc.createGain(); master.gain.value = .8; comp.connect(master); master.connect(oc.destination);
@@ -2188,6 +2319,16 @@ async function buildAudio(o) {
   }
   if (o.beat) makeBeat(oc, bed, o.beat.bpm, o.T, o.beat.R, o.beat.hookEnd, o.beat.style);
   if (o.sfx && o.sfx.length) makeSfx(oc, comp, o.sfx);
+  if (o.ambient && o.ambient.list.length) {
+    // sonido real de los clips (la máquina de tatuar) muy bajito debajo de todo: se siente auténtico
+    var ab = oc.createGain(), ahp = oc.createBiquadFilter(), alp = oc.createBiquadFilter(); ab.gain.value = o.ambient.level; ahp.type = 'highpass'; ahp.frequency.value = 110; alp.type = 'lowpass'; alp.frequency.value = 9000;
+    ab.connect(ahp); ahp.connect(alp); alp.connect(comp);
+    o.ambient.list.forEach(function (a) {
+      var src = oc.createBufferSource(), g = oc.createGain(), d = Math.min(a.dur, o.T - a.at); if (d <= .05) return;
+      src.buffer = a.buf; src.playbackRate.value = a.rate; g.gain.setValueAtTime(0, a.at); g.gain.linearRampToValueAtTime(1, a.at + .05); g.gain.setValueAtTime(1, a.at + d - .06); g.gain.linearRampToValueAtTime(0, a.at + d);
+      src.connect(g); g.connect(ab); src.start(a.at, Math.min(a.off, Math.max(0, a.buf.duration - .1)), d * a.rate + .05);
+    });
+  }
   if (o.voice) {
     // voz de locutor: quita rumble y "lodo", agrega presencia y brillo, y la empareja con un compresor propio
     var vs = oc.createBufferSource(), hp = oc.createBiquadFilter(), mud = oc.createBiquadFilter(), pres = oc.createBiquadFilter(), air = oc.createBiquadFilter(), vc = oc.createDynamicsCompressor(), vg = oc.createGain();
@@ -2199,25 +2340,27 @@ async function buildAudio(o) {
     vs.connect(hp); hp.connect(mud); mud.connect(pres); pres.connect(air); air.connect(vc); vc.connect(vg); vg.connect(comp); vs.start(vs0);
   }
   var out = await oc.startRendering();
-  if (o.voice || o.music || o.beat) normalize(out);
+  if (o.voice || o.music || o.beat) normalize(out); else if (o.ambient && o.ambient.list.length) normalize(out, 1); // solo el sonido real: sin subirlo de más
   return out;
 }
 // volumen parejo y fuerte como en las apps (≈ -14 LUFS), sin saturar: sube el nivel y limita suave los picos
-function normalize(buf) {
+function normalize(buf, maxG) {
   var ch = [], n = buf.length, sum = 0, cnt = 0;
   for (var c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
   for (var i = 0; i < n; i += 4) { for (var k = 0; k < ch.length; k++) { var x = ch[k][i]; sum += x * x; cnt++; } }
   var rms = Math.sqrt(sum / Math.max(1, cnt)); if (rms < 1e-4) return;
-  var g = clamp(.2 / rms, .6, 3.2), th = .82, kn = 1 - th;
+  var g = clamp(.2 / rms, .6, maxG || 3.2), th = .82, kn = 1 - th;
   for (var c2 = 0; c2 < ch.length; c2++) { var d = ch[c2]; for (var j = 0; j < n; j++) { var y = d[j] * g, ay = Math.abs(y); if (ay > th) y = (y < 0 ? -1 : 1) * (th + kn * Math.tanh((ay - th) / kn)); d[j] = y; } }
 }
 
 /* ═══════════════════════ 6 · RENDER → MP4 (WebCodecs) ═══════════════════════ */
-async function pickVideoConfig() {
+async function pickVideoConfig(fps) {
+  fps = fps || FPS;
   if (typeof VideoEncoder === 'undefined') throw new Error('Tu navegador no puede crear video. Abre INKBOT en Chrome actualizado.');
-  var opts = [['avc1.640028', 7e6], ['avc1.4D0028', 6e6], ['avc1.42C028', 5e6], ['avc1.42E028', 5e6]];
+  // H.264 High con buen bitrate (Instagram recomprime menos lo que llega bien hecho); a 60 fps, nivel 4.2 y más bitrate
+  var opts = fps > 30 ? [['avc1.64002A', 16e6], ['avc1.4D402A', 14e6], ['avc1.640033', 16e6], ['avc1.42E02A', 12e6]] : [['avc1.640028', 10e6], ['avc1.4D0028', 8e6], ['avc1.42C028', 6e6], ['avc1.42E028', 6e6]];
   for (var i = 0; i < opts.length; i++) {
-    var c = { codec: opts[i][0], width: W, height: H, bitrate: opts[i][1], framerate: FPS, avc: { format: 'avc' }, latencyMode: 'quality', bitrateMode: 'variable' };
+    var c = { codec: opts[i][0], width: W, height: H, bitrate: opts[i][1], framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', bitrateMode: 'variable' };
     try { var s = await VideoEncoder.isConfigSupported(c); if (s.supported) return c; } catch (e) {}
     try { delete c.bitrateMode; var s2 = await VideoEncoder.isConfigSupported(c); if (s2.supported) return c; } catch (e) {}
   }
@@ -2227,7 +2370,7 @@ async function pickAudioConfig() {
   if (typeof AudioEncoder === 'undefined') return null;
   var opts = [{ codec: 'mp4a.40.2', mux: 'aac' }, { codec: 'opus', mux: 'opus' }];
   for (var i = 0; i < opts.length; i++) {
-    var c = { codec: opts[i].codec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 };
+    var c = { codec: opts[i].codec, sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
     try { var s = await AudioEncoder.isConfigSupported(c); if (s.supported) return { cfg: c, mux: opts[i].mux }; } catch (e) {}
   }
   return null;
@@ -2342,6 +2485,7 @@ async function decodeShot(clip, s, endF, emit, getFi, venc, drain) {
 }
 
 async function render(edl, audioBuf, onp, preview) {
+  FPS = edl.fps || 30;
   var vcfg = await pickVideoConfig(), acfg = audioBuf ? await pickAudioConfig() : null, warn = '';
   if (audioBuf && !acfg) warn = 'Tu navegador no pudo meter el audio: el video salió sin sonido.';
   if (acfg && acfg.mux === 'opus') warn = 'El audio salió en formato Opus; si Instagram no lo acepta, usa Chrome actualizado.';
@@ -2537,6 +2681,8 @@ async function aiPlan(tpl, voiceWanted, chosenHook, secs) {
     + '- PROHIBIDOS por gastados: «Nadie vio cómo quedó», «Nadie esperaba…», «Mira cómo quedó», «Así quedó», «Espera al final», «No vas a creer».\n'
     + '- Mini-historia (idea → proceso → resultado) y el resultado se guarda para el final. Nunca uses el apodo «Payi»; casi no nombres al tatuador.\n'
     + '- ORTOGRAFÍA PERFECTA: acentos, signos ¿ ¡, mayúsculas.\n'
+    + '- NARRACIÓN HUMANA: como lo dirías tú en persona; frases de máximo 10 palabras, una idea por frase, sin relleno («realmente», «básicamente», «literalmente»). La ÚLTIMA frase pide un COMENTARIO concreto (ej. «¿Lo harías a color o en negro?») y luego invita a agendar.\n'
+    + '- TEXTOS EN PANTALLA: máximo 6 palabras cada uno; nada que repita exactamente lo que dice la voz.\n'
     + '- Nada de introducciones lentas. Nada de datos inventados: si mencionas significados o historia, que sean verídicos.\n'
     + (voiceWanted ? '- "narracion": guion para voz en off de unos ' + Math.max(8, Math.round(secs - 3)) + ' segundos (unas ' + Math.round(Math.max(8, secs - 3) * 2.4) + ' palabras). La PRIMERA frase repite la idea del gancho. Frases cortas. Termina invitando a agendar o comentar.\n' : '- "narracion": "" (este formato va sin voz).\n')
     + (tpl.base === 'pov' ? '- "lineas": 3 o 4 textos cortos tipo POV que cuentan la historia en orden (máx 9 palabras cada uno); el último va con el resultado.\n'
@@ -2592,7 +2738,7 @@ function nextHookType(except) {
 async function viraReview(j, voiceWanted, recent) {
   var I = ai(); if (!I || !j || !j.gancho) return j;
   try {
-    var r = await withTimeout(I.json('Eres Vira, jueza de Reels virales de tatuaje, y Lía, correctora de español de México. Califica del 1 al 10 si este guion detiene el scroll en los primeros 3 a 5 segundos (gancho específico de ESTE tatuaje, sin frases gastadas como «Nadie vio cómo quedó», voz que arranca fuerte, mini-historia, resultado al final, invita a agendar). Si la calificación es menor a 8, REESCRIBE gancho, lineas' + (voiceWanted ? ' y narracion' : '') + ' para que sea de 9. Siempre corrige ortografía, acentos y signos ¿¡ de todos los textos, sin cambiar el sentido. Nunca uses el apodo «Payi». No repitas estos ganchos: ' + (recent || []).join(' | ') + '\nGUION: ' + JSON.stringify({ gancho: j.gancho, lineas: j.lineas, narracion: j.narracion, caption: j.caption, cierre: j.cierre }) + '\nResponde SOLO JSON: {"calificacion": n, "gancho": "…", "lineas": [...], "narracion": "…", "caption": "…", "cierre": "…"}', { maxTokens: 1400, temperature: .5, verify: false }), 45000, 'Vira tardó');
+    var r = await withTimeout(I.json('Eres Vira, jueza de Reels virales de tatuaje, y Lía, correctora de español de México. Califica del 1 al 10 si este guion detiene el scroll en los primeros 3 a 5 segundos (gancho específico de ESTE tatuaje, sin frases gastadas como «Nadie vio cómo quedó», voz que arranca fuerte, mini-historia, resultado al final, invita a agendar). Si la calificación es menor a 8, REESCRIBE gancho, lineas' + (voiceWanted ? ' y narracion' : '') + ' para que sea de 9. Siempre corrige ortografía, acentos y signos ¿¡ de todos los textos, sin cambiar el sentido. La narración: frases de máximo 10 palabras, una idea por frase, sin relleno, y la última frase pide un comentario concreto. Nunca uses el apodo «Payi». No repitas estos ganchos: ' + (recent || []).join(' | ') + '\nGUION: ' + JSON.stringify({ gancho: j.gancho, lineas: j.lineas, narracion: j.narracion, caption: j.caption, cierre: j.cierre }) + '\nResponde SOLO JSON: {"calificacion": n, "gancho": "…", "lineas": [...], "narracion": "…", "caption": "…", "cierre": "…"}', { maxTokens: 1400, temperature: .5, verify: false }), 45000, 'Vira tardó');
     ['gancho', 'narracion', 'caption', 'cierre'].forEach(function (k) { if (typeof r[k] === 'string' && r[k].trim().length > 1) j[k] = r[k]; });
     if (Array.isArray(r.lineas) && r.lineas.length) j.lineas = r.lineas;
     j.vira = +r.calificacion || 0;
@@ -2822,6 +2968,7 @@ async function createOne(tplKey, idx, step, opts) {
   }
   var plan = opts.plan || await aiPlan(tpl, voiceWanted, hookChoice, target);
   if (voiceWanted && !plan.narration) plan.narration = localPlan(tpl, true, plan.hook).narration;
+  if (voiceWanted && plan.narration && !opts.voice) plan.narration = tightenScript(plan.narration);
   var voice = opts.voice && voiceWanted ? opts.voice : null, voiceErr = '';
   if (voiceWanted && plan.narration && !voice) {
     step('voz', 'Generando la voz…');
@@ -2852,7 +2999,7 @@ async function createOne(tplKey, idx, step, opts) {
   if (!opts.look || opts.hookMode) {
     var suspense = tpl.base === 'revelacion' || tpl.base === 'encuesta' || tpl.key === 'sanado', cityFirst = S.clips.some(function (c) { return c.city; });
     var hm = opts.hookMode || (LEARN.teaser === true ? 'teaser' : LEARN.teaser === false ? 'order' : (cityFirst ? 'order' : suspense ? (rr() < .3 ? 'teaser' : 'order') : (rr() < .65 ? 'teaser' : 'order')));
-    look.hookMode = S.clips.length > 1 ? hm : 'order';
+    look.hookMode = S.clips.length > 1 && !tpl.choice ? hm : 'order';
   }
   var music = null, grid, bpm = Math.round(tpl.bpm * (.88 + rr() * .24)), offset = 0, beat = null;
   if (S.audio === 'clone' && tpl.hasAudio) {
@@ -2875,7 +3022,14 @@ async function createOne(tplKey, idx, step, opts) {
   if (!grid) grid = gridFor(bpm, T, 0);
   var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
   var dropAt = music && (S.audio === 'mine' || S.audio === 'tlib') && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
+  // calidad: 60 fps si TODOS tus clips son de 60 (más fluido); si no, 30. Se prueba antes que el celular lo pueda crear
+  var fpsOut = 30, vids60 = S.clips.filter(function (c) { return c.kind === 'video'; });
+  if (CFG.fps !== '30' && vids60.length && vids60.every(function (c) { return (c.fps || 30) >= 50; }) && (CFG.fps === '60' || T <= 60)) { try { await pickVideoConfig(60); fpsOut = 60; } catch (e) { fpsOut = 30; } }
+  FPS = fpsOut;
+  buildSubKeys(plan);
+  if (tpl.series) { var pn = seriesPart(); plan.part = 'PARTE ' + pn; look.tools = cleanTools((look.tools || []).concat(['parte'])); }
   var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat'), dropAt: dropAt });
+  edl.fps = FPS; edl.loop = CFG.loop !== false; edl.track = CFG.track !== false; edl.stab = CFG.stab || 'auto';
   if (S.audio === 'beat') beat = { style: opts.beatStyle || (S.beatStyle && S.beatStyle !== 'auto' ? S.beatStyle : (STYLES[styleKey] && rr() < .8 ? pick(STYLES[styleKey].music, rr) : beatStyleFor(tpl, rr()))), bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
   R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2), x.tr || '', x.rampType || '']; });
   step('audio', 'Mezclando audio…');
@@ -2926,13 +3080,26 @@ async function createOne(tplKey, idx, step, opts) {
     trendTip = noSong ? '1) En Instagram o TikTok, al publicar, toca Audio y busca «' + tr0.name + '».\n2) Mueve el inicio del audio al ' + mmss(offset) + ' (contando desde el inicio del audio que subiste' + (music.beats.drop ? '; el golpe fuerte cae en el ' + mmss(music.beats.drop) : '') + ').\n3) ' + (voice ? 'Deja el sonido original al 100 % (es tu voz) y el audio en ~20 %.' : 'Pon el sonido original en 0 % y el audio al 100 %.') + '\nLos cortes ya están al ritmo exacto de ese audio y el resultado cae en el golpe.'
       : 'El audio «' + tr0.name + '» ya va dentro del video (desde el ' + mmss(offset) + '). Si Instagram lo silencia, vuelve a crearlo con «Sin la canción» y pon el audio oficial.';
   }
-  var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music && !noSong ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx });
+  // sonido real de los clips (la máquina de tatuar) bajito: más auténtico. En ASMR se escucha más
+  var ambient = null;
+  if (CFG.ambient !== 'no' && !edl.exact) {
+    step('audio', 'Mezclando el sonido real de tus clips…');
+    var aList = [];
+    for (var ai0 = 0; ai0 < edl.shots.length; ai0++) {
+      var xs = edl.shots[ai0], cl = xs.clip; if (xs.kind !== 'video' || !cl.file || xs.speed > 1.7) continue;
+      if (cl.abuf === undefined) { cl.abuf = null; if (cl.file.size < 160e6) { try { var abuf = await decode(await cl.file.arrayBuffer()), dd = abuf.getChannelData(0), en0 = 0; for (var q0 = 0; q0 < dd.length; q0 += 97) en0 += dd[q0] * dd[q0]; if (Math.sqrt(en0 / (dd.length / 97)) > .004) cl.abuf = abuf; } catch (e) {} } }
+      if (cl.abuf) aList.push({ buf: cl.abuf, at: xs.outStart, off: xs.srcStart, dur: xs.outDur, rate: clamp(xs.speed || 1, .5, 1.7) });
+    }
+    if (aList.length) ambient = { list: aList, level: CFG.ambient === 'alto' || tpl.base === 'asmr' ? .55 : voice ? .07 : (!music && !beat) || noSong ? .25 : .12 };
+  }
+  var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music && !noSong ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx, ambient: ambient });
   step('render', 'Creando el video (deja la app abierta)…');
   var prev = $('#rv-live');
   var out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
   var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
     look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
+  if (tpl.series && !opts.plan) { var sm = lsGet('reels-series-v1', {}), sk = (S.desc || 'serie').toLowerCase().trim(); sm[sk] = (sm[sk] || 0) + 1; lsSet('reels-series-v1', sm); }
   var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], trendId: res.trendId || '', hookType: plan.hookType || '', hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
   brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · herramientas: ' + ((look.tools || []).map(function (k) { return TOOLS[k].name; }).join(', ') || 'ninguna') + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
   return res;
@@ -3105,6 +3272,10 @@ function build() {
     + '<div class="rv-lb">Subtítulos de la voz</div><div class="rv-seg" id="rv-subs" style="flex-wrap:wrap"><button data-s="auto">Auto</button><button data-s="karaoke">Karaoke</button><button data-s="word">Palabra grande</button><button data-s="box">Caja</button><button data-s="clean">Limpio</button></div>'
     + '<div class="rv-lb">Intensidad de efectos</div><div class="rv-seg" id="rv-fx"><button data-f="">Auto</button><button data-f="suave">Suave</button><button data-f="normal">Normal</button><button data-f="intenso">Intenso</button></div>'
     + '<div class="rv-lb">Herramientas de edición</div><div class="rv-chips" id="rv-tools"></div><div class="rv-hint">Si no eliges ninguna, la IA escoge las mejores para cada reel (y varía para que no se repitan).</div>'
+    + '<div class="rv-lb">Sonido real de tus clips (la máquina)</div><div class="rv-seg" id="rv-amb"><button data-a="auto">Bajito</button><button data-a="alto">Alto</button><button data-a="no">No</button></div>'
+    + '<div class="rv-lb">Estabilizar clips movidos</div><div class="rv-seg" id="rv-stab"><button data-s="auto">Auto</button><button data-s="si">Siempre</button><button data-s="no">No</button></div>'
+    + '<div class="rv-lb">Loop perfecto (el final se une con el inicio)</div><div class="rv-seg" id="rv-loop"><button data-l="1">Sí</button><button data-l="0">No</button></div>'
+    + '<div class="rv-lb">Calidad</div><div class="rv-seg" id="rv-fps"><button data-f="auto">Auto</button><button data-f="60">60 fps</button><button data-f="30">30 fps</button></div><div class="rv-hint">Auto: 60 fps si todos tus clips son de 60 (más fluido, tarda más en crear).</div>'
     + '<div class="rv-lb">Tu logo en el video</div><div class="rv-seg" id="rv-logo"><button data-l="final">Al final</button><button data-l="siempre">Siempre</button><button data-l="no">No</button></div>'
     + '<div class="rv-hint">Usa el logo que tienes en INKBOT (gato samurái por defecto). Se cambia en el menú principal → Diseño.</div>'
     + '</div></details></div>'
@@ -3122,7 +3293,7 @@ function build() {
     + '<div class="rv-sec"><h3>Tu marca</h3>'
     + '<div class="rv-lb">Usuario</div><input class="rv-in" id="rv-c-handle"><div class="rv-lb">Ciudad</div><input class="rv-in" id="rv-c-ciudad"><div class="rv-lb">Estilo</div><input class="rv-in" id="rv-c-estilo"><div class="rv-lb">Texto final</div><input class="rv-in" id="rv-c-cta">'
     + '<div class="rv-lb">Texto final («Agenda por DM»)</div><div class="rv-seg" id="rv-c-marca"><button data-m="1">Sí</button><button data-m="0">No</button></div></div>'
-    + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google y los textos salen al instante.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"></div>'
+    + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google y los textos salen al instante.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"><div style="height:8px"></div><input class="rv-in" id="rv-c-evoice" placeholder="ID de TU voz clonada en ElevenLabs (opcional)"><div class="rv-hint">Tu propia voz conecta más con tus clientes. En elevenlabs.io → Voices → «Instant Voice Clone» graba 1–2 minutos hablando normal y copia aquí su «Voice ID». Si está puesta, todos tus reels narran con tu voz.</div></div>'
     + '<div class="rv-sec"><h3>🧠 Tu cerebro de tatuaje</h3><div class="rv-p" id="rv-brain" style="white-space:pre-wrap;max-height:260px;overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="rv-b g" id="rv-brain-go" style="padding:10px 14px">Aprender ahora</button><a class="rv-b g" href="../Neural-Brain-Claude/" target="_blank" rel="noopener" style="padding:10px 14px;text-decoration:none">Abrir Neural Brain</a></div></div>'
     + '<div class="rv-sec"><h3>Lo que la app aprendió de ti</h3><div class="rv-p" id="rv-learn" style="white-space:pre-wrap"></div><button class="rv-b g" id="rv-learn-reset" style="padding:10px 14px">Olvidar mis gustos</button></div>'
     + '<div class="rv-sec"><h3>👁 La IA ve tus clips</h3><p class="rv-p">Antes de editar, la IA mira cuadros de tus clips: encuentra la reacción del cliente, el mejor momento del resultado, cada etapa y lo que de verdad se ve, para cortar y escribir mejor. Usa tu llave de Gemini o Groq (o la IA gratis). Solo se mandan cuadros pequeños, no el video.</p><div class="rv-seg" id="rv-c-vis"><button data-o="1">Sí</button><button data-o="0">No</button></div></div>'
@@ -3218,6 +3389,10 @@ function wire() {
   segWire('#rv-sfx', 'x', function (v) { CFG.sfx = v === '1'; saveCfg(); }, function () { return CFG.sfx ? '1' : '0'; });
   segWire('#rv-subs', 's', function (v) { CFG.subs = v; saveCfg(); }, function () { return CFG.subs || 'auto'; });
   segWire('#rv-fx', 'f', function (v) { CFG.fx = v; saveCfg(); }, function () { return CFG.fx || ''; });
+  segWire('#rv-amb', 'a', function (v) { CFG.ambient = v; saveCfg(); }, function () { return CFG.ambient || 'auto'; });
+  segWire('#rv-stab', 's', function (v) { CFG.stab = v; saveCfg(); }, function () { return CFG.stab || 'auto'; });
+  segWire('#rv-loop', 'l', function (v) { CFG.loop = v === '1'; saveCfg(); }, function () { return CFG.loop === false ? '0' : '1'; });
+  segWire('#rv-fps', 'f', function (v) { CFG.fps = v; saveCfg(); }, function () { return CFG.fps || 'auto'; });
   segWire('#rv-logo', 'l', function (v) { CFG.logo = v; saveCfg(); LOGO.p = null; loadLogo(); }, function () { return CFG.logo || 'final'; });
   $('#rv-hname').textContent = CFG.handle;
   $('#rv-listen').onclick = function () {
@@ -3237,7 +3412,7 @@ function wire() {
   $('#rv-hook-own').oninput = function (e) { S.hook = e.target.value.trim(); $$('.rv-chip', $('#rv-hooks')).forEach(function (c) { c.classList.toggle('on', !S.hook && c.dataset.h === ''); }); };
   $('#rv-c-save').onclick = function () {
     ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { CFG[k] = $('#rv-c-' + k).value.trim(); });
-    $('#rv-hname').textContent = CFG.handle; CFG.elevenKey = $('#rv-c-eleven').value.trim(); setGemKey($('#rv-c-gem').value.trim()); saveCfg(); renderVoice(); fitCache = {}; renderHooks(); toast('Guardado'); $('#rv-sheet').classList.remove('on');
+    $('#rv-hname').textContent = CFG.handle; CFG.elevenKey = $('#rv-c-eleven').value.trim(); CFG.elevenVoice = $('#rv-c-evoice').value.trim(); setGemKey($('#rv-c-gem').value.trim()); saveCfg(); renderVoice(); fitCache = {}; renderHooks(); toast('Guardado'); $('#rv-sheet').classList.remove('on');
   };
   renderTpls(); renderLooks(); renderTools(); renderHooks(); renderAudio(); renderClips(); go(1);
 }
@@ -3273,7 +3448,7 @@ function fillSettings() {
   })();
   $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [], styles: {}, fx: 'normal', tools: {}, hookTypes: {} }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
   ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { $('#rv-c-' + k).value = CFG[k] || ''; });
-  $('#rv-c-eleven').value = CFG.elevenKey || ''; $('#rv-c-gem').value = CFG.geminiKey || '';
+  $('#rv-c-eleven').value = CFG.elevenKey || ''; $('#rv-c-evoice').value = CFG.elevenVoice || ''; $('#rv-c-gem').value = CFG.geminiKey || '';
   var I = window.INKAI, own = I && I.getCfg && I.getCfg().provider !== 'auto';
   $('#rv-ai-info').textContent = own ? 'Usando tu IA: ' + (I.PROV[I.getCfg().provider] || {}).label + '. Se cambia en el menú principal de INKBOT.'
     : 'Gratis, sin cuentas ni ventanas (Pollinations). Responde más o menos 1 vez por minuto. Si quieres que sea instantánea, en el menú principal de INKBOT pon una llave gratis de Gemini o Groq.';
