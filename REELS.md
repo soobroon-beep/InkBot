@@ -1,5 +1,7 @@
 # Reels virales (módulo de INKBOT)
 
+> El **Taller de Éxito** (Agentes del Éxito, en la Sala) edita con este mismo motor: cada mejora aquí sale también allá. Ahí la directora de arte **Dara** elige el look de cada reel y entiende los cambios de look que pidas en la caja de cambios.
+
 Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la voz gratis está en `vendor/piper/`.
 
 ## Paso a paso
@@ -7,6 +9,26 @@ Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la vo
 2. **Estilo:** «Automático» o uno de los 8 formatos. **Copiar un viral:** guarda el video que te gustó y súbelo; la app copia sus cortes, su ritmo y su audio.
 3. **Música y voz:** audio en tendencia (lo pones al publicar), audio del viral, tu canción o música INKBOT. Voz narrando: automático / sí / no.
 4. **Crear:** sale el MP4 1080×1920 con caption, hashtags, día para publicar y qué audio ponerle. «Compartir» lo manda directo a Instagram o TikTok.
+
+## Look de la edición (nuevo)
+En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Automático», según tu tatuaje y lo que te ha gustado; no repite el de los últimos 2 reels):
+- ⚡ **Viral dinámico:** textos que explotan (Anton con caja dorada), subtítulos palabra por palabra, zoom y flash al ritmo, aberración de color en los golpes, barra de progreso arriba; transiciones barrido, zoom, sacudida, empuje, glitch y pixelado.
+- 🎬 **Cinematográfico:** barras de cine, color de película (cálido al centro, verde azulado en las orillas), luz de película que entra sola, polvo y rayones, títulos Cinzel que se abren con líneas doradas, subtítulos limpios; transiciones con desenfoque y quemado de luz.
+- ⛩️ **Japonés tradicional:** transiciones de **tinta sumi-e** con gotas, pincelada roja detrás de la palabra clave, sello rojo **彫** (hanko), color cálido de papel y música taiko.
+- 🖤 **Oscuro / Phonk:** contraste fuerte, viñeta roja, líneas de VHS, textos que tiemblan con separación RGB, flashes al golpe; phonk o drill.
+- 🤍 **Minimal elegante:** letra fina, subrayado dorado, disolvencias suaves, el tatuaje de protagonista.
+- 🌃 **Neón urbano:** textos que brillan en jade y carmesí, transición de iris, giros y luces.
+- Cada look trae su música INKBOT (taiko, lo-fi, phonk, trap o drill) que cuadra con él.
+- **Más opciones (paso 3):** subtítulos (karaoke, palabra grande, caja blanca o limpio), intensidad de efectos (suave / normal / intenso) y tu logo (al final, siempre en la esquina o no).
+- **Tarjeta final con tu logo:** el gato samurái (o el logo que tengas en INKBOT) entra como sello, con brillo y tu usuario; suena un golpe de sello.
+- **Clips horizontales:** ya no se cortan: se ven completos al centro con la misma toma difuminada de fondo.
+- **Destellos** sobre el tatuaje terminado, sonidos «pop» cuando entran los textos y campanita al revelar.
+- Los textos entran en un golpe de la música, los cortes caen en las pausas de la voz (no a media palabra) y cada corte cae exacto en un cuadro.
+
+## Voz y mezcla (nuevo)
+- Cada palabra de los subtítulos se afina con la energía real de la voz: se ilumina justo cuando suena.
+- Voz de locutor: quita retumbe y «lodo», agrega presencia y brillo, compresor propio.
+- La música baja mientras hablas y sube un poco en las pausas largas; al final el video sale con volumen parejo y fuerte (como -14 LUFS) sin saturar.
 
 ## Edición
 - **Cortes precisos:** cada clip se revisa cada ~0.35 s (nitidez, luz, movimiento y si la cámara se movió o una mano tapó). Cada toma entra y sale en un cuadro limpio, nunca a media sacudida.
@@ -29,6 +51,7 @@ Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la vo
 - Debajo de cada reel: «¿Qué le cambio?» (escrito, dictado o con botones rápidos). Lo rehace con tus mismos clips, sin volver a escribir todo.
 - Cada cambio mueve poco a poco tus gustos (cortes, velocidad, transiciones, cámara lenta, abrir con el resultado, duración y reglas en tus palabras). Se ven y se borran en ⚙.
 - Botones rápidos nuevos: «Más dinámico», «Más cámara lenta», «Empieza con el resultado», «No muestres el final al inicio».
+- También entiende el look: «otro estilo», «más cinematográfico», «estilo japonés», «más oscuro», «más/menos efectos», «otra letra», «subtítulos grandes / con caja / más pequeños», «blanco y negro», «más color», «sin barras de cine», «logo siempre / sin logo». Los looks que te gustan (🔥👍 o cuando los pides) salen más seguido.
 - Por defecto: pocos cortes y tomas largas cuando no hay canción; cortes al golpe (nunca muy seguidos) cuando sí hay.
 
 ## Gratis y sin ventanas
