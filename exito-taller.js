@@ -59,6 +59,8 @@
     if (/^#\/exito/.test(location.hash)) { if (panel && panel.classList.contains('show')) route(); else open(); }
     else if (location.hash === '#/inkbot' && panel && panel.classList.contains('show')) { hide(); history.replaceState(null, '', location.pathname + location.search); if (typeof window.goSplash === 'function') window.goSplash(); else { var sp = document.getElementById('splash'); if (sp) sp.classList.remove('hide'); } }
   });
-  window.EXITO = {open: open, hide: hide};
+  /* Para el Creador de Reels (☁️ En la nube): carga el panel sin abrirlo y da acceso a la nube */
+  function api() { return ensure().then(function () { return init(); }).then(function () { if (!window.SalaExito || !window.SalaExito.cloudReel) throw new Error('La nube aún no está lista, intenta en un minuto'); return window.SalaExito; }); }
+  window.EXITO = {open: open, hide: hide, api: api};
   if (/^#\/exito/.test(location.hash)) setTimeout(open, 300); // si entraste directo (p. ej. desde un aviso)
 })();

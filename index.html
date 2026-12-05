@@ -3127,6 +3127,7 @@ function goExito(){splash.classList.add('hide');inkbotApp.style.display='none';d
 document.getElementById('sp-exito').addEventListener('click',goExito);
 function goReels(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.open)REELS.open();}
 document.getElementById('sp-reels').addEventListener('click',goReels);
+if(location.hash==='#/nube')setTimeout(function(){history.replaceState(null,'',location.pathname+location.search);goReels();if(window.REELS&&REELS.cloud)REELS.cloud.show();},500);
 (function(){
   var sub=document.getElementById('sb-sub'),btn=document.getElementById('sb-btn');
   function paint(s){

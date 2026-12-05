@@ -3149,6 +3149,7 @@ var CSS = '\
 .rv-chips{display:flex;flex-wrap:wrap;gap:6px}.rv-chip{border:1px solid #262626;background:#131313;color:#ccc;border-radius:20px;padding:8px 12px;font:13px "DM Sans",sans-serif;cursor:pointer;text-align:left}.rv-chip.on{border-color:#3A8DDE;color:#fff}.rv-chip em{color:#3A8DDE;font-style:normal}\
 .rv-link{background:none;border:none;color:#3A8DDE;font:13.5px "DM Sans",sans-serif;padding:8px 0;cursor:pointer}\
 .rv-foot{flex:none;border-top:1px solid #1b1b1b;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;max-width:560px;width:100%;margin:0 auto}\
+.rv-nube{border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin:0 0 14px;background:#111}.rv-nube h4{margin:0 0 8px;font:700 14px "DM Sans",sans-serif;display:flex;justify-content:space-between;align-items:center}.rv-nube h4 button{background:none;border:none;color:#888;font-size:13px;cursor:pointer}.rv-nj{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1e1e1e}.rv-nj:first-of-type{border-top:none}.rv-nj img,.rv-nj .ph{width:44px;height:78px;object-fit:cover;border-radius:8px;background:#1b1b1b;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}.rv-nj .t{flex:1;min-width:0;font-size:13px;line-height:1.35}.rv-nj .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-nj .t small{color:#999}.rv-nj .a{display:flex;flex-direction:column;gap:6px}.rv-nj .a button{border:none;border-radius:10px;padding:8px 10px;font:600 13px "DM Sans",sans-serif;cursor:pointer;background:#3A8DDE;color:#000}.rv-nj .a button.g{background:#222;color:#ddd}.rv-nbar{height:6px;border-radius:6px;background:#222;overflow:hidden;margin-top:8px}.rv-nbar i{display:block;height:100%;width:0;background:#3A8DDE;transition:width .3s}\
 .rv-b{flex:1;border:none;border-radius:14px;padding:15px;font:600 15.5px "DM Sans",sans-serif;cursor:pointer;background:#3A8DDE;color:#000}\
 .rv-b:disabled{opacity:.35;cursor:default}.rv-b.g{background:#1a1a1a;color:#ddd;flex:0 0 auto;padding:15px 20px}\
 .rv-b.full{width:100%;flex:none}\
@@ -3222,7 +3223,7 @@ function build() {
     + '<div class="rv-steps" id="rv-steps">' + STEPS.map(function (x) { return '<div><i></i>' + x + '</div>'; }).join('') + '</div>'
     + '<div class="rv-body" id="rv-body">'
     // PASO 1
-    + '<div class="rv-page" data-p="1"><div class="rv-h1">Sube tu tatuaje</div><p class="rv-p">Súbelos en el orden en que quieres que salgan: el primero abre el video y el último es el resultado. Puedes moverlos con ‹ ›.</p>'
+    + '<div class="rv-page" data-p="1"><div id="rv-nube1"></div><div class="rv-h1">Sube tu tatuaje</div><p class="rv-p">Súbelos en el orden en que quieres que salgan: el primero abre el video y el último es el resultado. Puedes moverlos con ‹ ›.</p>'
     + '<label class="rv-up" for="rv-file"><div class="pl">＋</div><b>Elegir videos y fotos</b><span>Puedes elegir varios a la vez</span></label><input type="file" id="rv-file" accept="video/*,image/*" multiple hidden>'
     + '<div class="rv-thumbs" id="rv-clips"></div><div class="rv-hint" id="rv-city-hint">📍 Toca el pin en los clips que son de tu ciudad: el video empezará hablándole a la gente de ahí.</div>'
     + '<div class="rv-lb">¿Qué tatuaje es? (opcional)</div><div class="rv-row"><input class="rv-in" id="rv-desc" placeholder="Ej. carpa koi con flor de cerezo"><button class="rv-mic" data-for="rv-desc" aria-label="Dictar">🎤</button></div>'
@@ -3283,9 +3284,9 @@ function build() {
     + '<div class="rv-page rv-make" data-p="4"><div id="rv-making"><div class="rv-h1" id="rv-mk-t">Creando tu reel</div><p class="rv-p" style="margin-bottom:6px">La pantalla se queda encendida. Si minimizas la app, se pausa y sigue sola cuando regreses. Al terminar se guarda en ⚙ Tus reels.</p>'
     + '<canvas class="rv-live" id="rv-live" width="180" height="320"></canvas><div class="rv-bar"><i id="rv-bar"></i></div>'
     + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">Buscando los mejores momentos</li><li data-k="plan">Viendo tus clips y escribiendo el guion</li><li data-k="voz">Grabando la voz</li><li data-k="arma">Armando los cortes al ritmo</li><li data-k="render">Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
-    + '<div id="rv-results" style="text-align:left"></div></div>'
+    + '<div id="rv-results" style="text-align:left"></div><div id="rv-nube4" style="text-align:left"></div></div>'
     + '</div>'
-    + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
+    + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b g" id="rv-cloud" style="display:none">☁️ En la nube</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
     // HOJA DE AJUSTES
     + '<div class="rv-sheet" id="rv-sheet"><div class="rv-top"><span style="width:40px"></span><div class="rv-tt">Ajustes</div><button class="rv-ib" id="rv-sheet-x">✕</button></div><div class="rv-body"><div class="rv-page on">'
     + '<div class="rv-sec"><h3>🎯 Ganchos que funcionan</h3><div id="rv-hooklab"></div></div>'
@@ -3312,14 +3313,16 @@ function go(n) {
   $('#rv-steps').style.display = n === 4 ? 'none' : 'flex';
   $('#rv-tt').textContent = n === 4 ? (S.busy ? 'Creando…' : 'Tu reel') : 'Crear reel';
   footer(); $('#rv-body').scrollTop = 0;
+  if (n === 1 || n === 4) NUBE.list();
 }
 function footer() {
   var prev = $('#rv-prev'), next = $('#rv-next'), n = UI.step;
   $('#rv-foot').style.display = n === 4 && S.busy ? 'none' : 'flex';
   prev.style.display = n === 1 ? 'none' : 'block';
+  var cb = $('#rv-cloud'); if (cb) cb.style.display = n === 3 && !NUBE.busy ? 'block' : 'none';
   if (n === 1) { next.textContent = 'Siguiente'; next.disabled = !S.clips.length; }
   else if (n === 2) { next.textContent = 'Siguiente'; next.disabled = false; prev.textContent = 'Atrás'; }
-  else if (n === 3) { next.textContent = S.versions > 1 ? 'Crear ' + S.versions + ' reels ⚡' : 'Crear reel ⚡'; next.disabled = false; prev.textContent = 'Atrás'; }
+  else if (n === 3) { next.textContent = S.versions > 1 ? 'Crear ' + S.versions + ' aquí ⚡' : 'Crear aquí ⚡'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
   else { prev.textContent = 'Nuevo tatuaje'; next.textContent = 'Otra versión'; next.disabled = false; }
 }
 function wire() {
@@ -3339,6 +3342,7 @@ function wire() {
     if (UI.step === 3) return createAll();
     if (UI.step === 4) return go(2);
   };
+  $('#rv-cloud').onclick = function () { NUBE.send(); };
   $('#rv-gear').onclick = function () { fillSettings(); $('#rv-sheet').classList.add('on'); };
   $('#rv-sheet-x').onclick = function () { $('#rv-sheet').classList.remove('on'); };
   $('#rv-file').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
@@ -3972,8 +3976,109 @@ function dictate(b) {
   try { start(); } catch (e) { rec = null; b.classList.remove('on'); toast('No se pudo dictar'); }
 }
 
-R.open = function () { build(); root.classList.add('show'); if (!S.busy && UI.step === 4 && !S.results.length) go(1); document.body.style.overflow = 'hidden'; };
+
+/* ═══════════════════════ ☁️ CREAR EN LA NUBE ═══════════════════════
+   En vez de armar el video en el celular, sube tus clips (y tus ajustes de este reel) a tu Google Drive y el servidor
+   de la Sala de agentes lo arma con ESTE MISMO editor (Chrome invisible) mientras tú haces otra cosa. Cuando está listo
+   te llega un aviso y lo descargas aquí. Usa la misma cuenta y carpeta de Drive que el Taller de Éxito. */
+var NUBE = (function () {
+  var X = null, warming = null, jobs = [], timer = null, up = null;
+  function api() {
+    if (X) return Promise.resolve(X);
+    if (!warming) warming = (window.EXITO && EXITO.api ? EXITO.api() : Promise.reject(new Error('Falta el Taller de Éxito en esta app')))
+      .then(function (x) { X = x; return x; }).catch(function (e) { warming = null; throw e; });
+    return warming;
+  }
+  function snapshot() {
+    var keep = ['desc', 'about', 'tpl', 'style', 'hook', 'hooksAI', 'hookModel', 'audio', 'beatStyle', 'versions', 'tools', 'noSong', 'dur', 'trendId'], o = {};
+    keep.forEach(function (k) { if (S[k] !== undefined) o[k] = S[k]; });
+    var ls = {};
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^reels-|^inkbot_logo|^inkbot_ai_cfg$/.test(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
+    return { v: 1, S: o, ls: ls, clips: S.clips.map(function (c) { return { name: c.name, kind: c.kind, city: !!c.city }; }), at: Date.now() };
+  }
+  // el audio que vive solo en tu celular (canción tuya, audio en tendencia guardado o el del viral copiado) viaja también
+  async function audioFile(snap) {
+    if (S.audio === 'mine' && S.musicFile) { snap.audio = { kind: 'mine' }; return S.musicFile; }
+    if (S.audio === 'tlib' && S.trendId) { var b = await IDB.get(S.trendId); if (!b) throw new Error('Ese audio en tendencia ya no está guardado en tu celular; vuelve a subirlo.'); snap.audio = { kind: 'tlib', key: S.trendId, store: 'blob' }; return new File([b], 'audio-tendencia', { type: b.type || 'audio/mp4' }); }
+    if (S.audio === 'clone') { var key = S.tpl, ab = await IDB.get(key); if (ab) { snap.audio = { kind: 'clone', key: key, store: 'ab' }; return new File([ab], 'audio-viral', { type: 'application/octet-stream' }); } }
+    return null;
+  }
+  function stLabel(j) {
+    var s = j.srv || {};
+    if (s.status === 'listo') return '✅ Listo · ' + new Date(s.doneAt || j.at).toLocaleString('es-MX', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    if (s.status === 'editando') return '🎬 El servidor lo está armando… (unos minutos)';
+    if (s.status === 'error') return '⚠ ' + (s.err || 'No se pudo armar');
+    return '⏳ En fila: empieza en unos minutos (te aviso)';
+  }
+  function draw() {
+    var html = '';
+    if (up) html += '<div class="rv-nube"><h4>☁️ Subiendo a la nube</h4><div class="rv-p" style="margin:0" id="rv-nup-t">' + esc(up.msg || '') + '</div><div class="rv-nbar"><i id="rv-nup-b" style="width:' + Math.round((up.p || 0) * 100) + '%"></i></div>'
+      + '<div class="rv-hint" style="margin-top:8px">Puedes salir de la app o bloquear el celular: si Android pausa la subida, sigue sola desde donde se quedó al volver.</div></div>';
+    if (jobs.length) html += '<div class="rv-nube"><h4>☁️ Tus reels en la nube<button data-nr="1">↻</button></h4>' + jobs.slice(0, 8).map(function (j) {
+      var s = j.srv || {}, m = (s.media || [])[0] || {};
+      return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + (s.status === 'error' ? '⚠' : '☁️') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
+        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">⬇ ' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button>'; }).join('') : '')
+        + (s.status === 'error' ? '<button data-nt="' + j.id + '">Reintentar</button>' : '')
+        + '<button class="g" data-nd="' + j.id + '">' + (s.status === 'listo' || s.status === 'error' ? 'Quitar' : 'Cancelar') + '</button></div></div>';
+    }).join('') + '</div>';
+    ['#rv-nube1', '#rv-nube4'].forEach(function (sel) { var b = $(sel); if (b) b.innerHTML = (sel === '#rv-nube4' && S.results.length) ? '' : html; });
+    $$('#rv-nube1 button, #rv-nube4 button').forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.nr) return list(true);
+        if (b.dataset.ng) return get(b.dataset.ng, +b.dataset.ni, b);
+        if (b.dataset.nt) return X.cloudRetry(b.dataset.nt).then(function () { toast('🔁 Lo vuelvo a intentar en la siguiente vuelta'); list(true); });
+        if (b.dataset.nd) { if (!confirm('¿Quitar este reel de la nube?')) return; X.cloudDel(b.dataset.nd).then(function () { list(true); }); }
+      };
+    });
+  }
+  async function list(force) {
+    try {
+      var x = await api(); if (!x.signedIn()) { jobs = []; return draw(); }
+      jobs = await x.cloudList(); draw();
+      // los terminados entran a «Tus reels» para que la app siga aprendiendo de ellos
+      jobs.forEach(function (j) { var h = (j.srv || {}).hist; if (!h || !h.length) return; var cur = history(), ch = false; h.forEach(function (e) { if (!cur.some(function (y) { return y.id === e.id; })) { e.saved = false; e.nube = true; cur.unshift(e); ch = true; } }); if (ch) { lsSet(LS.hist, cur.slice(0, 60)); renderHistory(); } });
+      clearTimeout(timer); if (jobs.some(function (j) { var st = (j.srv || {}).status; return st !== 'listo' && st !== 'error'; }) && root && root.classList.contains('show')) timer = setTimeout(function () { list(); }, 45e3);
+    } catch (e) { if (force) toast('No pude revisar la nube: ' + e.message); }
+  }
+  async function get(id, i, b) {
+    var j = jobs.filter(function (x) { return x.id === id; })[0], m = j && ((j.srv || {}).media || [])[i]; if (!m) return;
+    var t0 = b.textContent; b.disabled = true; b.textContent = '…';
+    try {
+      var blob = await (await fetch(m.url)).blob(), name = 'reel-nube-' + new Date(j.at).toISOString().slice(0, 16).replace(/[:T]/g, '-') + (i ? '-v' + (i + 1) : '') + '.mp4', f = new File([blob], name, { type: 'video/mp4' });
+      var text = m.caption ? m.caption + '\n\n' + (m.hashtags || []).join(' ') : ''; if (text) copy(text, true);
+      if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: text || undefined }).catch(function () {});
+      else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+      toast(text ? 'Video listo. El caption ya está copiado.' : 'Video listo');
+    } catch (e) { toast('No se pudo bajar: ' + e.message); }
+    b.disabled = false; b.textContent = t0;
+  }
+  async function send() {
+    if (up || S.busy) return;
+    if (!S.clips.length) { go(1); return toast('Primero sube tus videos o fotos'); }
+    if (S.audio === 'mine' && !S.musicFile) return toast('Sube tu canción o elige otra opción de audio');
+    if (S.audio === 'tlib' && !trendList().some(function (x) { return x.id === S.trendId; })) return toast('Elige o agrega un audio en tendencia');
+    if (!X) { toast('Conectando con la nube… toca ☁️ otra vez en un segundo'); api().catch(function (e) { toast(e.message); }); return; }
+    // el permiso de Google se pide aquí mismo (con tu toque), si hace falta
+    try { await X.cloudAuth(); } catch (e) { return toast(e.message); }
+    var snap = snapshot(), title = (S.desc || S.about || '').split(/[,.\n]/)[0].trim() || ('Reel de ' + S.clips.length + ' clip' + (S.clips.length > 1 ? 's' : ''));
+    up = { p: 0, msg: 'Preparando…' }; footer(); go(1);
+    try {
+      var au = await audioFile(snap);
+      await X.cloudReel({ files: S.clips.map(function (c) { return c.file; }), audio: au, snap: snap, title: title.slice(0, 60),
+        onp: function (p, msg) { up.p = p; up.msg = msg || ('Subiendo ' + Math.floor(p * 100) + '%'); var t = $('#rv-nup-t'), b = $('#rv-nup-b'); if (t) t.textContent = up.msg; if (b) b.style.width = Math.round(p * 100) + '%'; } });
+      up = null; toast('☁️ Listo: el servidor lo arma y te aviso cuando puedas bajarlo');
+      try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+      if (document.hidden) notify('☁️ Clips subidos', 'El servidor ya está armando tu reel. Te aviso cuando esté listo.');
+      resetAll(); await list(true);
+    } catch (e) { up = null; draw(); toast('⚠ ' + e.message); }
+    footer();
+  }
+  return { send: send, list: list, warm: function () { api().catch(function () {}); }, get busy() { return !!up; }, show: function () { go(1); list(true); } };
+})();
+R.cloud = NUBE;
+
+R.open = function () { build(); root.classList.add('show'); if (!S.busy && UI.step === 4 && !S.results.length) go(1); document.body.style.overflow = 'hidden'; NUBE.list(); };
 R.hide = function () { if (root) root.classList.remove('show'); document.body.style.overflow = ''; };
 // Para pruebas automáticas
-R._t = { addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords };
+R._t = { addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, createAll: createAll, IDB: IDB, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords };
 })();
