@@ -39,7 +39,10 @@ if ('serviceWorker' in navigator) {
     // Cuando llega una versión nueva, recarga sola una vez para usarla
     var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (!hadCtrl || reloaded) return; reloaded = true; location.reload();
+      if (!hadCtrl || reloaded) return;
+      // no recargar a media subida (Taller de Éxito) ni a media creación de un Reel: espera a que termine
+      var busy = function () { try { return (window.SalaExito && SalaExito.busy && SalaExito.busy()) || (window.REELS && REELS._t && REELS._t.S && REELS._t.S.busy); } catch (e) { return false; } };
+      (function wait() { if (busy()) return setTimeout(wait, 5000); reloaded = true; location.reload(); })();
     });
   });
 }

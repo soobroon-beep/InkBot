@@ -40,7 +40,7 @@
     panel.innerHTML = '<main id="exito-view" style="max-width:760px;margin:0 auto;padding:0 14px 90px"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
     window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', noPush: true, title: 'Taller de Éxito'};
-    if (!loaded) loaded = init().then(function () { window.SalaExitoEnv.firebase = window.firebase; return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 36e5)); });
+    if (!loaded) loaded = init().then(function () { window.SalaExitoEnv.firebase = window.firebase; return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 6e5)); });
     return loaded;
   }
   function route() {
