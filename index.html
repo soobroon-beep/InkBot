@@ -41,7 +41,7 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadCtrl || reloaded) return;
       // no recargar a media subida (Taller de Éxito) ni a media creación de un Reel: espera a que termine
-      var busy = function () { try { return (window.SalaExito && SalaExito.busy && SalaExito.busy()) || (window.REELS && REELS._t && REELS._t.S && REELS._t.S.busy); } catch (e) { return false; } };
+      var busy = function () { try { return (window.SalaExito && SalaExito.busy && SalaExito.busy()) || (window.REELS && REELS._t && REELS._t.S && REELS._t.S.busy) || (window.STENCIL && STENCIL.busy()); } catch (e) { return false; } };
       (function wait() { if (busy()) return setTimeout(wait, 5000); reloaded = true; location.reload(); })();
     });
   });
@@ -592,6 +592,19 @@ transition:transform .15s;
         <div class="sp-item">Aprueba y se publica solo</div>
         <div class="sp-item">Sofi contesta tus DMs</div>
         <div class="sp-item">Análisis de qué funciona</div>
+      </div>
+      <div class="sp-btn">ENTRAR →</div>
+    </div>
+    <div class="sp-card c6" id="sp-stencil">
+      <div class="sp-stripe"></div><div class="sp-card-bg">六</div>
+      <div class="sp-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg></div>
+      <div class="sp-title">Generador de<br><span>Stencil</span></div>
+      <div class="sp-desc">Sube una foto y sale el stencil listo: elige cuánto detalle, contraste y sombras, mira los tonos e imprime a tamaño real.</div>
+      <div class="sp-list">
+        <div class="sp-item">Líneas, detalle y sombras a tu gusto</div>
+        <div class="sp-item">Mapa de tonos y contraste</div>
+        <div class="sp-item">Borra o dibuja encima</div>
+        <div class="sp-item">PDF a tamaño real en varias hojas</div>
       </div>
       <div class="sp-btn">ENTRAR →</div>
     </div>
@@ -3034,7 +3047,8 @@ var dictApp=document.getElementById('dict-app');
 var btnBack=document.getElementById('btn-back');
 function requireKey(){return true;} // la IA ya es gratuita: no hace falta API key
 
-function goSplash(){if(window.EXITO&&EXITO.hide)EXITO.hide();splash.classList.remove('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';var ds=document.querySelector('.d-sidebar');if(ds)ds.classList.remove('d-mob-open');if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();}
+function goSplash(){if(window.EXITO&&EXITO.hide)EXITO.hide();splash.classList.remove('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';var ds=document.querySelector('.d-sidebar');if(ds)ds.classList.remove('d-mob-open');if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();if(window.STENCIL)STENCIL.hide();}
+window.goSplash=goSplash;
 function goInkbot(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='flex';dictApp.classList.remove('show');btnBack.classList.add('show');document.getElementById('d-mob-toggle').style.display='none';}
 function goDict(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.add('show');btnBack.classList.add('show');startDictBg();buildDictSVG();if(window.innerWidth<=768)document.getElementById('d-mob-toggle').style.display='flex';}
 
@@ -3048,6 +3062,8 @@ function goExito(){splash.classList.add('hide');inkbotApp.style.display='none';d
 document.getElementById('sp-exito').addEventListener('click',goExito);
 function goReels(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.open)REELS.open();}
 document.getElementById('sp-reels').addEventListener('click',goReels);
+// Generador de stencil (módulo aparte en stencil.js)
+document.getElementById('sp-stencil').addEventListener('click',function(){splash.classList.add('hide');if(window.STENCIL)STENCIL.open();});
 if(location.hash==='#/nube')setTimeout(function(){history.replaceState(null,'',location.pathname+location.search);goReels();if(window.REELS&&REELS.cloud)REELS.cloud.show();},500);
 (function(){
   var sub=document.getElementById('sb-sub'),btn=document.getElementById('sb-btn');
@@ -5968,5 +5984,7 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 </style>
 <script src="reels.js"></script>
 <script src="exito-taller.js"></script>
+<link rel="stylesheet" href="stencil.css">
+<script src="stencil.js"></script>
 </body>
 </html>
