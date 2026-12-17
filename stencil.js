@@ -6,9 +6,9 @@ var ST = window.STENCIL = {}, root, $ = {}, wk = null, hist = false;
 var INK = [['#111111', 'Negro'], ['#4B2AA8', 'Morado'], ['#C4122F', 'Rojo'], ['#0B57C4', 'Azul']];
 var PRE = { // est: 'puntos' = sombra por densidad de puntos + contorno fino · 'lineas' = solo línea
   puntos: ['Puntillismo', { est: 'puntos', det: 60, pun: 50, tam: 36, con: 45 }],
-  suave: ['Suave', { est: 'puntos', det: 45, pun: 28, tam: 36, con: 40 }],
+  suave: ['Suave', { est: 'puntos', det: 45, pun: 34, tam: 36, con: 40 }],
   intenso: ['Intenso', { est: 'puntos', det: 78, pun: 76, tam: 30, con: 50 }],
-  lineas: ['Solo líneas', { est: 'lineas', det: 66, lim: 22, gro: 30, som: 'no' }]
+  lineas: ['Solo líneas', { est: 'lineas', det: 66, pun: 0, lim: 22, gro: 30, som: 'no' }]
 };
 var PAL = {
   color: ['Colores', ['#2b1a9e', '#1476e6', '#12a86b', '#a8d62b', '#ffe23d', '#fffbe0']],
@@ -18,7 +18,7 @@ var PAL = {
 };
 var PAPER = { carta: ['Carta', 21.59, 27.94], a4: ['A4', 21, 29.7], oficio: ['Oficio', 21.59, 35.56] };
 var def = function () { return { v: 3, pre: 'puntos', est: 'puntos', det: 60, pun: 50, tam: 36, con: 45, lim: 22, gro: 30, fon: true, neg: false, tipo: 'foto', som: 'no', zonas: 3, int: 50, ink: 0, n: 6, simp: 25, pal: 'color', tl: true, modo: 'juntas', opa: 45, base: 'tonos', split: 50, tool: 'borrar', pin: 30, cm: 15, hoja: 'carta', esp: false, fondo: 'blanco' }; };
-var A = null, adj = { luz: 0, con: 0, def: 0 }, img = null, photo = null, vec = null, tone = null, iso = -1, strokes = [], redo = [], view = 'stencil', sub = 'lineas', blob = null, busy = '', V = { k: 1, x: 0, y: 0, a: 0 };
+var A = null, adj = { luz: 0, con: 0, def: 0 }, img = null, photo = null, vec = null, tone = null, iso = -1, strokes = [], redo = [], view = 'stencil', sub = 'lineas', paso = false, blob = null, busy = '', V = { k: 1, x: 0, y: 0, a: 0 };
 
 /* ── iconos ── */
 var IC = {
@@ -57,7 +57,7 @@ function leave() { if (typeof window.goSplash === 'function') window.goSplash();
 function toast(t) { $.toast.textContent = t; $.toast.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { $.toast.hidden = true; }, 3600); }
 function homeScreen(err) {
   $.home.hidden = false; $.work.hidden = true; $.dl.hidden = $.pick.hidden = true;
-  $.home.innerHTML = '<button class="st-drop" data-a="pick"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC.pic + '</svg><b>Sube tu foto</b><span>Sale el stencil solo. Después puedes ajustar el detalle, el contraste y las sombras.</span></button>' + (err ? '<div class="st-err" role="alert">' + err + '</div>' : '');
+  $.home.innerHTML = '<button class="st-drop" data-a="pick"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC.pic + '</svg><b>Sube tu foto</b><span>Primero la dejas a tu gusto. Mientras, el stencil se va dibujando solo.</span></button>' + (err ? '<div class="st-err" role="alert">' + err + '</div>' : '');
   db(function (d) { return d.get('ultimo'); }).then(function (o) { if (!o || !o.blob || $.home.hidden) return; var b = document.createElement('button'); b.className = 'st-last'; b.dataset.a = 'last'; b.innerHTML = '<img alt=""><span><b>Seguir con el último</b><small></small></span>'; b.querySelector('img').src = o.th; b.querySelector('small').textContent = new Date(o.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); ACT.last = function () { load(o.blob, o); }; $.home.appendChild(b); });
 }
 function sl(k, l, min, max, obj) { var v = (obj || A)[k]; return '<label class="st-sl"><span>' + l + '</span><input type="range" data-s="' + k + '" min="' + min + '" max="' + max + '" value="' + v + '" style="--p:' + (v - min) / (max - min) * 100 + '%"><output>' + v + '</output></label>'; }
@@ -66,11 +66,12 @@ function tgl(k, l) { return '<label class="st-row"><span>' + l + '</span><span c
 function panel() {
   var h = '';
   root.querySelectorAll('.st-nav button').forEach(function (b) { var on = b.dataset.v === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  if (view === 'foto') h = chips('tipo', [['foto', 'Es una foto'], ['dibujo', 'Es un dibujo']], A.tipo, 'st-seg') + sl('luz', 'Luz', -100, 100, adj) + sl('con', 'Contraste', -50, 100, adj) + sl('def', 'Definición', 0, 100, adj) + '<div class="st-row"><span class="st-hint">' + (A.tipo === 'dibujo' ? 'Calca las líneas que ya trae el diseño, tal cual.' : 'Lo que ajustes aquí cambia el stencil y los tonos.') + '</span><button class="st-ghost" data-a="auto">Automático</button></div>' + (vec && vec.caja && vec.caja[2] * vec.caja[3] < .72 ? '<div class="st-row"><span class="st-hint">Usa toda la resolución en el personaje.</span><button class="st-ghost" data-a="acerca">Acercar al personaje</button></div>' : '');
+  root.classList.toggle('paso', paso);
+  if (view === 'foto') h = (paso ? '<div class="st-pt">Deja la foto como la quieres</div>' : '') + chips('tipo', [['foto', 'Es una foto'], ['dibujo', 'Es un dibujo']], A.tipo, 'st-seg') + sl('luz', 'Luz', -100, 100, adj) + sl('con', 'Contraste', -50, 100, adj) + sl('def', 'Definición', 0, 100, adj) + '<div class="st-row st-fa"><button class="st-ghost" data-a="auto">Automático</button><button class="st-ghost" data-a="cero">Original</button>' + (vec && vec.caja && vec.caja[2] * vec.caja[3] < .72 ? '<button class="st-ghost" data-a="acerca">Acercar al personaje</button>' : '') + '</div>' + (paso ? '<div class="st-big"><button class="pri" data-a="sigue">Continuar al stencil</button></div>' : '');
   else if (view === 'stencil') {
     var pt = A.est === 'puntos'; if (pt && sub === 'sombras') sub = 'lineas'; h = chips('sub', pt ? [['lineas', 'Estilo'], ['retocar', 'Retocar']] : [['lineas', 'Estilo'], ['sombras', 'Sombras'], ['retocar', 'Retocar']], sub, 'st-seg');
-    if (sub === 'lineas') h += chips('pre', Object.keys(PRE).map(function (k) { return [k, PRE[k][0]]; }), A.pre) + (pt ? sl('det', 'Detalle', 0, 100) + sl('pun', 'Sombra', 0, 100) + sl('con', 'Contorno', 0, 100) + sl('tam', 'Punto', 0, 100) : sl('det', 'Detalle', 0, 100) + sl('gro', 'Grosor', 0, 100) + sl('lim', 'Limpieza', 0, 100)) + (vec && vec.sujeto ? tgl('fon', 'Quitar el fondo') : NV > 1 && A.tipo === 'foto' ? '<div class="st-row"><span class="st-hint">Modo ligero activo.</span><button class="st-ghost" data-a="reintenta">Quitar el fondo</button></div>' : '');
-    else if (sub === 'sombras') h += chips('som', [['no', 'Sin'], ['fina', 'Línea'], ['linea', 'Punteada'], ['puntos', 'Puntos'], ['rayado', 'Rayado']], A.som) + (A.som === 'no' ? '<p class="st-hint">Marca dónde empieza y termina cada sombra, para guiarte al sombrear.</p>' : sl('zonas', 'Zonas', 1, 5) + sl('int', 'Cantidad', 0, 100)) + tgl('neg', 'Rellenar lo negro');
+    if (sub === 'lineas') h += chips('pre', Object.keys(PRE).map(function (k) { return [k, PRE[k][0]]; }), A.pre) + sl('pun', 'Puntos', 0, 100) + (pt ? sl('con', 'Contorno', 0, 100) + sl('det', 'Detalle', 0, 100) : sl('gro', 'Grosor línea', 0, 100) + sl('det', 'Detalle', 0, 100) + sl('lim', 'Limpieza', 0, 100)) + sl('tam', 'Grosor punto', 0, 100) + (vec && vec.sujeto ? tgl('fon', 'Quitar el fondo') : NV > 1 && A.tipo === 'foto' ? '<div class="st-row"><span class="st-hint">Modo ligero activo.</span><button class="st-ghost" data-a="reintenta">Quitar el fondo</button></div>' : '');
+    else if (sub === 'sombras') h += chips('som', [['no', 'Sin'], ['fina', 'Línea'], ['linea', 'Punteada'], ['rayado', 'Rayado']], A.som) + (A.som === 'no' ? '<p class="st-hint">Marca dónde empieza y termina cada sombra, para guiarte al sombrear.</p>' : sl('zonas', 'Zonas', 1, 5) + sl('int', 'Cantidad', 0, 100)) + tgl('neg', 'Rellenar lo negro');
     else h += '<div class="st-t">' + [['borrar', 'er', 'Borrar'], ['dibujar', 'sten', 'Dibujar'], ['mas', 'mas', '+ Detalle'], ['menos', 'menos', '− Detalle']].map(function (t) { return '<button data-a="tool" data-v="' + t[0] + '" class="' + (A.tool === t[0] ? 'on' : '') + '" aria-pressed="' + (A.tool === t[0]) + '">' + ic(t[1]) + '<small>' + t[2] + '</small></button>'; }).join('') + '</div>' + sl('pin', 'Tamaño', 1, 100) + '<div class="st-row"><span class="st-hint">' + ({ mas: 'Pinta sobre los ojos o lo que quieras con más detalle.', menos: 'Pinta donde sobren líneas para limpiarlo.' }[A.tool] || 'Un dedo retoca, dos dedos mueven y acercan.') + '</span><button class="st-ib" data-a="undo" aria-label="Deshacer"' + (strokes.length ? '' : ' disabled') + '>' + ic('un') + '</button><button class="st-ib" data-a="redo" aria-label="Rehacer"' + (redo.length ? '' : ' disabled') + '>' + ic('re') + '</button></div>';
   } else if (view === 'tonos') {
     h = '<div class="st-sw" data-k2="sw"></div><p class="st-hint">Toca un tono para verlo solo.</p>' + chips('pal', Object.keys(PAL).map(function (k) { return [k, PAL[k][0]]; }), A.pal) + sl('n', 'Tonos', 2, 8) + sl('simp', 'Simplificar', 0, 100) + tgl('tl', 'Líneas encima');
@@ -99,21 +100,23 @@ function ramp(n) { var S = PAL[A.pal][1].map(function (h) { return [1, 3, 5].map
 var LK = ['det', 'lim', 'gro', 'som', 'zonas', 'int', 'pun', 'tam', 'con'], ACT = ST._act = {
   back: function () { if (hist) history.back(); else leave(); },
   pick: function () { $.file.click(); },
-  view: function (v) { var s0 = view === 'sesion'; view = v; if (v !== 'tonos' && v !== 'sesion') { if (iso >= 0) { iso = -1; paintTones(); } } if (s0 !== (v === 'sesion')) { V.a = 0; mark = null; fit(); } panel(); if (needTones()) ask('tones'); draw(); },
+  sigue: function () { paso = false; ACT.view('stencil'); size(); fit(); if (!vec) prog('Trazando…', .5); },
+  cero: function () { adj = { luz: 0, con: 0, def: 0 }; panel(); ajusta(); },
+  view: function (v) { var s0 = view === 'sesion'; if (view === 'foto' && v !== 'foto') revisa(); view = v; if (v !== 'tonos' && v !== 'sesion') { if (iso >= 0) { iso = -1; paintTones(); } } if (s0 !== (v === 'sesion')) { V.a = 0; mark = null; fit(); } panel(); if (needTones()) ask('tones'); draw(); },
   sub: function (v) { sub = v; panel(); },
-  pre: function (v) { Object.assign(A, PRE[v][1]); A.pre = v; panel(); ask('lines'); lineart(); save(); },
+  pre: function (v) { Object.assign(A, PRE[v][1]); A.pre = v; panel(); ask('lines'); save(); },
   som: function (v) { A.som = v; A.pre = ''; panel(); ask('lines'); save(); },
   ink: function (v) { A.ink = +v; sheet(); dirty(); },
   tool: function (v) { A.tool = v; panel(); },
   undo: function () { if (!strokes.length) return; var x = strokes.pop(); redo.push(x); panel(); if (x.s) ask('lines'); dirty(); save(); },
   redo: function () { if (!redo.length) return; var x = redo.pop(); strokes.push(x); panel(); if (x.s) ask('lines'); dirty(); save(); },
-  tipo: function (v) { if (A.tipo === v) return; A.tipo = v; panel(); send('adj'); },
+  tipo: function (v) { if (A.tipo === v) return; A.tipo = v; panel(); worker().postMessage({ t: 'tipo', tipo: v }); },
   pal: function (v) { A.pal = v; panel(); paintTones(); draw(); save(); },
   iso: function (v) { iso = iso === +v ? -1 : +v; swatches(); paintTones(); draw(); },
   modo: function (v) { A.modo = v; panel(); bar(); V.a = 0; size(); fit(); save(); }, base: function (v) { A.base = v; panel(); bar(); size(); fit(); if (needTones()) ask('tones'); draw(); },
-  reintenta: function () { NV = 0; ls('inkbot-stencil-nivel', null); worker().postMessage({ t: 'nivel', v: 0 }); send('adj'); },
+  reintenta: function () { NV = 0; ls('inkbot-stencil-nivel', null); worker().postMessage({ t: 'nivel', v: 0 }); afinando = true; worker().postMessage({ t: 'rehace' }); },
   acerca: function () { var b = vec && vec.caja; if (b) load(blob, null, b); },
-  auto: function () { send('auto'); }, fit: function () { fit(); }, last: function () {},
+  auto: function () { worker().postMessage({ t: 'auto' }); }, fit: function () { fit(); }, last: function () {},
   sesion: function () { if (!vec) return; full = true; root.classList.add('ses'); if (!T0.on) ACT.time(); bar(); if (needTones()) ask('tones'); size(); fit(); wake(true); },
   salir: function () { if (T0.on) ACT.time(); full = lock = false; root.classList.remove('ses'); V.a = 0; bar(); panel(); size(); fit(); wake(false); },
   time: function () { if (T0.on) { T0.ms += Date.now() - T0.on; T0.on = 0; } else T0.on = Date.now(); clearInterval(T0.t); if (T0.on) T0.t = setInterval(clock, 1000); bar(); },
@@ -123,12 +126,16 @@ var LK = ['det', 'lim', 'gro', 'som', 'zonas', 'int', 'pun', 'tam', 'con'], ACT 
   hoja: function (v) { A.hoja = v; sheet(); }, fondo: function (v) { A.fondo = v; sheet(); },
   png: function (v, b) { out(b, 'png'); }, pdf: function (v, b) { out(b, 'pdf'); }, share: function (v, b) { out(b, 'share'); }
 };
-var adT = 0;
+/* luz y contraste: se ven al momento; el stencil se actualiza al soltar, sin volver a dibujar las líneas */
+var adT = 0, adRun = false, adNext = false, adQuiet = 0, adNet = null;
+function ajusta() { clearTimeout(adT); adQuiet = Date.now(); adT = setTimeout(function () { if (adRun) { adNext = true; return; } adRun = true; worker().postMessage({ t: 'adj', adj: Object.assign({}, adj) }); }, 70); }
+function revisa() { if (A.tipo !== 'foto' || NV > 1 || !adNet || Math.abs(adj.luz - adNet.luz) + Math.abs(adj.con - adNet.con) < 35) return; adNet = Object.assign({}, adj); afinando = true; worker().postMessage({ t: 'rehace' }); } // la luz cambió mucho: se vuelven a buscar las líneas con la foto nueva
+var liT = 0; function luego() { clearTimeout(liT); liT = setTimeout(function () { if (adRun || Date.now() - adQuiet < 380) return luego(); ask('lines'); }, 400); }
 function onInput(e) {
   var t = e.target, k = t.dataset.s;
   if (k) {
     var v = +t.value; t.style.setProperty('--p', (v - t.min) / (t.max - t.min) * 100 + '%'); t.nextElementSibling.textContent = v;
-    if (k in adj && view === 'foto') { adj[k] = v; quick(); clearTimeout(adT); adT = setTimeout(function () { send('adj'); }, 450); return; }
+    if (k in adj && view === 'foto') { adj[k] = v; quick(); ajusta(); return; }
     A[k] = v; if (LK.indexOf(k) >= 0) { if (A.pre) { A.pre = ''; root.querySelectorAll('[data-a=pre]').forEach(function (b) { b.classList.remove('on'); }); } ask('lines'); }
     else if (k === 'n' || k === 'simp') { if (k === 'n') { iso = -1; swatches(); } ask('tones'); } else draw(); save(); return;
   }
@@ -142,10 +149,11 @@ function worker() {
   if (wk) return wk; wk = new Worker('stencil-worker.js', { type: 'module' });
   wk.onmessage = function (e) {
     var m = e.data;
-    if (m.t === 'prog') prog(m.txt ? m.txt : m.down ? 'Bajando el dibujante (solo esta vez)…' : 'Dibujando las líneas…', m.v);
-    else if (m.t === 'photo') { img.arte = 0; adj = m.adj; base0 = { luz: adj.luz, con: adj.con }; photo = cvs(new ImageData(new Uint8ClampedArray(m.img), m.w, m.h)); $.cv.style.filter = ''; tone = null; if (view === 'foto') panel(); if (needTones()) ask('tones'); draw(); }
-    else if (m.t === 'ready') { if (m.basic) toast('No se pudo separar el fondo ni afinar el contorno. Revisa tu internet y vuelve a subir la foto.'); afinando = !!m.more; if (!vec) prog('Trazando…', .95); if (m.more) marca(1); else { marca(0); if (!m.basic) lineart(); } q.lines.run = false; ask('lines'); }
-    else if (m.t === 'lines') { if (done('lines')) return; if (m.skip) return; vec = { F: fieldCv(new Uint8Array(m.F)), pts: m.pts, D: m.D, H: m.H, dots: m.dots, sujeto: m.sujeto, caja: m.caja }; if (view === 'foto' && m.caja && !root.querySelector('[data-a=acerca]')) panel(); prog(afinando ? 'Afinando los detalles…' : '', .7); $.dl.disabled = false; if (view === 'stencil' && sub === 'lineas' && m.sujeto && !root.querySelector('[data-c=fon]')) panel(); dirty(); save(); }
+    if (m.t === 'prog') { fondo = m.txt || (m.down ? 'Bajando el dibujante (solo esta vez)…' : 'Dibujando las líneas…'); fondoV = m.v; prog(fondo, m.v); }
+    else if (m.t === 'etapa') marca(m.v);
+    else if (m.t === 'photo') { adRun = false; if (!m.user) adj = m.adj; if (!adNet) adNet = Object.assign({}, m.adj); base0 = { luz: m.adj.luz, con: m.adj.con }; photo = cvs(new ImageData(new Uint8ClampedArray(m.img), m.w, m.h)); quick(); tone = null; if (adNext) { adNext = false; ajusta(); } if (view === 'foto' && !m.user) panel(); if (needTones()) ask('tones'); draw(); if (vec) { save(); luego(); } }
+    else if (m.t === 'ready') { if (m.basic) toast('No se pudo separar el fondo ni afinar las líneas. Revisa tu internet y vuelve a subir la foto.'); if (!m.solo) { afinando = !!m.more; if (m.more) { if (!ls('inkbot-stencil-trabajando')) marca('foto'); } else marca(null); } if (!afinando) fondo = ''; if (adRun || Date.now() - adQuiet < 380) luego(); else ask('lines'); }
+    else if (m.t === 'lines') { if (done('lines')) return; if (m.skip) return; vec = { F: fieldCv(new Uint8Array(m.F)), pts: m.pts, D: m.D, H: m.H, dots: m.dots, sujeto: m.sujeto, caja: m.caja }; if (view === 'foto' && m.caja && m.caja[2] * m.caja[3] < .72 && Date.now() - adQuiet > 600 && !root.querySelector('[data-a=acerca]')) panel(); prog(afinando ? fondo || 'Dibujando las líneas…' : '', fondoV); $.dl.disabled = false; if (view === 'stencil' && sub === 'lineas' && m.sujeto && !root.querySelector('[data-c=fon]')) panel(); dirty(); save(); }
     else if (m.t === 'tones') { if (done('tones')) return; tone = { lab: new Uint8Array(m.lab), pct: m.pct, n: m.n }; paintTones(); swatches(); draw(); }
     else if (m.t === 'error') { if (q[m.of]) q[m.of].run = false; prog(); toast('Algo falló al procesar la foto. Intenta de nuevo.'); console.error('[Stencil]', m.msg); }
   };
@@ -155,10 +163,10 @@ function worker() {
 var q = { lines: { run: false, next: false }, tones: { run: false, next: false } };
 function ask(t) { var s = q[t]; if (!img) return; if (s.run) { s.next = true; return; } s.run = true; s.next = false; worker().postMessage(t === 'lines' ? { t: t, p: { est: A.est, pun: A.pun, tam: A.tam, con: A.con, det: A.det, lim: A.lim, gro: A.gro, fon: A.fon, neg: A.neg, loc: strokes.filter(function (x) { return x.s; }).map(function (x) { return { s: x.s, w: x.w, p: x.p }; }), som: A.som, zonas: A.zonas, int: A.int } } : { t: t, p: { n: A.n, simp: A.simp } }); }
 function done(t) { var s = q[t]; s.run = false; if (s.next) { ask(t); } return false; }
-function send(t) { prog('Ajustando la foto…', .08); worker().postMessage({ t: t, tipo: A.tipo, adj: Object.assign({}, adj) }); }
+var fondo = '', fondoV = .1;
 function prog(t, v) { busy = t || ''; $.prog.hidden = !t; if (t) { $.prog.firstChild.textContent = t; $.prog.lastChild.style.setProperty('--v', v); } }
 function cvs(d) { var c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').putImageData(d, 0, 0); return c; }
-function quick() { $.cv.style.filter = 'brightness(' + (1 + (adj.luz - base0.luz) / 160) + ') contrast(' + Math.max(.4, 1 + (adj.con - base0.con) / 110) + ')'; }
+function quick() { if (view !== 'foto' || (adj.luz === base0.luz && adj.con === base0.con)) { $.cv.style.filter = ''; return; } $.cv.style.filter = 'brightness(' + (1 + (adj.luz - base0.luz) / 160) + ') contrast(' + Math.max(.4, 1 + (adj.con - base0.con) / 110) + ')'; }
 var afinando = false, base0 = { luz: 0, con: 0 };
 async function load(f, prev, caja) {
   var bm, nw = 0, nh = 0; try { // primero solo las medidas: así una foto de 50 MP no se abre completa en memoria
@@ -167,18 +175,17 @@ async function load(f, prev, caja) {
   var lg = Math.max(bm.width, bm.height), s = Math.min(1700 / lg, Math.sqrt(1.7e6 / (bm.width * bm.height))), nat = Math.sqrt((nw || bm.width) * (nh || bm.height)), w = Math.max(48, Math.round(bm.width * s)), h = Math.max(48, Math.round(bm.height * s)), c = document.createElement('canvas'), src = bm, sw = bm.width, sh = bm.height;
   while (sw > w * 2) { var t = document.createElement('canvas'); t.width = sw = Math.round(sw / 2); t.height = sh = Math.round(sh / 2); t.getContext('2d').drawImage(src, 0, 0, sw, sh); src = t; } // reduce por pasos: más nítido
   c.width = w; c.height = h; var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h); if (bm.close) bm.close();
-  var keep = A || def(); A = prev ? (prev.A.v === 3 ? Object.assign(def(), prev.A) : def()) : keep; if (!PAL[A.pal]) A.pal = 'color'; if (!PRE[A.pre]) A.pre = ''; if (A.modo !== 'encima' && A.modo !== 'partida') A.modo = 'juntas'; blob = f; img = { w: w, h: h, u: Math.max(w, h) / 1400 }; photo = c; vec = null; tone = null; iso = -1; strokes = prev ? (prev.strokes || []).map(function (x) { var k = w / (prev.w || w * 1400 / Math.max(w, h)); return { t: x.t, s: x.s, w: x.w * k, p: x.p.map(function (v) { return v * k; }) }; }) : []; redo = []; view = 'stencil'; sub = 'lineas'; q.lines.run = q.lines.next = q.tones.run = q.tones.next = false;
-  T0.ms = T0.on = 0; V.a = 0; mark = null; $.home.hidden = true; $.work.hidden = false; $.dl.hidden = $.pick.hidden = false; $.dl.disabled = true; panel(); size(); fit(); prog('Preparando la foto…', .05);
-  var px = g.getImageData(0, 0, w, h).data, d = px.slice().buffer; if (!prev) { for (var i = 0, wh = 0, bl = 0, nn = 0; i < px.length; i += 52, nn++) { var mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]); if (mn > 225) wh++; else if (mx < 60) bl++; } A.tipo = wh / nn > .4 && (wh + bl) / nn > .86 ? 'dibujo' : 'foto'; } afinando = true; worker().postMessage({ t: 'photo', w: w, h: h, nat: nat, tipo: A.tipo, rgba: d, adj: prev ? prev.adj : null }, [d]);
+  var keep = A || def(); A = prev ? (prev.A.v === 3 ? Object.assign(def(), prev.A) : def()) : keep; if (!PAL[A.pal]) A.pal = 'color'; if (!PRE[A.pre]) A.pre = ''; if (A.modo !== 'encima' && A.modo !== 'partida') A.modo = 'juntas'; blob = f; img = { w: w, h: h, u: Math.max(w, h) / 1400 }; photo = c; vec = null; tone = null; iso = -1; strokes = prev ? (prev.strokes || []).map(function (x) { var k = w / (prev.w || w * 1400 / Math.max(w, h)); return { t: x.t, s: x.s, w: x.w * k, p: x.p.map(function (v) { return v * k; }) }; }) : []; redo = []; paso = !prev && (!caja || paso); view = paso ? 'foto' : 'stencil'; sub = 'lineas'; adj = { luz: 0, con: 0, def: 0 }; adNet = null; adRun = adNext = false; clearTimeout(adT); clearTimeout(liT); fondo = ''; fondoV = .1; marca(null); q.lines.run = q.lines.next = q.tones.run = q.tones.next = false;
+  T0.ms = T0.on = 0; V.a = 0; mark = null; $.home.hidden = true; $.work.hidden = false; $.dl.hidden = $.pick.hidden = false; $.dl.disabled = true; panel(); size(); fit(); prog('Dibujando las líneas…', .05);
+  var px = g.getImageData(0, 0, w, h).data, d = px.slice().buffer; if (!prev) { for (var i = 0, wh = 0, bl = 0, nn = 0; i < px.length; i += 52, nn++) { var mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]); if (mn > 225) wh++; else if (mx < 60) bl++; } A.tipo = wh / nn > .4 && (wh + bl) / nn > .86 ? 'dibujo' : 'foto'; panel(); } afinando = true; worker().postMessage({ t: 'photo', w: w, h: h, nat: nat, tipo: A.tipo, rgba: d, adj: prev ? prev.adj : null }, [d]);
 }
 function bbox(p) { var b = [1e9, 1e9, -1e9, -1e9]; for (var i = 0; i < p.p.length; i += 2) { b[0] = Math.min(b[0], p.p[i] - p.w / 2); b[1] = Math.min(b[1], p.p[i + 1] - p.w / 2); b[2] = Math.max(b[2], p.p[i] + p.w / 2); b[3] = Math.max(b[3], p.p[i + 1] + p.w / 2); } return b; }
 var NV = 0;
-function lineart() { if (A.est === 'lineas' && A.tipo === 'foto' && !afinando && img && !img.arte && !NV) { img.arte = 1; marca(1); worker().postMessage({ t: 'arte' }); } }
 /* Seguro contra cierres: se anota cuando empieza lo pesado. Si la página se cae (memoria), al volver se usa un modo más ligero */
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-function marca(on) { ls('inkbot-stencil-trabajando', on ? (A.est === 'lineas' ? 'lineas' : 'foto') : null); }
+function marca(v) { ls('inkbot-stencil-trabajando', v); }
 function nivel() { var c = ls('inkbot-stencil-trabajando'), n = +(ls('inkbot-stencil-nivel') || 0); if (c) { n = c === 'lineas' ? Math.max(1, n) : 2; ls('inkbot-stencil-nivel', n); ls('inkbot-stencil-trabajando', null); toast('La vez pasada se cerró, quizá por memoria. Ahora uso un modo más ligero.'); } return n; }
-addEventListener('pagehide', function () { marca(0); });
+addEventListener('pagehide', function () { marca(null); });
 function needTones() { return !!photo && (!tone || tone.n !== A.n || !tone.cv) && (view === 'tonos' || (view === 'sesion' && A.base === 'tonos')); }
 function paintTones() { if (!tone) return; var P = ramp(tone.n), d = new ImageData(img.w, img.h), p = new Uint32Array(d.data.buffer), L = P.map(function (c, i) { return iso < 0 || iso === i ? (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0 : 0xffe6ecef; }); if (iso >= 0) { var c = P[iso]; if (c[0] + c[1] + c[2] > 600) L[iso] = 0xff9e60f0; } for (var i = 0; i < p.length; i++) p[i] = L[tone.lab[i]]; tone.cv = cvs(d); }
 
