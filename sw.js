@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v50';
+const CACHE = 'inkbot-v51';
 const ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,6 @@ const ASSETS = [
   './stencil.js',
   './stencil.css',
   './stencil-worker.js',
-  './vendor/teed/teed.onnx',
   './brain.js',
   './vendor/brain-learn.js',
   './vendor/supertonic/supertonic-es.js',
@@ -44,7 +43,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'inkbot-settings' && k.indexOf('inkbot-voz') !== 0).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'inkbot-settings' && k.indexOf('inkbot-voz') !== 0 && k.indexOf('inkbot-stencil-modelos') !== 0).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -64,6 +63,9 @@ self.addEventListener('fetch', (e) => {
 
   // Otras apps del mismo sitio (Neural Brain, etc.): siempre de la red, sin guardarlas aquí
   if (url.origin === self.location.origin && url.pathname.indexOf(new URL(self.registration.scope).pathname) !== 0) return;
+
+  // Modelos del stencil: los guarda el propio generador en su caché
+  if (url.origin === self.location.origin && /\.onnx$/.test(url.pathname) && url.pathname.indexOf('/vendor/') >= 0) return;
 
   // Modelos de voz: los descarga y guarda la propia app (no duplicar en este caché)
   if ((url.origin === self.location.origin && url.pathname.indexOf('/voz/') >= 0) || url.hostname === 'huggingface.co' || /(^|\.)hf\.co$/.test(url.hostname)) return;
