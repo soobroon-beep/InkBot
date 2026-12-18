@@ -2,7 +2,7 @@
    PUNTILLISMO (estilo principal): la sombra sale solo de la densidad de puntos negros, calculada directo de la foto.
      No usa redes para eso: tarda ~1 s y casi no ocupa memoria.
    CONTORNO FINO: red TEED (MIT, 250 KB). QUITAR FONDO: U²-Net-p (Apache-2.0, 4.5 MB) a 224 px.
-   SOLO LÍNEAS: «Informative Drawings» (MIT, 8.6 MB), siempre en pedazos chicos.
+   SOLO LÍNEAS: «Informative Drawings» (MIT, 8.6 MB) sobre una copia suavizada (sin grano), en pedazos chicos; luego se entinta limpio (limpia()).
    MEMORIA: un celular cierra la página si pasa de cierto límite. Por eso: nada de GPU ni dos redes a la vez,
      pedazos de máximo 320 px, y el ayudante «red» se cierra al terminar para devolver la memoria. */
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -182,6 +182,71 @@ async function tiles(area, me, txt, v0, v1) { // recorre la foto por pedazos chi
     const c = L[q], E = await net('arte', z * Math.sqrt(c[2] * c[3]), c, P.S); for (let y = 0; y < c[3]; y++) { const wy = Math.min(c[1] ? y + 1 : 1e9, c[1] + c[3] < h ? c[3] - y : 1e9); for (let x = 0; x < c[2]; x++) { const k = Math.max(.01, Math.min(1, Math.min(wy, c[0] ? x + 1 : 1e9, c[0] + c[2] < w ? c[2] - x : 1e9) / ov)), i = (c[1] + y) * w + c[0] + x; o[i] += E[y * c[2] + x] * k; W[i] += k; } } }
   for (let i = 0; i < o.length; i++) if (W[i]) o[i] /= W[i]; return o;
 }
+/* ── 3b · SOLO LÍNEAS limpio: como un entintador ──
+   La red dibuja sobre una copia suavizada (sin grano ni textura de lápiz); luego cada línea se limpia:
+   umbral con histéresis (lo débil solo entra si toca una línea fuerte), fuera las basuritas, las masas negras
+   quedan solo con su orilla (cuentas, ojos, pelo) y todo el trazo se rehace parejo y con orillas suaves. */
+function gauss(F, w, h, sg) { // gaussiana exacta (separable): para radios chicos el box se queda corto
+  const r = Math.max(1, Math.ceil(sg * 3)), K = new Float32Array(2 * r + 1); let s = 0; for (let k = -r; k <= r; k++) s += K[k + r] = Math.exp(-k * k / (2 * sg * sg)); for (let k = 0; k < K.length; k++) K[k] /= s;
+  const t = new Float32Array(w * h), o = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { const b = y * w; for (let x = 0; x < w; x++) { let v = 0; for (let k = -r; k <= r; k++) { const X = x + k < 0 ? 0 : x + k >= w ? w - 1 : x + k; v += F[b + X] * K[k + r]; } t[b + x] = v; } }
+  for (let y = 0; y < h; y++) { const b = y * w; for (let k = -r; k <= r; k++) { const Y = y + k < 0 ? 0 : y + k >= h ? h - 1 : y + k, c = Y * w, q = K[k + r]; for (let x = 0; x < w; x++) o[b + x] += t[c + x] * q; } }
+  return o;
+}
+function chamfer(B, w, h) { // distancia a la orilla, dentro de la tinta (aprox. euclidiana)
+  const D = new Float32Array(w * h), b = 1.4142, BIG = 1e6; for (let i = 0; i < D.length; i++) D[i] = B[i] ? BIG : 0;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) { if (!D[i]) continue; let v = D[i]; if (x) v = Math.min(v, D[i - 1] + 1); else v = 1; if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + b); if (x < w - 1) v = Math.min(v, D[i - w + 1] + b); } else v = Math.min(v, 1); D[i] = v; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) { if (!D[i]) continue; let v = D[i]; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); else v = 1; if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x) v = Math.min(v, D[i + w - 1] + b); if (x < w - 1) v = Math.min(v, D[i + w + 1] + b); } else v = Math.min(v, 1); D[i] = v; }
+  return D;
+}
+function thin(B, w, h) { // esqueleto (Zhang-Suen): el centro de cada línea, de 1 px
+  const S = B.slice(); let cand = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (S[i]) cand.push(i); }
+  for (let it = 0; it < 60 && cand.length; it++) { let any = false;
+    for (let pass = 0; pass < 2; pass++) { const del = [];
+      for (const i of cand) { if (!S[i]) continue; const p2 = S[i - w], p3 = S[i - w + 1], p4 = S[i + 1], p5 = S[i + w + 1], p6 = S[i + w], p7 = S[i + w - 1], p8 = S[i - 1], p9 = S[i - w - 1], N = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9; if (N < 2 || N > 6) continue;
+        const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2); if (A !== 1) continue;
+        if (pass ? (p2 && p4 && p8) || (p2 && p6 && p8) : (p2 && p4 && p6) || (p4 && p6 && p8)) continue; del.push(i); }
+      for (const i of del) S[i] = 0; if (del.length) any = true; }
+    if (!any) break; const nc = []; for (const i of cand) if (S[i]) { const y = (i / w) | 0, x = i % w; if (x > 1 && y > 1 && x < w - 2 && y < h - 2) nc.push(i); } cand = nc; }
+  return S;
+}
+function limpia(p) { // → campo 0..255 (128 = orilla de la tinta)
+  const { w, h, u } = P, n = w * h, d = p.det / 100, c = p.lim / 100, g = p.gro / 100, Q = local(p.loc), M = p.fon && suj() ? P.Mw : null;
+  const D = gauss(P.ln, w, h, .6 * u), hi = .655 - .28 * d, lo = hi - .22, B = new Uint8Array(n), st = new Int32Array(n);
+  // 1) histéresis: semillas fuertes que crecen por lo débil conectado
+  const H = (i) => Q ? hi - Q[i] * .16 : hi, Lo = (i) => Q ? lo - Q[i] * .12 : lo;
+  for (let s0 = 0; s0 < n; s0++) { if (B[s0] || D[s0] < H(s0) || (M && M[s0] < .5)) continue; let a = 0, b = 0; st[b++] = s0; B[s0] = 1;
+    while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X = x + t, Y = y + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (!B[j] && D[j] > Lo(j) && !(M && M[j] < .5)) { B[j] = 1; st[b++] = j; } } } }
+  // 2) fuera lo suelto y chiquito (grano, puntitos de textura) según «Limpieza»
+  { const lab = new Uint8Array(n), min = (10 + c * 40) * u;
+  for (let s0 = 0; s0 < n; s0++) { if (!B[s0] || lab[s0]) continue; let a = 0, b = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[b++] = s0; lab[s0] = 1;
+    while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X = x + t, Y = y + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (B[j] && !lab[j]) { lab[j] = 1; st[b++] = j; } } }
+    const dg = Math.hypot(x1 - x0, y1 - y0); if (dg >= min * 2.4) continue; let top = 0; for (let k = 0; k < b; k++) if (D[st[k]] > top) top = D[st[k]];
+    if (dg < min ? dg < 3.5 * u || top < .77 - .1 * d : top < hi + .12 * (1 - dg / (min * 2.4))) for (let k = 0; k < b; k++) B[st[k]] = 0; } // rayita corta y clara = textura // un puntito MUY negro (ojos, perlas) sí se queda
+  }
+  // 3) masas negras grandes (cuentas rellenas, mechones oscuros) → solo su orilla
+  const keep = new Float32Array(n); { const dt = chamfer(B, w, h), big = 3.2 * u, core = new Float32Array(n); for (let i = 0; i < n; i++) core[i] = dt[i] > big ? 1 : 0;
+  const mass = grow(core, w, h, Math.round(big + 1.5)), rim = 1.7 * u; for (let i = 0; i < n; i++) keep[i] = B[i] && !(mass[i] && dt[i] > rim) ? 1 : 0; }
+  // 4) silueta: lo más externo del diseño se entinta más grueso
+  let dout; { const fuera = new Uint8Array(n); for (let i = 0; i < n; i++) fuera[i] = B[i] ? 0 : 1; const dx = chamfer(fuera, w, h), R = new Uint8Array(n), r6 = 6 * u; for (let i = 0; i < n; i++) R[i] = dx[i] <= r6 ? 1 : 0;
+  { let a = 0, b = 0; const push = (j) => { if (!R[j]) { R[j] = 2; st[b++] = j; } }; for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (a < b) { const q = st[a++], x = q % w; if (x > 0) push(q - 1); if (x < w - 1) push(q + 1); if (q >= w) push(q - w); if (q < n - w) push(q + w); } }
+  for (let i = 0; i < n; i++) R[i] = R[i] === 2 ? 0 : 1; dout = chamfer(R, w, h); }
+  // 5) trazo: esqueleto con grosor parejo + la propia forma de la línea (orilla suave, sale del mapa continuo de la red)
+  const S = thin(B, w, h), sk = (.95 + g * 1.15) * u, so = 2 * u, Sf = new Float32Array(n), So = new Float32Array(n); for (let i = 0; i < n; i++) { Sf[i] = S[i]; So[i] = S[i] && dout[i] < 10 * u ? 1 : 0; }
+  const T = gauss(Sf, w, h, sk), TO = gauss(So, w, h, so), Ds = gauss(P.ln, w, h, .9 * u), kd = new Float32Array(n);
+  for (let i = 0; i < n; i++) kd[i] = keep[i] || (i > w && i < n - w && (keep[i - 1] || keep[i + 1] || keep[i - w] || keep[i + w])) ? 1 : 0;
+  const near = gauss(kd, w, h, u), kT = 2.5066 * sk / (2 * .45), kO = 2.5066 * so, kK = .5 / (.33 - (g - .3) * .1), o = new Uint8ClampedArray(n);
+  for (let i = 0; i < n; i++) { const v = Math.max(Math.min(1.5, T[i] * kT), Math.min(1.5, TO[i] * kO), Math.min(1.5, Ds[i] * Math.min(1, near[i] * 1.6) * kK)); o[i] = cl(.5 + (v - .5) * 2.4) * 255; }
+  if (p.neg) { const tg = tonal(10), k = Math.min(.24, cuts(tg, 6)[0]); for (let i = 0; i < n; i++) { const v = cl(.5 + (k - tg[i]) * 14) * 255; if (v > o[i] && !(M && M[i] < .5)) o[i] = v; } }
+  return o;
+}
+async function lineaLimpia(me) { // la red sobre la copia suavizada, una sola pasada a ~1024 px
+  const Q = P, { w, h, u } = Q, r = Math.max(2, Math.round(3.2 * u)), eps = .002;
+  Q.S = { R: guided(Q.R, w, h, r, eps), G: guided(Q.G, w, h, r, eps), B: guided(Q.B, w, h, r, eps) };
+  const side = Math.min(1100, Math.max(w, h)), area = side * Math.sqrt(w * h) / Math.max(w, h);
+  const E = await tiles(area, me, 'Dibujando las líneas:', .3, 1); if (!E) return null; Q.ln = E; return E;
+}
 function local(S) { // mapa del pincel de detalle: +1 más, −1 menos (en cuadritos de 8 px, con orilla suave)
   if (!S || !S.length) return null; const { w, h } = P, W = Math.ceil(w / 8), H = Math.ceil(h / 8), m = new Float32Array(W * H);
   for (const s of S) { const r = s.w / 16, q = s.p, dot = (cx, cy) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, cx + r); x++) if (Math.hypot(x - cx, y - cy) <= r) m[y * W + x] = s.s; };
@@ -301,7 +366,7 @@ function pack(arrs) { let n = 0; for (const a of arrs) n += a.length; const d = 
 function sendLines(p, id) {
   let F, sh = { dash: [], hatch: [], dots: null }, pts = null; if (!P.fd) P.fd = marks();
   if (p.est === 'puntos') { const c = p.con / 100; F = c < .03 ? new Uint8ClampedArray(P.w * P.h) : lines({ ...p, det: 15 + c * 60, gro: 6 + c * 50, lim: 34, neg: false }); }
-  else { F = lines(p); sh = shade(p, F); }
+  else { F = P.ln ? limpia(p) : lines(p); sh = shade(p, F); }
   if (p.pun > 0) pts = puntos(p, F);
   const D = pack(sh.dash), H = pack(sh.hatch), dots = sh.dots || new Float32Array(0); pts = pts || new Float32Array(0);
   postMessage({ t: 'lines', id, F: F.buffer, D, H, dots, pts, sujeto: !!suj(), caja: suj() ? P.caja : null }, [F.buffer, D.d.buffer, D.o.buffer, H.d.buffer, H.o.buffer, pts.buffer]);
@@ -327,22 +392,25 @@ async function analyse(keep) {
   try { // 2) personaje y contorno fino
     let Z = realce(S); const A = await net('sujeto', 224, null, S); if (old()) return; const B = await net('sujeto', 224, null, Z); if (old()) return; suelta(); personaje(A, B, S.L); postMessage({ t: 'ready', more: true }); await z(); if (old()) return;
     const T = await net('borde', 640, null, Z); Z = null; if (old()) return; Q.t1 = contorno(T); suelta(); postMessage({ t: 'ready', more: nivel < 1 }); if (nivel > 0) return; await z(); if (old()) return;
-    postMessage({ t: 'etapa', v: 'lineas' }); // 3) líneas a detalle, por pedazos
-    const E1 = await tiles(500, me, 'Dibujando las líneas:', .3, .5); if (!E1) return; const F1 = flow(E1, w, h, 3.4 * u, 8 * u, 5 * u), near = box(E1, w, h, Math.round(9 * u)), X = new Float32Array(n); for (let i = 0; i < n; i++) X[i] = near[i] > .15 ? 0 : Math.pow(Q.t1[i] / 255, 1.4) * (1 - near[i] / .15) * (Q.ok ? Q.Mw[i] : 1);
-    Q.f1f = F1; Q.f1 = q8(F1); Q.sil = q8(X); postMessage({ t: 'ready', more: true });
-    const E2 = await tiles(Math.min(1000, Math.max(700, Q.nat * 1.5)), me, 'Detalle fino:', .5, 1); if (!E2) return; const F2 = medio(E2); Q.p2 = pres(F2, 5); Q.f2 = q8(F2); Q.f1f = null; postMessage({ t: 'ready' });
+    postMessage({ t: 'etapa', v: 'lineas' }); // 3) SOLO LÍNEAS: una pasada limpia (antes eran dos, con grano)
+    if (!(await lineaLimpia(me))) return; postMessage({ t: 'ready' });
   } catch (e) { if (old()) return; console.warn('[Stencil] redes', e); postMessage({ t: 'ready', basic: true }); } finally { if (me === job) { Q.S = null; suelta(); } }
+}
+async function soloDibujo() { // en un dibujo no hace falta buscar al personaje: solo la pasada de líneas limpias
+  if (nivel > 0 || P.ln) return; const me = ++job, Q = P; if (red) { red.terminate(); red = null; pend.clear(); }
+  try { postMessage({ t: 'etapa', v: 'lineas' }); if (await lineaLimpia(me)) postMessage({ t: 'ready' }); }
+  catch (e) { if (me === job) { console.warn('[Stencil] redes', e); postMessage({ t: 'ready', basic: true }); } } finally { if (me === job) { Q.S = null; suelta(); } }
 }
 if (self.name === 'red') { let cola = Promise.resolve(); self.onmessage = (ev) => { const m = ev.data; cola = cola.then(async () => { try { const y = await (m.k === 'sujeto' ? subject(m) : infer(m)); postMessage({ id: m.id, y }, [y.buffer]); } catch (e) { postMessage({ id: m.id, err: String(e && e.message || e) }); } }); }; }
 else self.onmessage = async (ev) => {
   const m = ev.data;
   try {
     if (m.t === 'nivel') { nivel = m.v; return; }
-    if (m.t === 'photo') { P = { w: m.w, h: m.h, nat: m.nat || 1000, tipo: m.tipo, u: Math.max(m.w, m.h) / 1400, rgba: new Uint8ClampedArray(m.rgba), sm: {} }; const n = m.w * m.h, g = new Float32Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (.299 * P.rgba[j] + .587 * P.rgba[j + 1] + .114 * P.rgba[j + 2]) / 255; P.L0 = g; foto(m.adj || autoAdj(g), false); if (P.tipo === 'dibujo') { P.t1 = P.ink; P.ready = true; postMessage({ t: 'ready' }); } else await analyse(); }
+    if (m.t === 'photo') { P = { w: m.w, h: m.h, nat: m.nat || 1000, tipo: m.tipo, u: Math.max(m.w, m.h) / 1400, rgba: new Uint8ClampedArray(m.rgba), sm: {} }; const n = m.w * m.h, g = new Float32Array(n); for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (.299 * P.rgba[j] + .587 * P.rgba[j + 1] + .114 * P.rgba[j + 2]) / 255; P.L0 = g; foto(m.adj || autoAdj(g), false); if (P.tipo === 'dibujo') { P.t1 = P.ink; P.ready = true; postMessage({ t: 'ready', more: nivel < 1 }); await soloDibujo(); } else await analyse(); }
     else if (m.t === 'adj') foto(m.adj, true);
     else if (m.t === 'auto') foto(autoAdj(P.L0), false);
     else if (m.t === 'rehace') await analyse(true);
-    else if (m.t === 'tipo') { P.tipo = m.tipo; if (m.tipo === 'dibujo') { tinta(); postMessage({ t: 'ready', solo: true }); } else if (!P.hecho) await analyse(); else postMessage({ t: 'ready', solo: true }); }
+    else if (m.t === 'tipo') { P.tipo = m.tipo; if (m.tipo === 'dibujo') { tinta(); postMessage({ t: 'ready', solo: true }); if (!P.ln) await soloDibujo(); } else if (!P.hecho) await analyse(); else postMessage({ t: 'ready', solo: true }); }
     else if (m.t === 'lines') { if (P && P.ready) sendLines(m.p, m.id); else postMessage({ t: 'lines', id: m.id, skip: true }); }
     else if (m.t === 'tones') { const r = tones(m.p); postMessage({ t: 'tones', id: m.id, lab: r.lab.buffer, pct: r.pct, n: m.p.n }, [r.lab.buffer]); }
   } catch (e) { console.error('[Stencil]', e); postMessage({ t: 'error', id: m.id, of: m.t, msg: e.message }); }
