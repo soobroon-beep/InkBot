@@ -116,3 +116,17 @@
 .sp-card.c6{--acc:#F0609E!important}
 .sp-card.c5{grid-column:auto!important}
 #stencil-app .tgl input:checked+span{background:var(--ac)}
+/* paso 2: elegir Línea o Sombra */
+.st-pick2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
+.st-pick2 button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:120px;padding:14px 13px;border-radius:16px;border:2px solid #000;background:var(--surf2);box-shadow:3px 3px 0 #000;text-align:left}
+.st-pick2 button:first-child{background:var(--k-cream);color:#0c0b0a!important}
+.st-pick2 button:last-child{background:var(--ac);color:#0c0b0a!important}
+.st-pick2 b{font:400 30px/1 'Bebas Neue',sans-serif;letter-spacing:2px}
+.st-pick2 span{font-size:12.5px;line-height:1.4;font-weight:500}
+.st-pick2 button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.st-back2{width:100%}
+.st-est{margin-bottom:8px}.st-est button{font-size:14px}
+.st-sub{margin-bottom:6px}.st-sub button{flex:0 0 auto;min-height:34px;padding:0 16px}
+.st-tipo{margin:8px 0 0}.st-tipo button{min-height:34px;font-size:12px}
+.st-bar .st-sl{min-height:34px}
+.st-tools+.st-tools{margin-top:6px}
