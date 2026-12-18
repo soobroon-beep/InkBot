@@ -193,10 +193,11 @@ function gauss(F, w, h, sg) { // gaussiana exacta (separable): para radios chico
   for (let y = 0; y < h; y++) { const b = y * w; for (let k = -r; k <= r; k++) { const Y = y + k < 0 ? 0 : y + k >= h ? h - 1 : y + k, c = Y * w, q = K[k + r]; for (let x = 0; x < w; x++) o[b + x] += t[c + x] * q; } }
   return o;
 }
-function chamfer(B, w, h) { // distancia a la orilla, dentro de la tinta (aprox. euclidiana)
-  const D = new Float32Array(w * h), b = 1.4142, BIG = 1e6; for (let i = 0; i < D.length; i++) D[i] = B[i] ? BIG : 0;
-  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) { if (!D[i]) continue; let v = D[i]; if (x) v = Math.min(v, D[i - 1] + 1); else v = 1; if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + b); if (x < w - 1) v = Math.min(v, D[i - w + 1] + b); } else v = Math.min(v, 1); D[i] = v; }
-  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) { if (!D[i]) continue; let v = D[i]; if (x < w - 1) v = Math.min(v, D[i + 1] + 1); else v = 1; if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x) v = Math.min(v, D[i + w - 1] + b); if (x < w - 1) v = Math.min(v, D[i + w + 1] + b); } else v = Math.min(v, 1); D[i] = v; }
+function chamfer(B, w, h) { // distancia a la orilla, dentro de la tinta (aprox. euclidiana); fuera de la tinta = 0
+  const D = new Float32Array(w * h), q = 1.4142; for (let i = 0; i < D.length; i++) D[i] = B[i] ? 1e6 : 0;
+  for (let x = 0; x < w; x++) { if (D[x]) D[x] = 1; const j = (h - 1) * w + x; if (D[j]) D[j] = 1; } for (let y = 0; y < h; y++) { const i = y * w; if (D[i]) D[i] = 1; if (D[i + w - 1]) D[i + w - 1] = 1; }
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) { let v = D[i]; if (!v) continue; let t = D[i - 1] + 1; if (t < v) v = t; t = D[i - w] + 1; if (t < v) v = t; t = D[i - w - 1] + q; if (t < v) v = t; t = D[i - w + 1] + q; if (t < v) v = t; D[i] = v; }
+  for (let y = h - 2; y > 0; y--) for (let x = w - 2, i = y * w + x; x > 0; x--, i--) { let v = D[i]; if (!v) continue; let t = D[i + 1] + 1; if (t < v) v = t; t = D[i + w] + 1; if (t < v) v = t; t = D[i + w + 1] + q; if (t < v) v = t; t = D[i + w - 1] + q; if (t < v) v = t; D[i] = v; }
   return D;
 }
 function thin(B, w, h) { // esqueleto (Zhang-Suen): el centro de cada línea, de 1 px
@@ -210,9 +211,19 @@ function thin(B, w, h) { // esqueleto (Zhang-Suen): el centro de cada línea, de
     if (!any) break; const nc = []; for (const i of cand) if (S[i]) { const y = (i / w) | 0, x = i % w; if (x > 1 && y > 1 && x < w - 2 && y < h - 2) nc.push(i); } cand = nc; }
   return S;
 }
+function pelaje() { // pelo y melena: los surcos oscuros finos entre mechones, con dirección clara, unidos a lo largo
+  if (P.fur) return P.fur; const { w, h, u, L } = P, n = w * h, sg = 2 * u, G = gauss(L, w, h, sg), V = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, xx = G[i + 1] - 2 * G[i] + G[i - 1], yy = G[i + w] - 2 * G[i] + G[i - w], xy = (G[i + w + 1] - G[i + w - 1] - G[i - w + 1] + G[i - w - 1]) / 4, t = (xx + yy) / 2, d = Math.sqrt((xx - yy) * (xx - yy) / 4 + xy * xy); V[i] = Math.max(0, t + d) * sg * sg; }
+  const co = coher(G, w, h, 4 * u); for (let i = 0; i < n; i++) V[i] *= cl((co[i] - .15) / .4);
+  const F = flow(V, w, h, 2 * u, 6 * u, 3 * u, .3), sm = []; for (let i = 0; i < n; i += 13) sm.push(F[i]); sm.sort((a, b) => a - b); const m = sm[(sm.length * .993) | 0] || 1e-3;
+  for (let i = 0; i < n; i++) F[i] = cl(F[i] / m); P.fur = F; return F;
+}
+const lkey = (L) => { if (!L || !L.length) return '0'; let s = 0; for (const x of L) s += x.p.length * 7 + x.s * 3 + x.w; return L.length + ':' + s.toFixed(1); };
 function limpia(p) { // → campo 0..255 (128 = orilla de la tinta). Todo por pasos para no juntar mucha memoria.
-  const { w, h, u } = P, n = w * h, d = p.det / 100, c = p.lim / 100, g = p.gro / 100, Q = localG(p), M = p.fon && suj() ? P.Mw : null, hi = .655 - .28 * d, lo = hi - .22, B = new Uint8Array(n), st = new Int32Array(n);
-  { const fl = (p.flu == null ? 0 : p.flu) / 100, D = fl > .02 ? (() => { const F = flow(P.ln, w, h, (1.4 + fl * 1.6) * u, (3 + fl * 7) * u, 3 * u, .25); for (let i = 0; i < n; i++) F[i] = F[i] * (1 + fl * .35); return gauss(F, w, h, .5 * u); })() : gauss(P.ln, w, h, .6 * u);
+  const { w, h, u } = P, n = w * h, d = p.det / 100, c = p.lim / 100, g = p.gro / 100, M = p.fon && suj() ? P.Mw : null, hi = .655 - .28 * d, lo = hi - .22;
+  const k1 = [p.det, p.lim, p.flu || 0, p.pelo || 0, p.pts, p.glob || 0, !!M, lkey(p.loc)].join('|'); let C = P.lc;
+  if (!C || C.k !== k1) { const Q = localG(p), B = new Uint8Array(n), st = new Int32Array(n);
+  { const fl = (p.flu == null ? 0 : p.flu) / 100, pe = (p.pelo || 0) / 100, D0 = fl > .02 ? (() => { const F = flow(P.ln, w, h, (1.4 + fl * 1.6) * u, (3 + fl * 7) * u, 3 * u, .25); for (let i = 0; i < n; i++) F[i] = F[i] * (1 + fl * .35); return gauss(F, w, h, .5 * u); })() : gauss(P.ln, w, h, .6 * u), D = pe > .02 ? (() => { const Fu = pelaje(); for (let i = 0; i < n; i++) { const v = Fu[i] * (.35 + pe * .75); if (v > D0[i]) D0[i] = v; } return D0; })() : D0;
     // 1) histéresis: semillas fuertes que crecen por lo débil conectado
     const H = (i) => Q ? hi - Q[i] * .16 : hi, Lo = (i) => Q ? lo - Q[i] * .12 : lo;
     for (let s0 = 0; s0 < n; s0++) { if (B[s0] || D[s0] < H(s0) || (M && M[s0] < .5)) continue; let a = 0, b = 0; st[b++] = s0; B[s0] = 1;
@@ -231,12 +242,14 @@ function limpia(p) { // → campo 0..255 (128 = orilla de la tinta). Todo por pa
     let a = 0, b = 0; const push = (j) => { if (!R[j]) { R[j] = 2; st[b++] = j; } }; for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
     while (a < b) { const q = st[a++], x = q % w; if (x > 0) push(q - 1); if (x < w - 1) push(q + 1); if (q >= w) push(q - w); if (q < n - w) push(q + w); }
     for (let i = 0; i < n; i++) R[i] = R[i] === 2 ? 0 : 1; const dout = chamfer(R, w, h); for (let i = 0; i < n; i++) B[i] = S[i] && dout[i] < 10 * u ? 1 : 0; } // B ahora = esqueleto de la silueta
+  for (let i = w; i < n - w; i++) if (!keep[i] && (keep[i - 1] === 1 || keep[i + 1] === 1 || keep[i - w] === 1 || keep[i + w] === 1)) keep[i] = 2; for (let i = 0; i < n; i++) if (keep[i]) keep[i] = 1;
+  C = P.lc = { k: k1, S, B, keep, KD: null }; }
+  const S = C.S, B = C.B;
   // 5) trazo: esqueleto con grosor parejo + la propia forma de la línea (orilla suave, sale del mapa continuo de la red)
   const sk = (.95 + g * 1.15) * u, sv = p.sil == null ? .5 : p.sil / 100, so = Math.max(.3, (.6 + sv * 2.8)) * u, kT = 2.5066 * sk / (2 * .45), kO = 2.5066 * so, kK = .5 / (.33 - (g - .3) * .1), V = gauss(S, w, h, sk);
   for (let i = 0; i < n; i++) V[i] = Math.min(1.5, V[i] * kT);
   if (sv > .02) { const TO = gauss(B, w, h, so); for (let i = 0; i < n; i++) { const t = Math.min(1.5, TO[i] * kO); if (t > V[i]) V[i] = t; } }
-  for (let i = w; i < n - w; i++) if (!keep[i] && (keep[i - 1] === 1 || keep[i + 1] === 1 || keep[i - w] === 1 || keep[i + w] === 1)) keep[i] = 2; for (let i = 0; i < n; i++) if (keep[i]) keep[i] = 1;
-  if (!p.fino) { const near = gauss(keep, w, h, u), Ds = gauss(P.ln, w, h, .9 * u); for (let i = 0; i < n; i++) { const t = Math.min(1.5, Ds[i] * Math.min(1, near[i] * 1.6) * kK); if (t > V[i]) V[i] = t; } }
+  if (!p.fino) { if (!C.KD) { const near = gauss(C.keep, w, h, u), Ds = gauss(P.ln, w, h, .9 * u); for (let i = 0; i < n; i++) Ds[i] *= Math.min(1, near[i] * 1.6); C.KD = Ds; } const KD = C.KD; for (let i = 0; i < n; i++) { const t = Math.min(1.5, KD[i] * kK); if (t > V[i]) V[i] = t; } }
   const o = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) o[i] = cl(.5 + (V[i] - .5) * 2.4) * 255;
   if (p.neg) { const tg = tonal(10), k = Math.min(.24, cuts(tg, 6)[0]); for (let i = 0; i < n; i++) { const v = cl(.5 + (k - tg[i]) * 14) * 255; if (v > o[i] && !(M && M[i] < .5)) o[i] = v; } }
   return o;
@@ -245,7 +258,7 @@ async function lineaLimpia(me) { // la red sobre una copia suavizada (sin grano)
   const Q = P, { w, h, u, L, R, G, B } = Q, n = w * h, Ls = guided(L, w, h, Math.max(2, Math.round(3.2 * u)), .002), S = { R: new Float32Array(n), G: new Float32Array(n), B: new Float32Array(n) };
   for (let i = 0; i < n; i++) { const e = Ls[i] - L[i]; S.R[i] = cl(R[i] + e); S.G[i] = cl(G[i] + e); S.B[i] = cl(B[i] + e); } Q.S = S; // solo se suaviza la luz: el color queda igual
   const side = Math.min(nivel > 0 ? 760 : 1100, Math.max(w, h)), area = side * Math.sqrt(w * h) / Math.max(w, h);
-  const E = await tiles(area, me, 'Dibujando las líneas:', .3, 1); if (!E) return null; Q.ln = E; return E;
+  const E = await tiles(area, me, 'Dibujando las líneas:', .3, 1); if (!E) return null; Q.ln = E; Q.lc = null; return E;
 }
 function localG(p) { // pincel de detalle + «a todo el diseño»
   let Q = local(p.loc); const g = (p.glob || 0) / 100; if (!g) return Q; if (!Q) Q = new Float32Array(P.w * P.h);
@@ -348,12 +361,14 @@ function shade(p, ink) {
    Se colocan del tono más oscuro al más claro para que los detalles chicos (ojos, pelo, rayas) manden. */
 function puntos(p, ink) {
   const { w, h, L, u } = P, n = w * h, Q = localG(p), M = p.fon && suj() ? P.Mw : null, dt = p.det / 100, pu = p.pun / 100, d = (.95 + p.tam / 100 * 3.3) * u * (M && P.caja ? Math.max(.7, Math.min(1, Math.sqrt(P.caja[2] * P.caja[3]) * 1.15)) : 1);
+  const kT = [p.det, p.cs, lkey(p.loc), p.glob || 0, !!M].join('|'); let T;
+  if (P.pc && P.pc.k === kT) T = P.pc.T; else {
   const g = guided(L, w, h, Math.round(3 * u), .0035 - .003 * dt), wl = (p.cs == null ? 50 : p.cs) / 100 * .85; // «Contraste»: iguala la luz por zonas (lo oscuro deja ver su textura, lo claro no se pierde)
   if (wl > .02) { const m = blur(g, w, h, 16 * u), q2 = new Float32Array(n); for (let i = 0; i < n; i++) q2[i] = (g[i] - m[i]) * (g[i] - m[i]); const sd = blur(q2, w, h, 16 * u); for (let i = 0; i < n; i++) g[i] = g[i] * (1 - wl) + cl(.5 + (g[i] - m[i]) / (Math.sqrt(sd[i]) * 3.2 + .035) * .5 + (m[i] - .5) * .45) * wl; }
-  const b1 = blur(g, w, h, 22 * u), b2 = blur(g, w, h, 3.2 * u), T = new Float32Array(n), k1 = .25 + .5 * dt, k2 = .1 + 1.7 * dt;
-  for (let i = 0; i < n; i++) { const q = Q ? 1 + Q[i] * .9 : 1; T[i] = g[i] + ((g[i] - b1[i]) * k1 + (g[i] - b2[i]) * k2) * q; }
+  const b1 = blur(g, w, h, 22 * u), b2 = blur(g, w, h, 3.2 * u), k1 = .25 + .5 * dt, k2 = .1 + 1.7 * dt; T = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const q = Q ? 1 + Q[i] * .9 : 1; T[i] = g[i] + ((g[i] - b1[i]) * k1 + (g[i] - b2[i]) * k2) * q; } P.pc = { k: kT, T }; }
   const H = new Float64Array(256); let N = 0; for (let i = 0; i < n; i += 3) if (!M || M[i] > .6) { H[cl(T[i]) * 255 | 0]++; N++; } // negros y blancos según el personaje, no según el fondo
-  const q = (x) => { let s = 0; for (let i = 0; i < 256; i++) { s += H[i]; if (s >= x * N) return i / 255; } return 1; }, lo = q(.03), hi = Math.max(lo + .12, q(.97 - .22 * (1 - pu))), ga = 2.5 - 1.9 * pu, amp = pu < .5 ? Math.pow(pu * 2, 1.25) : 1 + (pu - .5) * .2, RM = 9, K = 22, rmin = d * .66, lg = Math.log(d * RM / rmin);
+  const q = (x) => { let s = 0; for (let i = 0; i < 256; i++) { s += H[i]; if (s >= x * N) return i / 255; } return 1; }, lo = q(.03), hi = Math.max(lo + .12, q(.97 - .22 * (1 - pu))), ga = 2.5 - 1.9 * pu, amp = pu < .5 ? Math.pow(pu * 2, 1.25) : 1 + (pu - .5) * .2, RM = 9, K = p.rapido ? 9 : 22, rmin = d * .66, lg = Math.log(d * RM / rmin);
   const R = new Float32Array(n), bk = new Uint8Array(n).fill(255), ct = new Int32Array(K + 1);
   for (let i = 0; i < n; i++) { let D = Math.pow(1 - cl((T[i] - lo) / (hi - lo)), ga) * .86 * amp; if (M) D *= M[i]; if (D < .022 + (p.lz == null ? 0 : p.lz / 100 * .3)) continue; if (ink[i] > 140) continue; const e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1, r = d * e * Math.sqrt(.547 / D); if (r > d * RM) continue; R[i] = r; const k = Math.max(0, Math.min(K - 1, Math.floor(Math.log(r / rmin) / lg * K))); bk[i] = k; ct[k + 1]++; }
   for (let k = 1; k <= K; k++) ct[k] += ct[k - 1]; const or = new Uint32Array(ct[K]), po = ct.slice(); for (let i = 0; i < n; i++) if (bk[i] < K) or[po[bk[i]]++] = i;
@@ -387,7 +402,7 @@ function contorno(T) { // filo + continuidad; conserva la fuerza original para q
 }
 let nivel = 0; // 0 normal · 1 sin la red grande · 2 sin redes (si el celular se quedó sin memoria antes)
 function tinta() { const F = inkOf(); P.ink = q8(F); P.pi = pres(F, 4.2); } // modo dibujo
-function foto(a, user) { const img = adjust(a); P.fd = null; if (P.tipo === 'dibujo') tinta(); postMessage({ t: 'photo', adj: a, user, img: img.buffer, w: P.w, h: P.h }, [img.buffer]); }
+function foto(a, user) { const img = adjust(a); P.fd = null; P.fur = P.lc = P.pc = null; if (P.tipo === 'dibujo') tinta(); postMessage({ t: 'photo', adj: a, user, img: img.buffer, w: P.w, h: P.h }, [img.buffer]); }
 /* Todo el dibujo se hace UNA vez, al subir la foto, en segundo plano. Luz, contraste y puntos no lo repiten.
    keep = volver a mirar (cambió mucho la luz) sin quitar lo que ya se ve. */
 async function analyse(keep) {

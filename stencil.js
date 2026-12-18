@@ -9,7 +9,7 @@ var PRE = { // sombra: cuánto punto y cuánta línea (la línea de Línea tiene
   medio: ['Medio', { det: 60, pun: 50, tam: 36, con: 45, gro: 12 }],
   intenso: ['Intenso', { det: 78, pun: 76, tam: 30, con: 50, gro: 16 }]
 };
-var LIN0 = { det: 66, lim: 22, gro: 30, sil: 50, pts: 50, flu: 30, neg: false, som: 'no', zonas: 3, int: 50 }, SOM0 = { pre: 'medio', det: 60, pun: 50, tam: 36, vr: 30, cs: 75, lz: 0, con: 45, gro: 12, sil: 25, lim: 30, pts: 50, neg: false };
+var LIN0 = { det: 66, lim: 22, gro: 30, sil: 50, pts: 50, flu: 30, pelo: 0, neg: false, som: 'no', zonas: 3, int: 50 }, SOM0 = { pre: 'medio', det: 60, pun: 50, tam: 36, vr: 30, cs: 75, lz: 0, con: 45, gro: 12, sil: 25, lim: 30, pts: 50, pelo: 0, neg: false };
 var MODOS = [['juntas', 'Las dos'], ['encima', 'Encima'], ['partida', 'Mitad'], ['ref', 'Solo foto'], ['sten', 'Solo stencil']];
 function ajs() { var o = A.est === 'puntos' ? A.som2 : A.lin, d = A.est === 'puntos' ? SOM0 : LIN0; for (var k in d) if (o[k] === undefined) o[k] = d[k]; return o; } // ajustes del estilo activo
 var PAL = {
@@ -66,15 +66,21 @@ function build() {
     '<div class="st-ov" data-a="close" data-k="ov" hidden></div><div class="st-sheet" data-k="sheet" role="dialog" aria-label="Descargar stencil" hidden></div><div class="st-toast" data-k="toast" role="status" hidden></div><input type="file" accept="image/*" data-k="file" hidden>';
   document.body.appendChild(root); root.querySelectorAll('[data-k]').forEach(function (e) { $[e.dataset.k] = e; });
   root.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset.v, b); });
-  root.addEventListener('input', onInput); root.addEventListener('change', function (e) { if (e.target === $.file) { var f = $.file.files[0]; $.file.value = ''; if (f) load(f); } });
+  root.addEventListener('input', onInput); root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.o && e.target.dataset.s) { q.lines.fast = false; ask('lines'); } }); root.addEventListener('change', function (e) { if (e.target === $.file) { var f = $.file.files[0]; $.file.value = ''; if (f) load(f); } });
   root.addEventListener('dragover', function (e) { e.preventDefault(); }); root.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f && /^image\//.test(f.type)) load(f); });
   addEventListener('paste', function (e) { if (!shown()) return; var f = e.clipboardData && e.clipboardData.files[0]; if (f && /^image\//.test(f.type)) load(f); });
   addEventListener('resize', function () { if (shown() && img) { size(); fit(); } });
-  addEventListener('popstate', function () { if (!shown()) return; hist = false; if (full) { ACT.salir(); push(); } else if (!$.sheet.hidden) { ACT.close(); push(); } else leave(); });
+  addEventListener('popstate', function () { if (!shown()) return; hist = false; if (atras()) push(); else leave(); });
   pointers();
 }
 function shown() { return root && root.classList.contains('show'); }
 function push() { if (!hist) { try { history.pushState({ stencil: 1 }, ''); hist = true; } catch (e) {} } }
+function atras() { // un paso atrás: hoja de descarga → sesión → elegir estilo → ajustar foto → mis stencils → menú
+  if (!$.sheet.hidden) { ACT.close(); return true; }
+  if (full) { if (hoja) ACT.vh(''); else ACT.salir(); return true; }
+  if (!$.work.hidden) { if (paso === 2) { ACT.atras(); return true; } if (!paso && view !== 'stencil' && vec) { ACT.view('stencil'); return true; } homeScreen(); return true; }
+  return false;
+}
 function leave() { if (typeof window.goSplash === 'function') window.goSplash(); else { ST.hide(); var b = document.getElementById('btn-back'); if (b) b.click(); } }
 function toast(t) { $.toast.textContent = t; $.toast.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { $.toast.hidden = true; }, 3600); }
 function homeScreen(err) {
@@ -108,10 +114,10 @@ function panel() {
     if (sub !== 'retocar' && sub !== 'extra') sub = 'ajustes';
     var otro = '<button class="st-ghost st-swap" data-a="est" data-v="' + (pt ? 'lineas' : 'puntos') + '">Cambiar a ' + (pt ? 'solo Línea' : 'Sombra') + '</button>';
     h = '<div class="st-ttl">' + (pt ? 'Sombra' : 'Línea') + '</div>' + chips('sub', pt ? [['ajustes', 'Puntos'], ['extra', 'Líneas'], ['retocar', 'Retocar']] : [['ajustes', 'Líneas'], ['extra', 'Marcar sombras'], ['retocar', 'Retocar']], sub, 'st-seg st-sub');
-    if (sub === 'ajustes' && !pt) h += sl('gro', 'Grosor', 0, 100, 'S') + sl('det', 'Detalle', 0, 100, 'S') + sl('lim', 'Limpieza', 0, 100, 'S') + sl('flu', 'Unir trazos', 0, 100, 'S') + sl('sil', 'Borde exterior', 0, 100, 'S') + sl('pts', 'Puntitos', 0, 100, 'S') + tgl('neg', 'Rellenar lo negro', 1) + fon + '<p class="st-hint">Detalle = cuántas líneas finas (pelo, pestañas). Limpieza = fuera rayitas sueltas. Unir trazos = junta pelo y melena en trazos largos (súbelo en fotos de animales). Borde exterior = qué tan grueso va el contorno de afuera. Puntitos = respeta pupilas, perlas y puntos chicos.</p>' + otro;
+    if (sub === 'ajustes' && !pt) h += sl('gro', 'Grosor', 0, 100, 'S') + sl('det', 'Detalle', 0, 100, 'S') + sl('lim', 'Limpieza', 0, 100, 'S') + sl('flu', 'Unir trazos', 0, 100, 'S') + sl('pelo', 'Pelaje', 0, 100, 'S') + sl('sil', 'Borde exterior', 0, 100, 'S') + sl('pts', 'Puntitos', 0, 100, 'S') + tgl('neg', 'Rellenar lo negro', 1) + fon + '<p class="st-hint">Detalle = cuántas líneas finas (pelo, pestañas). Limpieza = fuera rayitas sueltas. Unir trazos = junta pelo y melena en trazos largos. Pelaje = busca los mechones del pelo de animales (súbelos en fotos de animales). Borde exterior = qué tan grueso va el contorno de afuera. Puntitos = respeta pupilas, perlas y puntos chicos.</p>' + otro;
     else if (sub === 'extra' && !pt) h += chips('som', [['no', 'Sin'], ['fina', 'Línea'], ['linea', 'Punteada'], ['puntos', 'Puntos'], ['rayado', 'Rayado']], S.som) + (S.som === 'no' ? '<p class="st-hint">Marca dónde empieza y termina cada sombra, para guiarte al sombrear. Elige cómo quieres que se marque.</p>' : sl('zonas', 'Zonas', 1, 5, 'S') + sl('int', 'Cantidad', 0, 100, 'S') + '<p class="st-hint">Zonas = cuántos niveles de sombra se marcan. Cantidad = de qué tan oscuro empieza a marcar.</p>') + otro;
     else if (sub === 'ajustes') h += chips('pre', Object.keys(PRE).map(function (k) { return [k, PRE[k][0]]; }), S.pre) + sl('pun', 'Cantidad', 0, 100, 'S') + sl('tam', 'Tamaño', 0, 100, 'S') + sl('vr', 'Variar tamaño', 0, 100, 'S') + sl('det', 'Definición', 0, 100, 'S') + sl('cs', 'Contraste', 0, 100, 'S') + sl('lz', 'Luces limpias', 0, 100, 'S') + tgl('neg', 'Rellenar lo negro', 1) + '<p class="st-hint">Definición = qué tanto se marcan los detalles chicos con puntos. Contraste = iguala la luz por zonas: en fotos (animales, retratos) deja ver la forma dentro de las sombras. Luces limpias = deja sin puntos las partes más claras.</p>' + otro;
-    else if (sub === 'extra') h += sl('con', 'Líneas', 0, 100, 'S') + sl('gro', 'Grosor', 0, 100, 'S') + sl('lim', 'Limpieza', 0, 100, 'S') + sl('sil', 'Borde exterior', 0, 100, 'S') + sl('pts', 'Puntitos', 0, 100, 'S') + fon + '<p class="st-hint">Líneas = cuántas líneas lleva junto con los puntos (0 = solo puntos).</p>' + otro;
+    else if (sub === 'extra') h += sl('con', 'Líneas', 0, 100, 'S') + sl('gro', 'Grosor', 0, 100, 'S') + sl('lim', 'Limpieza', 0, 100, 'S') + sl('pelo', 'Pelaje', 0, 100, 'S') + sl('sil', 'Borde exterior', 0, 100, 'S') + sl('pts', 'Puntitos', 0, 100, 'S') + fon + '<p class="st-hint">Pelaje = marca los mechones en animales. Líneas = cuántas líneas lleva junto con los puntos (0 = solo puntos).</p>' + otro;
     else h += '<div class="st-t">' + [['borrar', 'er', 'Borrar'], ['dibujar', 'sten', 'Dibujar'], ['mas', 'mas', '+ Detalle'], ['menos', 'menos', '− Detalle']].map(function (t) { return '<button data-a="tool" data-v="' + t[0] + '" class="' + (A.tool === t[0] ? 'on' : '') + '" aria-pressed="' + (A.tool === t[0]) + '">' + ic(t[1]) + '<small>' + t[2] + '</small></button>'; }).join('') + '</div>' + (todo() ? '' : sl('pin', 'Tamaño', 1, 100)) + (A.tool === 'mas' || A.tool === 'menos' ? chips('alc', [['pincel', 'Con pincel'], ['todo', 'A todo el diseño']], A.alc || 'pincel', 'st-seg') + (todo() ? sl('glob', 'Detalle en todo', -100, 100, 'S') : '') : '') + '<div class="st-row"><span class="st-hint">' + (todo() ? 'Más (derecha) o menos (izquierda) detalle en todo el stencil. Con pincel puedes ajustar además una zona.' : { mas: 'Pinta sobre los ojos o lo que quieras con más detalle.', menos: 'Pinta donde sobren líneas para limpiarlo.' }[A.tool] || 'Un dedo retoca, dos dedos mueven y acercan.') + '</span><button class="st-ib" data-a="undo" aria-label="Deshacer"' + (strokes.length ? '' : ' disabled') + '>' + ic('un') + '</button><button class="st-ib" data-a="redo" aria-label="Rehacer"' + (redo.length ? '' : ' disabled') + '>' + ic('re') + '</button></div>';
   } else if (view === 'tonos') {
     h = '<div class="st-sw" data-k2="sw"></div><p class="st-hint">Toca un tono para verlo solo.</p>' + chips('pal', Object.keys(PAL).map(function (k) { return [k, PAL[k][0]]; }), A.pal) + sl('n', 'Tonos', 2, 8) + sl('simp', 'Simplificar', 0, 100) + tgl('tl', 'Líneas encima');
@@ -158,7 +164,7 @@ function ramp(n) { var S = PAL[A.pal][1].map(function (h) { return [1, 3, 5].map
 
 /* ── acciones ── */
 var LK = ['det', 'lim', 'gro', 'pun', 'tam', 'con'], ACT = ST._act = {
-  back: function () { if (hist) history.back(); else leave(); },
+  back: function () { if (!atras()) { if (hist) history.back(); else leave(); } },
   pick: function () { $.file.click(); }, inicio: function () { if (full) ACT.salir(); homeScreen(); }, entrar: function () { NUBE.entrar(); }, abre: function () {}, borra: function () {},
   sigue: function () { revisa(); paso = 2; panel(); size(); fit(); },
   atras: function () { paso = 1; panel(); size(); fit(); },
@@ -204,7 +210,7 @@ function onInput(e) {
   if (k) {
     var v = +t.value; t.style.setProperty('--p', (v - t.min) / (t.max - t.min) * 100 + '%'); t.nextElementSibling.textContent = v;
     if (k in adj && view === 'foto') { adj[k] = v; quick(); ajusta(); return; }
-    if (t.dataset.o) { var S = ajs(); S[k] = v; if (A.est === 'puntos' && S.pre) { S.pre = ''; root.querySelectorAll('[data-a=pre]').forEach(function (b) { b.classList.remove('on'); }); } ask('lines'); save(); return; }
+    if (t.dataset.o) { var S = ajs(); S[k] = v; q.lines.fast = true; if (A.est === 'puntos' && S.pre) { S.pre = ''; root.querySelectorAll('[data-a=pre]').forEach(function (b) { b.classList.remove('on'); }); } ask('lines'); save(); return; }
     A[k] = v; if (LK.indexOf(k) >= 0) ask('lines');
     else if (k === 'n' || k === 'simp') { if (k === 'n') { iso = -1; swatches(); } ask('tones'); } else draw(); save(); return;
   }
@@ -230,7 +236,7 @@ function worker() {
   return wk;
 }
 var q = { lines: { run: false, next: false }, tones: { run: false, next: false } };
-function ask(t) { var s = q[t]; if (!img) return; if (s.run) { s.next = true; return; } s.run = true; s.next = false; var S = ajs(), pt = A.est === 'puntos'; worker().postMessage(t === 'lines' ? { t: t, p: { est: pt ? 'puntos' : 'lineas', pun: pt ? S.pun : 0, tam: S.tam || 36, con: pt ? S.con : 0, det: S.det, lim: S.lim, gro: S.gro, sil: S.sil, pts: S.pts, cs: S.cs, lz: S.lz, vr: S.vr, glob: S.glob || 0, flu: pt ? 0 : S.flu, fon: A.fon, neg: !!S.neg, loc: strokes.filter(function (x) { return x.s; }).map(function (x) { return { s: x.s, w: x.w, p: x.p }; }), som: pt ? 'no' : S.som, zonas: S.zonas || 3, int: S.int == null ? 50 : S.int } } : { t: t, p: { n: A.n, simp: A.simp } }); }
+function ask(t) { var s = q[t]; if (!img) return; if (s.run) { s.next = true; return; } s.run = true; s.next = false; var S = ajs(), pt = A.est === 'puntos'; worker().postMessage(t === 'lines' ? { t: t, p: { est: pt ? 'puntos' : 'lineas', pun: pt ? S.pun : 0, tam: S.tam || 36, con: pt ? S.con : 0, det: S.det, lim: S.lim, gro: S.gro, sil: S.sil, pts: S.pts, cs: S.cs, lz: S.lz, vr: S.vr, glob: S.glob || 0, flu: pt ? 0 : S.flu, pelo: S.pelo || 0, rapido: !!q.lines.fast, fon: A.fon, neg: !!S.neg, loc: strokes.filter(function (x) { return x.s; }).map(function (x) { return { s: x.s, w: x.w, p: x.p }; }), som: pt ? 'no' : S.som, zonas: S.zonas || 3, int: S.int == null ? 50 : S.int } } : { t: t, p: { n: A.n, simp: A.simp } }); }
 function done(t) { var s = q[t]; s.run = false; if (s.next) { ask(t); } return false; }
 var fondo = '', fondoV = .1;
 function prog(t, v) { busy = t || ''; $.prog.hidden = !t; if (t) { $.prog.firstChild.textContent = t; $.prog.lastChild.style.setProperty('--v', v); } }
@@ -287,7 +293,7 @@ function drawInk(g, s, ox, oy, o) { // dibuja SOLO tinta sobre lo que haya en g
 }
 
 function trail(g, p) { g.beginPath(); g.moveTo(p[0], p[1]); if (p.length < 4) g.lineTo(p[0] + .01, p[1]); for (var k = 2; k < p.length - 2; k += 2) g.quadraticCurveTo(p[k], p[k + 1], (p[k] + p[k + 2]) / 2, (p[k + 1] + p[k + 3]) / 2); if (p.length > 3) g.lineTo(p[p.length - 2], p[p.length - 1]); g.stroke(); }
-function ring(g) { if (!cur) return; g.strokeStyle = '#F0609E'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(cur[0], cur[1], Math.max(3 * dpr, penW() * V.k / 2), 0, 7); g.stroke(); }
+function ring(g) { if (!cur) return; g.strokeStyle = '#9B5CF6'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(cur[0], cur[1], Math.max(3 * dpr, penW() * V.k / 2), 0, 7); g.stroke(); }
 
 /* ── visor: dos capas (copia rápida al mover, trazo nítido al soltar) ── */
 var cache = null, rq = 0, live = 0, dpr = 1;
@@ -310,7 +316,8 @@ function paint() {
   };
   if (view === 'sesion') { session(g); return; }
   g.fillStyle = '#fff'; g.fillRect(V.x, V.y, w, h); var T = tone && tone.cv;
-  if (view === 'foto' || peek) pic(photo, 1);
+  if (view === 'foto') pic(photo, 1);
+  else if (peek !== false && vec) { ink(); var X = Math.max(V.x, Math.min(V.x + w, peek)); g.save(); g.beginPath(); g.rect(X, V.y, V.x + w - X, h); g.clip(); g.fillStyle = '#fff'; g.fillRect(X, V.y, V.x + w - X, h); pic(orig || photo, 1); g.restore(); g.fillStyle = '#9B5CF6'; g.fillRect(X - 1.5 * dpr, V.y, 3 * dpr, h); g.beginPath(); g.arc(X, Math.max(V.y + 20 * dpr, Math.min(V.y + h - 20 * dpr, peekY)), 15 * dpr, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold ' + 13 * dpr + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⇆', X, Math.max(V.y + 20 * dpr, Math.min(V.y + h - 20 * dpr, peekY))); }
   else if (view === 'tonos') { pic(T || photo, 1); if (A.tl && vec) ink(); }
   else if (vec && !(A.est === 'lineas' && !vec.limpio && afinando)) ink(); else pic(photo, .35);
   $.fit.hidden = V.k < fitK() * 1.06;
@@ -334,15 +341,15 @@ function session(g) { // referencia y stencil con el mismo zoom, giro y posició
     g.save(); g.beginPath(); g.rect(p[0], p[1], p[2], p[3]); g.clip(); g.translate(p[0] + V.x, p[1] + V.y); g.rotate(V.a); g.scale(V.k, V.k); if (A.flip) { g.translate(img.w, 0); g.scale(-1, 1); } g.fillStyle = '#fff'; g.fillRect(0, 0, img.w, img.h);
     var im = function (a) { g.globalAlpha = a; g.drawImage(base, 0, 0, img.w, img.h); g.globalAlpha = 1; }, ln = function () { if (c) g.drawImage(c, 0, 0, img.w, img.h); };
     if (two) { if (i) ln(); else im(1); } else if (A.modo === 'encima') { im(A.opa / 100); ln(); } else if (A.modo === 'ref') im(1); else if (A.modo === 'sten') ln();
-    else { ln(); var X = img.w * A.split / 100, u = dpr / V.k; g.save(); g.beginPath(); g.rect(X, 0, img.w, img.h); g.clip(); im(1); g.restore(); g.fillStyle = '#F0609E'; g.fillRect(X - 1.5 * u, 0, 3 * u, img.h); g.beginPath(); g.arc(X, img.h / 2, 17 * u, 0, 7); g.fill(); }
+    else { ln(); var X = img.w * A.split / 100, u = dpr / V.k; g.save(); g.beginPath(); g.rect(X, 0, img.w, img.h); g.clip(); im(1); g.restore(); g.fillStyle = '#9B5CF6'; g.fillRect(X - 1.5 * u, 0, 3 * u, img.h); g.beginPath(); g.arc(X, img.h / 2, 17 * u, 0, 7); g.fill(); }
     if (hecho.length) { g.globalAlpha = .42; g.drawImage(avance(), 0, 0, img.w, img.h); g.globalAlpha = 1; }
-    if (A.grid) { var cw = img.w / A.grid, lw = 1.6 * dpr / V.k; g.strokeStyle = 'rgba(240,96,158,.75)'; g.lineWidth = lw; g.beginPath(); for (var x = cw; x < img.w - 1; x += cw) { g.moveTo(x, 0); g.lineTo(x, img.h); } for (var y = cw; y < img.h - 1; y += cw) { g.moveTo(0, y); g.lineTo(img.w, y); } g.stroke(); }
+    if (A.grid) { var cw = img.w / A.grid, lw = 1.6 * dpr / V.k; g.strokeStyle = 'rgba(155,92,246,.8)'; g.lineWidth = lw; g.beginPath(); for (var x = cw; x < img.w - 1; x += cw) { g.moveTo(x, 0); g.lineTo(x, img.h); } for (var y = cw; y < img.h - 1; y += cw) { g.moveTo(0, y); g.lineTo(img.w, y); } g.stroke(); }
     if (mark) cross(g, dpr / V.k); g.restore();
   });
-  if (two) { g.fillStyle = '#F0609E'; if (P[1][0]) g.fillRect(P[0][2], 0, P[1][0] - P[0][2], $.cv.height); else g.fillRect(0, P[0][3], $.cv.width, P[1][1] - P[0][3]); }
+  if (two) { g.fillStyle = '#9B5CF6'; if (P[1][0]) g.fillRect(P[0][2], 0, P[1][0] - P[0][2], $.cv.height); else g.fillRect(0, P[0][3], $.cv.width, P[1][1] - P[0][3]); }
   $.fit.hidden = V.k < fitK() * 1.06 || lock;
 }
-var peek = false, pkT = 0, moving = false, cur = null, mvT = 0, snap = null, pen = null;
+var peek = false, peekY = 0, pkT = 0, moving = false, cur = null, mvT = 0, snap = null, pen = null;
 function penW() { return (A.tool === 'borrar' ? 6 + A.pin * 1.9 : A.tool === 'dibujar' ? 1 + A.pin * .16 : 30 + A.pin * 3.4) * img.u; }
 function still() { clearTimeout(mvT); mvT = setTimeout(function () { moving = false; draw(); }, 140); }
 function pointers() {
@@ -360,7 +367,7 @@ function pointers() {
     if (ret && e.button !== 1) { var q0 = im(p), s = { t: { borrar: 'e', dibujar: 'd', mas: 'm', menos: 'l' }[A.tool], s: { mas: 1, menos: -1 }[A.tool] || 0, w: penW(), p: [r1(q0[0]), r1(q0[1])] }; if (rq || moving) { moving = false; paint(); } snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; snap.getContext('2d').drawImage(cv, 0, 0); strokes.push(s); pen = s; act = { s: s }; cur = p; draw(); }
     else if (view === 'sesion' && A.avance) { var q2 = im(p), av = { w: 30 * dpr / V.k, p: [r1(q2[0]), r1(q2[1])] }; hecho.push(av); avCv = null; act = { av: av }; draw(); }
     else if (view === 'sesion' && A.modo === 'partida' && Math.abs(im(p)[0] - img.w * A.split / 100) < 34 * dpr / V.k) act = { split: 1 };
-    else { act = { pan: 1, p: p, p0: p }; if (view === 'stencil') pkT = setTimeout(function () { if (act && act.pan && act.p === p) { peek = true; draw(); } }, 320); }
+    else { act = { pan: 1, p: p, p0: p }; if (view === 'stencil') pkT = setTimeout(function () { if (act && act.pan && act.p === p) { peek = p[0]; peekY = p[1]; draw(); } }, 320); }
   });
   cv.addEventListener('pointermove', function (e) {
     if (!pts.has(e.pointerId)) return; var p = at(e); pts.set(e.pointerId, p);
@@ -369,9 +376,9 @@ function pointers() {
     if (act.s) { var ev = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (ev.length ? ev : [e]).forEach(function (v) { var q1 = im(at(v)), l = act.s.p, n = l.length; if (Math.hypot(q1[0] - l[n - 2], q1[1] - l[n - 1]) > 1.2) l.push(r1(q1[0]), r1(q1[1])); }); cur = p; draw(); }
     else if (act.av) { var q3 = im(p), l2 = act.av.p; if (Math.hypot(q3[0] - l2[l2.length - 2], q3[1] - l2[l2.length - 1]) > 2) { l2.push(r1(q3[0]), r1(q3[1])); avCv = null; draw(); } }
     else if (act.split) { A.split = Math.max(0, Math.min(100, im(p)[0] / img.w * 100)); moving = true; draw(); still(); }
-    else if (act.pan) { if (peek || Math.hypot(p[0] - act.p0[0], p[1] - act.p0[1]) < 5 * dpr) return; clearTimeout(pkT); V.x += p[0] - act.p[0]; V.y += p[1] - act.p[1]; act.p = p; moving = true; bound(); draw(); still(); }
+    else if (act.pan) { if (peek !== false) { peek = p[0]; peekY = p[1]; draw(); return; } if (Math.hypot(p[0] - act.p0[0], p[1] - act.p0[1]) < 5 * dpr) return; clearTimeout(pkT); V.x += p[0] - act.p[0]; V.y += p[1] - act.p[1]; act.p = p; moving = true; bound(); draw(); still(); }
   });
-  function up(e) { if (view === 'sesion' && act && act.pan && e.type === 'pointerup' && pts.size === 1) { var q = at(e); if (Math.hypot(q[0] - act.p0[0], q[1] - act.p0[1]) < 9 * dpr) { var m = im(q); mark = mark && Math.hypot(m[0] - mark[0], m[1] - mark[1]) < 22 * dpr / V.k ? null : m; } } if (act && act.av) bar(); pts.delete(e.pointerId); g0 = null; pen = snap = null; if (act && act.s) { redo = []; cache = null; panel(); if (act.s.s) ask('lines'); save(); } clearTimeout(pkT); if (peek) { peek = false; } act = null; cur = null; draw(); }
+  function up(e) { if (view === 'sesion' && act && act.pan && e.type === 'pointerup' && pts.size === 1) { var q = at(e); if (Math.hypot(q[0] - act.p0[0], q[1] - act.p0[1]) < 9 * dpr) { var m = im(q); mark = mark && Math.hypot(m[0] - mark[0], m[1] - mark[1]) < 22 * dpr / V.k ? null : m; } } if (act && act.av) bar(); pts.delete(e.pointerId); g0 = null; pen = snap = null; if (act && act.s) { redo = []; cache = null; panel(); if (act.s.s) ask('lines'); save(); } clearTimeout(pkT); if (peek !== false) { peek = false; } act = null; cur = null; draw(); }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', function (e) { if (!img) return; e.preventDefault(); if (lock) return; pn = which(e); var p = at(e); moving = true; zoom(V.k * Math.exp(-e.deltaY * .0016), p[0], p[1]); bound(); draw(); still(); }, { passive: false });
 }
@@ -393,7 +400,7 @@ function sheet() {
 function pages() {
   var p = plan(), c = $.sheet.querySelector('[data-p]'), t = $.sheet.querySelector('[data-pt]'); if (!c) return; var W = p.c * (p.uw - p.f) + p.f, H = p.r * (p.uh - p.f) + p.f, s = Math.min(200 / W, 180 / H), g; c.width = W * s + 4; c.height = H * s + 4; c.style.width = c.width / 2 + 'px'; g = c.getContext('2d'); g.translate(2, 2);
   g.fillStyle = '#fff'; g.fillRect(0, 0, W * s, H * s); var k = p.w * s / img.w; g.save(); if (A.esp) { g.translate(p.w * s, 0); g.scale(-1, 1); } var th = document.createElement('canvas'); th.width = Math.max(1, p.w * s); th.height = Math.max(1, p.h * s); drawInk(th.getContext('2d'), k, 0, 0, { bold: 2 }); g.drawImage(th, 0, 0); g.restore();
-  g.strokeStyle = '#F0609E'; g.lineWidth = 2; for (var y = 0; y < p.r; y++) for (var x = 0; x < p.c; x++) g.strokeRect(x * (p.uw - p.f) * s, y * (p.uh - p.f) * s, p.uw * s, p.uh * s);
+  g.strokeStyle = '#9B5CF6'; g.lineWidth = 2; for (var y = 0; y < p.r; y++) for (var x = 0; x < p.c; x++) g.strokeRect(x * (p.uw - p.f) * s, y * (p.uh - p.f) * s, p.uw * s, p.uh * s);
   var n = p.c * p.r; t.textContent = n > 24 ? 'Son demasiadas hojas. Baja el tamaño para poder hacer el PDF.' : n === 1 ? 'Cabe en una hoja a tamaño real.' : 'Sale en ' + n + ' hojas, con 1 cm de traslape para pegarlas.'; $.sheet.querySelector('[data-a=pdf]').disabled = n > 24;
 }
 function render(W, H, s, ox, oy, white) { // dibuja a s px por unidad de imagen

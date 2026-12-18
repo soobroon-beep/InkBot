@@ -1,5 +1,5 @@
 /* INKBOT · STENCIL — interfaz (rosa de la hoja de flash) */
-#stencil-app{--ac:#F0609E;position:fixed;inset:0;z-index:99980;display:none;flex-direction:column;background:var(--bg,#0c0b0a);color:var(--txt,#F4EBDD);font-family:'DM Sans',sans-serif;overscroll-behavior:none}
+#stencil-app{--ac:#9B5CF6;position:fixed;inset:0;z-index:99980;display:none;flex-direction:column;background:var(--bg,#0c0b0a);color:var(--txt,#F4EBDD);font-family:'DM Sans',sans-serif;overscroll-behavior:none}
 #stencil-app.show{display:flex}
 #stencil-app *{box-sizing:border-box}
 :where(#stencil-app) :where(button){font-family:inherit;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
@@ -113,7 +113,7 @@
 @media(max-height:740px) and (max-width:899px){.st-panel{height:184px}}
 @media(prefers-reduced-motion:reduce){#stencil-app *{transition:none!important}}
 /* tarjeta del menú principal */
-.sp-card.c6{--acc:#F0609E!important}
+.sp-card.c6{--acc:#9B5CF6!important}
 .sp-card.c5{grid-column:auto!important}
 #stencil-app .tgl input:checked+span{background:var(--ac)}
 /* paso 2: elegir Línea o Sombra */
