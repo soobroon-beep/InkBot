@@ -172,3 +172,15 @@
 .st-del{position:absolute;top:2px;right:2px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;border:2px solid #000;background:var(--surf2);padding:0}
 .st-del svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 .st-home{justify-content:flex-start}
+/* referencias, aviso de descanso, barra bloqueada con voz */
+.st-refs{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.st-refs button{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;border-radius:12px;border:2px solid var(--b2);background:var(--surf)}
+.st-refs button.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.st-refs img{width:52px;height:52px;object-fit:contain;background:#fff;border-radius:8px}
+.st-refs small{font-size:10px}
+.st-refs .st-add{justify-content:center;min-height:78px;border-style:dashed}
+.st-refs .st-add svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.st-brk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(86%,360px);display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;background:var(--surf);border:2px solid var(--ac);box-shadow:5px 5px 0 #000;text-align:center}
+.st-brk b{font:400 26px/1 'Bebas Neue',sans-serif;letter-spacing:1.5px;color:var(--ac)}.st-brk span{font-size:14px;line-height:1.4}
+.st-brk button{min-height:48px;border-radius:12px;border:2px solid #000;background:var(--ac);color:#fff;font-weight:700}
+.st-mini>span{display:flex;gap:8px}
