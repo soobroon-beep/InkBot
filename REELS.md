@@ -62,6 +62,13 @@ En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Auto
 - **🧪 Prueba A/B:** debajo de cada reel, «Probar otro gancho» crea la versión B (otro tipo de gancho, otra apertura y la voz abre con el gancho nuevo). Publicas A normal y B como «Reel de prueba» de Instagram; al poner los resultados te dice cuál ganó y aprende.
 - En el Taller de Éxito, Nico elige el tipo de gancho con la retención real de Instagram (segundos promedio que lo ven).
 
+## 🎯 Primer segundo y voz natural (nuevo)
+- **Apertura en frío:** si el reel guarda el resultado para el final y tu primer clip es lento (diseño, plantilla, preparación), el primer segundo muestra el momento más llamativo del proceso (aguja, color, detalle) — sin enseñar el resultado — y luego «rebobina» al inicio.
+- **Gancho legible desde el primer cuadro:** el título ya está casi completo en el cuadro 0 (lo que ve quien desliza y la vista previa).
+- **Sin datos inventados:** el contador de horas solo sale si dices cuántas horas fueron (ej. «4 horas» en la descripción).
+- **Subtítulos karaoke un poco más grandes.**
+- **Voz del servidor:** en el Taller de Éxito y en los Reels en la nube la voz la hace el servidor (ElevenLabs con tu voz clonada → voz natural de Gemini con dirección de actor → Edge), y Whisper mide cuándo suena cada palabra para los subtítulos. El guion se escribe como se habla para que no suene a robot.
+
 ## Caja de herramientas (tipo CapCut)
 La IA elige de 2 a 5 por reel (y varía), las eliges tú en Audio → «Más opciones», o se las pides en «¿Qué le cambio?» («ponle contador», «quita los emojis», «con pétalos de sakura»…). Aprende cuáles te gustan con 🔥👍👎.
 - 🎨 Blanco y negro → color · ⏱ Contador de horas · 📍 Ubicación animada · 💬 Respuesta a comentario (estilo TikTok) · ❓ Sticker de pregunta (estilo Instagram)
