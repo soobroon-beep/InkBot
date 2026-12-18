@@ -130,3 +130,15 @@
 .st-tipo{margin:8px 0 0}.st-tipo button{min-height:34px;font-size:12px}
 .st-bar .st-sl{min-height:34px}
 .st-tools+.st-tools{margin-top:6px}
+/* stencil: título del estilo y botón para cambiarlo */
+.st-ttl{font:400 22px/1 'Bebas Neue',sans-serif;letter-spacing:1.5px;margin:0 0 8px}
+.st-swap{width:100%;margin-top:6px;opacity:.8}
+.st-sub button{font-size:12.5px;min-height:36px}
+/* barra de la sesión: compacta */
+.st-bch{margin-bottom:6px}.st-bch button{min-height:32px;font-size:12px;padding:0 11px}
+.st-bar .st-tools{gap:4px}.st-bar .st-tools button{min-height:48px;border-radius:11px}
+.st-bar .st-tools small{font-size:10px}
+.st-bar.lk{padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(12,11,10,.94)}
+.st-mini{margin:0;justify-content:space-between}
+.st-mini button{flex:0 0 auto!important;min-height:40px!important;padding:0 14px!important;flex-direction:row!important;gap:8px!important}
+.st-mini small{display:none}

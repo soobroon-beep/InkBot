@@ -222,7 +222,7 @@ function limpia(p) { // → campo 0..255 (128 = orilla de la tinta). Todo por pa
     for (let s0 = 0; s0 < n; s0++) { if (!B[s0] || lab[s0]) continue; let a = 0, b = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[b++] = s0; lab[s0] = 1;
       while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X = x + t, Y = y + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (B[j] && !lab[j]) { lab[j] = 1; st[b++] = j; } } }
       const dg = Math.hypot(x1 - x0, y1 - y0); if (dg >= min * 2.4) continue; let top = 0; for (let k = 0; k < b; k++) if (D[st[k]] > top) top = D[st[k]];
-      if (dg < min ? dg < 3.5 * u || top < .77 - .1 * d : top < hi + .12 * (1 - dg / (min * 2.4))) for (let k = 0; k < b; k++) B[st[k]] = 0; } }
+      if (dg < min ? dg < 3.5 * u || top < .77 - .1 * d + (p.pts == null ? 0 : (50 - p.pts) / 250) : top < hi + .12 * (1 - dg / (min * 2.4))) for (let k = 0; k < b; k++) B[st[k]] = 0; } }
   // 3) masas negras grandes (cuentas rellenas, mechones oscuros) → solo su orilla
   const keep = new Uint8Array(n); { const dt = chamfer(B, w, h), big = 3.2 * u, core = new Float32Array(n); for (let i = 0; i < n; i++) core[i] = dt[i] > big ? 1 : 0;
     const mass = grow(core, w, h, Math.round(big + 1.5)), rim = 1.7 * u; for (let i = 0; i < n; i++) keep[i] = B[i] && !(mass[i] && dt[i] > rim) ? 1 : 0; }
@@ -232,9 +232,9 @@ function limpia(p) { // → campo 0..255 (128 = orilla de la tinta). Todo por pa
     while (a < b) { const q = st[a++], x = q % w; if (x > 0) push(q - 1); if (x < w - 1) push(q + 1); if (q >= w) push(q - w); if (q < n - w) push(q + w); }
     for (let i = 0; i < n; i++) R[i] = R[i] === 2 ? 0 : 1; const dout = chamfer(R, w, h); for (let i = 0; i < n; i++) B[i] = S[i] && dout[i] < 10 * u ? 1 : 0; } // B ahora = esqueleto de la silueta
   // 5) trazo: esqueleto con grosor parejo + la propia forma de la línea (orilla suave, sale del mapa continuo de la red)
-  const sk = (.95 + g * 1.15) * u, so = 2 * u, kT = 2.5066 * sk / (2 * .45), kO = 2.5066 * so, kK = .5 / (.33 - (g - .3) * .1), V = gauss(S, w, h, sk);
+  const sk = (.95 + g * 1.15) * u, sv = p.sil == null ? .5 : p.sil / 100, so = Math.max(.3, (.6 + sv * 2.8)) * u, kT = 2.5066 * sk / (2 * .45), kO = 2.5066 * so, kK = .5 / (.33 - (g - .3) * .1), V = gauss(S, w, h, sk);
   for (let i = 0; i < n; i++) V[i] = Math.min(1.5, V[i] * kT);
-  { const TO = gauss(B, w, h, so); for (let i = 0; i < n; i++) { const t = Math.min(1.5, TO[i] * kO); if (t > V[i]) V[i] = t; } }
+  if (sv > .02) { const TO = gauss(B, w, h, so); for (let i = 0; i < n; i++) { const t = Math.min(1.5, TO[i] * kO); if (t > V[i]) V[i] = t; } }
   for (let i = w; i < n - w; i++) if (!keep[i] && (keep[i - 1] === 1 || keep[i + 1] === 1 || keep[i - w] === 1 || keep[i + w] === 1)) keep[i] = 2; for (let i = 0; i < n; i++) if (keep[i]) keep[i] = 1;
   { const near = gauss(keep, w, h, u), Ds = gauss(P.ln, w, h, .9 * u); for (let i = 0; i < n; i++) { const t = Math.min(1.5, Ds[i] * Math.min(1, near[i] * 1.6) * kK); if (t > V[i]) V[i] = t; } }
   const o = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) o[i] = cl(.5 + (V[i] - .5) * 2.4) * 255;
@@ -347,16 +347,16 @@ function puntos(p, ink) {
   const g = guided(L, w, h, Math.round(3 * u), .0035 - .003 * dt), b1 = blur(g, w, h, 22 * u), b2 = blur(g, w, h, 3.2 * u), T = new Float32Array(n), k1 = .25 + .5 * dt, k2 = .1 + 1.7 * dt;
   for (let i = 0; i < n; i++) { const q = Q ? 1 + Q[i] * .9 : 1; T[i] = g[i] + ((g[i] - b1[i]) * k1 + (g[i] - b2[i]) * k2) * q; }
   const H = new Float64Array(256); let N = 0; for (let i = 0; i < n; i += 3) if (!M || M[i] > .6) { H[cl(T[i]) * 255 | 0]++; N++; } // negros y blancos según el personaje, no según el fondo
-  const q = (x) => { let s = 0; for (let i = 0; i < 256; i++) { s += H[i]; if (s >= x * N) return i / 255; } return 1; }, lo = q(.03), hi = Math.max(lo + .12, q(.97 - .22 * (1 - pu))), ga = 2.5 - 1.9 * pu, amp = pu < .5 ? Math.pow(pu * 2, 1.25) : 1 + (pu - .5) * .2, RM = 9, K = 22, rmin = d * .66, lg = Math.log(d * RM / rmin);
+  const q = (x) => { let s = 0; for (let i = 0; i < 256; i++) { s += H[i]; if (s >= x * N) return i / 255; } return 1; }, lo = q(.03), hi = Math.max(lo + .12, q(.97 - .22 * (1 - pu))), ga = (2.5 - 1.9 * pu) * (.55 + (p.cs == null ? 50 : p.cs) / 100 * .9), amp = pu < .5 ? Math.pow(pu * 2, 1.25) : 1 + (pu - .5) * .2, RM = 9, K = 22, rmin = d * .66, lg = Math.log(d * RM / rmin);
   const R = new Float32Array(n), bk = new Uint8Array(n).fill(255), ct = new Int32Array(K + 1);
-  for (let i = 0; i < n; i++) { let D = Math.pow(1 - cl((T[i] - lo) / (hi - lo)), ga) * .86 * amp; if (M) D *= M[i]; if (D < .022) continue; if (ink[i] > 140) continue; const e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1, r = d * e * Math.sqrt(.547 / D); if (r > d * RM) continue; R[i] = r; const k = Math.max(0, Math.min(K - 1, Math.floor(Math.log(r / rmin) / lg * K))); bk[i] = k; ct[k + 1]++; }
+  for (let i = 0; i < n; i++) { let D = Math.pow(1 - cl((T[i] - lo) / (hi - lo)), ga) * .86 * amp; if (M) D *= M[i]; if (D < .022 + (p.lz == null ? 0 : p.lz / 100 * .3)) continue; if (ink[i] > 140) continue; const e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1, r = d * e * Math.sqrt(.547 / D); if (r > d * RM) continue; R[i] = r; const k = Math.max(0, Math.min(K - 1, Math.floor(Math.log(r / rmin) / lg * K))); bk[i] = k; ct[k + 1]++; }
   for (let k = 1; k <= K; k++) ct[k] += ct[k - 1]; const or = new Uint32Array(ct[K]), po = ct.slice(); for (let i = 0; i < n; i++) if (bk[i] < K) or[po[bk[i]]++] = i;
-  let sd = 12345; const rn = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+  const vr = (p.vr == null ? 30 : p.vr) / 100 * .9; let sd = 12345; const rn = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
   const cov = new Uint8Array(n), DT = new Float32Array(n).fill(1e9), o = [];
   const dist = () => { const b = 1.4142; for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) { let v = DT[i]; if (x && DT[i - 1] + 1 < v) v = DT[i - 1] + 1; if (y) { if (DT[i - w] + 1 < v) v = DT[i - w] + 1; if (x && DT[i - w - 1] + b < v) v = DT[i - w - 1] + b; if (x < w - 1 && DT[i - w + 1] + b < v) v = DT[i - w + 1] + b; } DT[i] = v; }
     for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) { let v = DT[i]; if (x < w - 1 && DT[i + 1] + 1 < v) v = DT[i + 1] + 1; if (y < h - 1) { if (DT[i + w] + 1 < v) v = DT[i + w] + 1; if (x && DT[i + w - 1] + b < v) v = DT[i + w - 1] + b; if (x < w - 1 && DT[i + w + 1] + b < v) v = DT[i + w + 1] + b; } DT[i] = v; } };
   for (let k = 0; k < K; k++) { const a = ct[k], b = ct[k + 1]; if (a === b) continue; if (o.length) dist(); for (let j = b - 1; j > a; j--) { const m = a + Math.floor(rn() * (j - a + 1)), t = or[j]; or[j] = or[m]; or[m] = t; }
-    for (let j = a; j < b; j++) { const i = or[j], r = R[i]; if (cov[i] || DT[i] < r * .92) continue; const x = i % w, y = (i / w) | 0, X = x + rn() - .5, Y = y + rn() - .5, e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1; o.push(X, Y, d * e / 2 * (.86 + rn() * .3)); DT[i] = 0; const m = Math.ceil(r), r2 = r * r; for (let v = Math.max(0, y - m); v <= Math.min(h - 1, y + m); v++) for (let t = Math.max(0, x - m), c = v * w + t; t <= Math.min(w - 1, x + m); t++, c++) if ((t - X) * (t - X) + (v - Y) * (v - Y) < r2) cov[c] = 1; }
+    for (let j = a; j < b; j++) { const i = or[j], r = R[i]; if (cov[i] || DT[i] < r * .92) continue; const x = i % w, y = (i / w) | 0, X = x + rn() - .5, Y = y + rn() - .5, e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1; o.push(X, Y, d * e / 2 * (1 - vr / 2 + rn() * vr)); DT[i] = 0; const m = Math.ceil(r), r2 = r * r; for (let v = Math.max(0, y - m); v <= Math.min(h - 1, y + m); v++) for (let t = Math.max(0, x - m), c = v * w + t; t <= Math.min(w - 1, x + m); t++, c++) if ((t - X) * (t - X) + (v - Y) * (v - Y) < r2) cov[c] = 1; }
     cov.fill(0); }
   return Float32Array.from(o);
 }
