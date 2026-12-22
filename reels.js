@@ -3312,7 +3312,7 @@ function build() {
     + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">Buscando los mejores momentos</li><li data-k="plan">Viendo tus clips y escribiendo el guion</li><li data-k="voz">Grabando la voz</li><li data-k="arma">Armando los cortes al ritmo</li><li data-k="render">Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
     + '<div id="rv-results" style="text-align:left"></div><div id="rv-nube4" style="text-align:left"></div></div>'
     + '</div>'
-    + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b g" id="rv-cloud" style="display:none">☁️ En la nube</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
+    + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b g" id="rv-cloud" style="display:none">Crear aquí</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
     // HOJA DE AJUSTES
     + '<div class="rv-sheet" id="rv-sheet"><div class="rv-top"><span style="width:40px"></span><div class="rv-tt">Ajustes</div><button class="rv-ib" id="rv-sheet-x">✕</button></div><div class="rv-body"><div class="rv-page on">'
     + '<div class="rv-sec"><h3>🎯 Ganchos que funcionan</h3><div id="rv-hooklab"></div></div>'
@@ -3345,10 +3345,10 @@ function footer() {
   var prev = $('#rv-prev'), next = $('#rv-next'), n = UI.step;
   $('#rv-foot').style.display = n === 4 && S.busy ? 'none' : 'flex';
   prev.style.display = n === 1 ? 'none' : 'block';
-  var cb = $('#rv-cloud'); if (cb) cb.style.display = n === 3 && !NUBE.busy ? 'block' : 'none';
+  var cb = $('#rv-cloud'); var enNube = n === 3 && !NUBE.busy; if (cb) cb.style.display = enNube ? 'block' : 'none'; // la nube es lo normal; en el celular, solo si lo eliges
   if (n === 1) { next.textContent = 'Siguiente'; next.disabled = !S.clips.length; }
   else if (n === 2) { next.textContent = 'Siguiente'; next.disabled = false; prev.textContent = 'Atrás'; }
-  else if (n === 3) { next.textContent = S.versions > 1 ? 'Crear ' + S.versions + ' aquí ⚡' : 'Crear aquí ⚡'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
+  else if (n === 3) { next.textContent = enNube ? '☁️ Crear en la nube' : S.versions > 1 ? 'Crear ' + S.versions + ' aquí' : 'Crear aquí'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
   else { prev.textContent = 'Nuevo tatuaje'; next.textContent = 'Otra versión'; next.disabled = false; }
 }
 function wire() {
@@ -3365,10 +3365,10 @@ function wire() {
   $('#rv-next').onclick = function () {
     if (UI.step === 1) { if (!S.clips.length) return toast('Sube al menos un video o foto'); return go(2); }
     if (UI.step === 2) return go(3);
-    if (UI.step === 3) return createAll();
+    if (UI.step === 3) return NUBE.busy ? createAll() : NUBE.send();
     if (UI.step === 4) return go(2);
   };
-  $('#rv-cloud').onclick = function () { NUBE.send(); };
+  $('#rv-cloud').onclick = function () { createAll(); };
   $('#rv-gear').onclick = function () { fillSettings(); $('#rv-sheet').classList.add('on'); };
   $('#rv-sheet-x').onclick = function () { $('#rv-sheet').classList.remove('on'); };
   $('#rv-file').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
@@ -4032,6 +4032,7 @@ var NUBE = (function () {
   function stLabel(j) {
     var s = j.srv || {};
     if (s.status === 'listo') return '✅ Listo · ' + new Date(s.doneAt || j.at).toLocaleString('es-MX', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    if (s.status === 'subiendo' || (j.bg && !/^(editando|error|listo)$/.test(s.status || ''))) return '⬆ Subiendo solo' + (s.of ? ': ' + s.got + ' de ' + s.of + ' partes' : '') + '. Puedes cerrar la app';
     if (s.status === 'editando') return '🎬 El servidor lo está armando… (unos minutos)';
     if (s.status === 'error') return '⚠ ' + (s.err || 'No se pudo armar');
     return '⏳ En fila: empieza en unos minutos (te aviso)';
@@ -4039,7 +4040,7 @@ var NUBE = (function () {
   function draw() {
     var html = '';
     if (up) html += '<div class="rv-nube"><h4>☁️ Subiendo a la nube</h4><div class="rv-p" style="margin:0" id="rv-nup-t">' + esc(up.msg || '') + '</div><div class="rv-nbar"><i id="rv-nup-b" style="width:' + Math.round((up.p || 0) * 100) + '%"></i></div>'
-      + '<div class="rv-hint" style="margin-top:8px">Puedes salir de la app o bloquear el celular: si Android pausa la subida, sigue sola desde donde se quedó al volver.</div></div>';
+      + '<div class="rv-hint" style="margin-top:8px">Espera un momento: en cuanto quede preparada podrás cerrar la app o bloquear el celular.</div></div>';
     if (jobs.length) html += '<div class="rv-nube"><h4>☁️ Tus reels en la nube<button data-nr="1">↻</button></h4>' + jobs.slice(0, 8).map(function (j) {
       var s = j.srv || {}, m = (s.media || [])[0] || {};
       return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + (s.status === 'error' ? '⚠' : '☁️') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
@@ -4090,11 +4091,11 @@ var NUBE = (function () {
     up = { p: 0, msg: 'Preparando…' }; footer(); go(1);
     try {
       var au = await audioFile(snap);
-      await X.cloudReel({ files: S.clips.map(function (c) { return c.file; }), audio: au, snap: snap, title: title.slice(0, 60),
+      var job = await X.cloudReel({ files: S.clips.map(function (c) { return c.file; }), audio: au, snap: snap, title: title.slice(0, 60),
         onp: function (p, msg) { up.p = p; up.msg = msg || ('Subiendo ' + Math.floor(p * 100) + '%'); var t = $('#rv-nup-t'), b = $('#rv-nup-b'); if (t) t.textContent = up.msg; if (b) b.style.width = Math.round(p * 100) + '%'; } });
-      up = null; toast('☁️ Listo: el servidor lo arma y te aviso cuando puedas bajarlo');
+      up = null; toast(job && job.bg ? '☁️ Ya puedes cerrar la app o bloquear el celular. Te aviso cuando esté listo' : '☁️ Listo: el servidor lo arma y te aviso cuando puedas bajarlo');
       try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
-      if (document.hidden) notify('☁️ Clips subidos', 'El servidor ya está armando tu reel. Te aviso cuando esté listo.');
+      if (document.hidden && !(job && job.bg)) notify('☁️ Clips subidos', 'El servidor ya está armando tu reel. Te aviso cuando esté listo.');
       resetAll(); await list(true);
     } catch (e) { up = null; draw(); toast('⚠ ' + e.message); }
     footer();

@@ -8,7 +8,7 @@ Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la vo
 1. **Material:** sube los clips del tatuaje y la foto final (se ordenan solos). Opcional: escribe o dicta qué tatuaje es.
 2. **Estilo:** «Automático» o uno de los 8 formatos. **Copiar un viral:** guarda el video que te gustó y súbelo; la app copia sus cortes, su ritmo y su audio.
 3. **Música y voz:** audio en tendencia (lo pones al publicar), audio del viral, tu canción o música INKBOT. Voz narrando: automático / sí / no.
-4. **Crear:** sale el MP4 1080×1920 con caption, hashtags, día para publicar y qué audio ponerle. «Compartir» lo manda directo a Instagram o TikTok.
+4. **Crear en la nube (lo normal):** los clips se suben solos aunque cierres la app o bloquees el celular (Chrome); el servidor arma el reel y te avisa. «Crear aquí» lo hace en el celular, con la pantalla encendida. Sale el MP4 1080×1920 con caption, hashtags, día para publicar y qué audio ponerle. «Compartir» lo manda directo a Instagram o TikTok.
 
 ## Look de la edición (nuevo)
 En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Automático», según tu tatuaje y lo que te ha gustado; no repite el de los últimos 2 reels):

@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v61';
+const CACHE = 'inkbot-v62';
 const ASSETS = [
   './',
   './index.html',
@@ -131,3 +131,15 @@ function manifestConIcono(req) {
       }))
     );
 }
+
+// ☁️ Reels en la nube: Chrome sube los clips con la app cerrada y aquí avisa cómo terminó
+function avisoSubida(e, title, body) {
+  e.waitUntil((e.updateUI ? e.updateUI({ title: title }).catch(() => {}) : Promise.resolve()).then(() => self.registration.showNotification(title, { body: body, tag: 'inkbot-nube', icon: 'icon-192.png', data: { url: './#/nube' } }).catch(() => {})));
+}
+self.addEventListener('backgroundfetchsuccess', (e) => avisoSubida(e, 'Clips subidos', 'El servidor arma tu reel. Te aviso cuando esté listo.'));
+self.addEventListener('backgroundfetchfail', (e) => avisoSubida(e, 'No terminaron de subir tus clips', 'Abre Crear reel y vuelve a mandarlo.'));
+self.addEventListener('backgroundfetchclick', (e) => e.waitUntil(self.clients.openWindow('./#/nube')));
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => { const w = ws.find((x) => x.url.includes('/InkBot/')); return w ? w.focus().then((c) => c.navigate(url)).catch(() => {}) : self.clients.openWindow(url); }));
+});
