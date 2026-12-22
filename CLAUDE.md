@@ -1,0 +1,48 @@
+# InkBot · reglas para Claude
+
+Lee este archivo antes de tocar nada. Si lo que él pide choca con una regla, dilo en una línea y espera su confirmación; si confirma, actualiza la regla aquí.
+
+App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilación). No se vende.
+
+## Cómo trabajar (ahorro de límite)
+- Responde siempre en español, corto y claro. No repitas estas reglas ni expliques cada paso.
+- Lee solo lo que toca el cambio: usa el mapa de abajo y busca con grep antes de abrir archivos. Los archivos grandes se leen por tramos, nunca completos.
+- No abras `vendor/`, imágenes, modelos, `node_modules/` ni JSON de datos.
+- Haz solo lo que se pidió. No muevas, rediseñes ni «mejores» otra cosa; si ves una falla aparte, avísala en una línea.
+- Arregla la causa, prueba lo que cambiaste y di con franqueza lo que no pudiste probar. No digas que algo funciona sin comprobarlo.
+- Un cambio que se ve se revisa en celular y en PC.
+
+## Reglas para todos los proyectos
+- Nunca se pierden datos del usuario: nada de borrar, renombrar o migrar claves, colecciones o historial sin respaldo y sin que él lo apruebe.
+- Este repositorio es PÚBLICO: ni llaves, ni correos, ni datos de personas en el código, en los registros o en los commits.
+- La IA por defecto es gratis, sin cuentas ni ventanas; la IA propia del usuario solo se usa si él la configura, y si falla se regresa a la gratis.
+- No inventar datos, resultados ni cifras. Lo simulado se marca como simulado.
+- Rediseñar = identidad visual nueva y completa, sin tocar funciones. Si no pide rediseño, se respeta el aspecto actual.
+
+## Publicación
+- Los cambios van directo a `main` (es la app que usa en el celular). Al cambiar archivos, sube `CACHE` en `sw.js`.
+- Se usa casi siempre en el celular: diseño móvil primero; en PC también debe verse bien.
+
+## Diseño
+- Tatuaje tradicional modernizado, negro y rojo, minimalista, como app nativa. Nada espacial ni liquid glass de Vortex. Menús por pasos, pocas opciones y sin repetir.
+- Cada sección con su color. Generador de Stencil: morado. Taller de Éxito: naranja.
+- Logo por defecto: el gato samurái. No cambiar el nombre de la app ni los 4 botones del menú principal.
+
+## Contenido
+- Datos reales sobre tatuaje, que enganchen. Sin mostrar «Fuente» y sin inventar.
+- El contenido trata de verdad del tema pedido. Japonés solo si él lo pide; si no, temas variados. No repetir temas.
+- 2 versiones por tema, ni más ni menos. No se agregan fotos de sus tatuajes en Historias ni en Diccionario.
+- En público se usa @v.sobrontt. Nunca apodos familiares.
+
+## Stencil
+- Fiel a la imagen: no quitar, mover ni inventar nada. «Línea» = lineart limpio y continuo. «Sombra» = puntillismo negro puro sobre blanco, sin grises.
+- Flujo: subir → luz y contraste → Línea o Sombra, cada uno con sus propios ajustes. Los stencils se guardan en su cuenta.
+
+## Reels
+- Los edita la IA: virales, fluidos, sin saturar de efectos, con un inicio que atrape y sin voz robótica.
+- Lo pesado va en la nube o en segundo plano: que no tenga que esperar con el celular desbloqueado.
+- `reels.js` es el único motor de video: también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). No crear otro ni romper esa entrada.
+
+## Mapa
+- `index.html` (≈560 KB: Historias, Diccionario, Estudio, menú; solo grep) · `reels.js` (≈384 KB; guía en `REELS.md`) · `stencil.js` y `stencil-worker.js` · `exito-taller.js` (Taller de Éxito) · `brain.js` (conexión con Neural Brain) · `ESTUDIO.md`
+- No leer `voz/` ni `vendor/`.
