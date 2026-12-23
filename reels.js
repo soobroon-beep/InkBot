@@ -826,8 +826,8 @@ function visionSummary() {
    cada clip da varias tomas (abierta y acercamiento), las fotos se mueven y se ven también de cerca. */
 var STORY_TOOLS = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'rayos', 'particulas', 'contador', 'pregunta', 'titulo', 'velocidad'];
 var STORY_PICK = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'contador', 'pregunta', 'titulo']; // las que elige la IA (partículas y rayos distraen del tatuaje: solo si las pides)
-var CLICHE = /te atrever[ií]as|nadie (vio|esperaba|te cuenta)|mira c[oó]mo qued|as[ií] qued[oó]|espera (al|hasta el) final|no vas a creer/i;
-var RELLENO = /mantener la esencia|cada detalle cuenta|cobra(r)? vida|habla por s[ií] sol|transformaci[oó]n|obra de arte|arte en (la|tu) piel|de otro nivel|incre[ií]ble|espectacular|con (mucha )?pasi[oó]n|cada trazo cuenta|un resultado [uú]nico/i;
+var CLICHE = /te atrev|nadie (vio|esperaba|te cuenta)|mira c[oó]mo qued|as[ií] qued[oó]|espera (al|hasta el) final|no vas a creer|listo para/i;
+var RELLENO = /esencia|cada detalle cuenta|cobra(r)? vida|habla por s[ií] sol|transforma(ci[oó]n|r tu)|obra de arte|una sola obra|arte en (la|tu) piel|de otro nivel|incre[ií]ble|espectacular|(con|pura) pasi[oó]n|cada trazo|[uú]nic[oa] e irrepetible|pieza [uú]nica|resultado [uú]nico|poderos[oa]|simbolis?mo|simboliza|marca(n|ban) su historia|renac/i;
 var CELLS = []; // cuadros numerados del material: {n, ci, t, cv}
 function visCells(clips) {
   var cells = [], n = 0;
@@ -839,36 +839,12 @@ function storySeconds(want) {
   var av = S.clips.reduce(function (a, c) { return a + (c.kind === 'image' ? 8 : clamp((c.dur || 4) * 1.8, 7, 26)); }, 0) + 4;
   return Math.round(clamp(Math.min(want || 50, av), 20, 90));
 }
-function storyMaterial() {
-  var V2 = S.vision, by = {}; if (V2) V2.cells.forEach(function (x) { by[x.n] = x; });
-  return S.clips.map(function (c, ci) {
-    var mine = CELLS.filter(function (x) { return x.ci === ci; });
-    return (c.kind === 'image' ? 'FOTO ' : 'VIDEO ') + (ci + 1) + (c.kind === 'video' ? ' (' + Math.round(c.dur || 0) + ' s)' : '') + (c.note ? ' · él dice que es: «' + c.note + '»' : '') + (c.visSum ? ' · se ve: ' + c.visSum : '') + '\n'
-      + mine.map(function (x) { var v = by[x.n]; return '   cuadro ' + x.n + (c.kind === 'video' ? ' (seg. ' + x.t.toFixed(1) + ')' : '') + (v && v.tag ? ': ' + (MOMENTS[v.tag] || v.tag).toLowerCase() + (v.que ? ' — ' + v.que : '') + ' [calidad ' + v.q + ', wow ' + v.wow + ']' : ''); }).join('\n');
-  }).join('\n');
-}
 function storyJSON(p, o) {
   if (typeof window.__AIJSON === 'function') return window.__AIJSON(p, o || {}).then(function (r) { if (!r || r.err) throw new Error((r && r.err) || 'La IA no respondió'); return r.data; });
   var I = ai(); if (!I) return Promise.reject(new Error('Sin IA de textos'));
   return I.json(p, { maxTokens: 3000, temperature: (o && o.temperature) || .8, verify: false });
 }
 var words_ = function (t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; };
-function storyRules(secs) {
-  var W = Math.round(secs * 2.25);
-  return 'CÓMO ES UNA BUENA HISTORIA (obligatorio):\n'
-    + '- Una sola idea central con principio, tensión y final. Que se entienda POR QUÉ existe este tatuaje y qué cambió. Prohibido juntar frases sueltas.\n'
-    + '- Orden sugerido: 1) gancho que abre una pregunta · 2) la situación de antes (quién, qué tenía, qué quería) · 3) el problema o el reto · 4) la decisión y el plan (diseño, stencil) · 5) el proceso, explicando UNA cosa que la gente no sabe de lo que se está viendo · 6) el momento difícil o el detalle clave · 7) el resultado y qué significó · 8) cierre con una pregunta concreta y la invitación a agendar por mensaje. Omite lo que no tenga material.\n'
-    + '- Cada frase empuja a la siguiente (causa → consecuencia: «por eso», «pero», «entonces», «el problema era»). La pregunta del gancho se responde hasta el final.\n'
-    + '- Lo que se dice va con lo que se ve: en cada escena elige los cuadros que MUESTRAN esa frase. No describas lo obvio; explica lo que la imagen no dice sola.\n'
-    + '- NO INVENTES datos del cliente, horas, sesiones, fechas ni motivos. Solo usa lo que él contó y lo que se ve. Si no contó la historia, haz la historia del RETO técnico y del diseño.\n'
-    + '- Cada escena dice algo CONCRETO de este tatuaje. Prohibidas las frases que sirven para cualquier video: «mantener la esencia», «cada detalle cuenta», «cobra vida», «el resultado habla por sí solo», «transformación», «con pasión».\n'
-    + '- EJEMPLO DEL NIVEL QUE SE ESPERA (es otro tatuaje: NO copies sus datos ni sus frases): «Este dragón casi no se hace.» «Él lo quería igualito al de una foto.» «El problema: ese dragón estaba en una espalda, y aquí es un brazo.» «Si lo copias tal cual, la cara queda escondida.» «Entonces lo volví a dibujar enredado, para que la cabeza caiga al frente.» «Fíjate en la línea: sigue el músculo.» «Por eso, cuando mueve el brazo, parece que el dragón respira.» «Lo más tardado no fue la cara, fueron las escamas del lomo.» «Al final no se llevó el de la foto. Se llevó el suyo.»\n'
-    + '- Es la voz del tatuador hablándole a un amigo: español de México, primera persona, frases de 5 a 13 palabras, palabras sencillas. Cero comercial («increíble», «espectacular», «único», «de otro nivel»). Sin decir su nombre. Sin precios, fechas ni direcciones.\n'
-    + 'DURACIÓN: el reel dura unos ' + secs + ' segundos. La suma de todas las «voz» debe tener entre ' + Math.round(W * .88) + ' y ' + Math.round(W * 1.08) + ' palabras (cuéntalas). De ' + clamp(Math.round(secs / 7), 4, 9) + ' a ' + clamp(Math.round(secs / 5), 5, 11) + ' escenas.\n'
-    + 'IMÁGENES: usa TODOS los videos y TODAS las fotos al menos una vez (salvo los borrosos), respeta en general el orden en que los subió y guarda el resultado terminado para las últimas escenas (en el gancho puedes usar un cuadro muy llamativo). De 1 a 4 cuadros por escena, los de mejor calidad.\n'
-    + 'TEXTO EN PANTALLA por escena: 2 a 5 palabras que resuman o contrasten (no repitas la voz), o "" si no hace falta.\n'
-    + 'RITMO por escena: "lento" (emoción, detalle, resultado), "normal" o "rapido" (proceso). EFECTO por escena: "acercar", "alejar", "golpe" (para el dato fuerte), "destello" (para revelar) o "".\n';
-}
 // guion por escenas → plan que entiende el editor
 function cleanStory(j) {
   var V2 = S.vision, by = {}; if (V2) V2.cells.forEach(function (x) { by[x.n] = x; });
@@ -896,50 +872,111 @@ function cleanStory(j) {
   sc[last].fin = true; for (var k = last - 1; k >= 0; k--) if (!sc[k].fin || k < sc.length * .5) { while (k >= 0) sc[k--].fin = false; break; }
   return sc;
 }
+/* La ESTRUCTURA la pone el editor (qué parte de la historia va, con qué tomas y cuánto dura); la IA solo escribe qué se dice en cada parte.
+   Así el resultado nunca se enseña a media historia, no se repiten tomas y cada frase tiene un propósito. */
+var STAGE_OF = { antes: 'antes', diseno: 'plan', plantilla: 'sten', preparacion: 'proc', linea: 'proc', sombra: 'proc', color: 'proc', detalle: 'proc', limpieza: 'proc', resultado: 'fin', reaccion: 'fin' };
+function storyBeats(secs) {
+  var by = {}, V2 = S.vision; if (V2) V2.cells.forEach(function (x) { by[x.n] = x; });
+  var nC = S.clips.length, st = { antes: [], plan: [], sten: [], proc: [], fin: [], otro: [] };
+  CELLS.forEach(function (x) {
+    var v = by[x.n], tag = v && v.tag; if (tag === 'borroso' || tag === 'nada' || (v && v.q <= 3)) return;
+    if ((tag === 'estudio' || tag === 'cliente' || tag === 'limpieza') && v.wow < 5 && CELLS.length > 12) return;
+    // sin visión: el primer archivo es el inicio, el último el resultado
+    var s = STAGE_OF[tag] || (tag ? 'otro' : nC > 1 && x.ci === nC - 1 ? 'fin' : x.ci === 0 && nC > 2 ? 'antes' : 'proc'); st[s].push(x);
+  });
+  if (!st.fin.length) { var lc = CELLS.filter(function (x) { return x.ci === nC - 1; }); st.fin = lc.slice(-4); Object.keys(st).forEach(function (k) { if (k !== 'fin') st[k] = st[k].filter(function (x) { return st.fin.indexOf(x) < 0; }); }); }
+  // cuánto tiempo aguanta cada etapa sin repetirse
+  var cap = {}; Object.keys(st).forEach(function (k) { var per = {}; cap[k] = st[k].reduce(function (a, x) { var c = S.clips[x.ci]; if (c.kind === 'image') return a + 11; var n = CELLS.filter(function (y) { return y.ci === x.ci; }).length; return a + (c.dur || 4) / n * 1.3; }, 0); });
+  var told = !!S.about, procs = Math.min(3, Math.round(cap.proc / 6));
+  var B = [
+    { id: 'gancho', w: 1, p: 10, de: ['antes', 'plan', 'sten', 'proc', 'otro'], para: 'GANCHO. Una frase corta y rara que plantea el conflicto de la historia y deja una duda. No saludes, no preguntes «¿te atreves?».' },
+    { id: 'antes', w: 1.1, p: 9, de: ['antes', 'otro', 'plan', 'sten', 'proc'], para: told ? 'ANTES. Quién es (sin nombre) y qué tenía o qué venía haciendo. Solo lo que él contó.' : 'EL ENCARGO. Qué se va a hacer y en qué parte del cuerpo, según lo que se ve.' },
+    { id: 'giro', w: 1, p: told ? 8 : 6, de: ['antes', 'plan', 'otro', 'sten', 'proc'], para: told ? 'GIRO. Qué decidió y por qué es un paso grande comparado con lo de antes. Empieza con «hasta que», «pero» o «ahora».' : 'POR QUÉ NO ES FÁCIL. Qué tiene de complicado esta zona o este diseño.' },
+    { id: 'idea', w: 1, p: 7, de: ['plan', 'sten', 'proc'], para: 'LA IDEA. Por qué ESTE diseño resuelve el problema (forma, tamaño, zonas oscuras). Nada de simbolismos inventados.' },
+    { id: 'reto', w: 1.15, p: 8, de: ['sten', 'antes', 'proc', 'plan'], para: 'EL RETO. Explica con palabras de plática UN dato del oficio que la gente no sabe y que hace difícil este trabajo.' },
+    { id: 'stencil', w: 1.1, p: st.sten.length ? 8 : 0, de: ['sten'], para: 'LO QUE SE ESTÁ VIENDO: el stencil. Di qué se decide aquí y qué pasaría si queda mal puesto.' },
+    { id: 'revision', w: .9, p: cap.sten > 14 ? 5 : 0, de: ['sten'], para: 'ANTES DE LA AGUJA. Qué revisas en ese momento y por qué ya no hay vuelta atrás.' },
+    { id: 'proceso1', w: 1, p: procs > 0 ? 7 : 0, de: ['proc'], para: 'EL TRABAJO. Qué se hace en estas tomas y por qué va primero.' },
+    { id: 'proceso2', w: 1, p: procs > 1 ? 6 : 0, de: ['proc'], para: 'EL TRABAJO, sigue. Qué cambia en esta etapa y qué es lo más tardado o delicado.' },
+    { id: 'proceso3', w: .9, p: procs > 2 ? 4 : 0, de: ['proc'], para: 'EL DETALLE. Una cosa pequeña que hace la diferencia.' },
+    { id: 'revela', w: .8, p: 10, de: ['fin'], fin: 1, para: 'EL RESULTADO. Frase corta: qué pasó con lo que había antes. Responde la duda del gancho.' },
+    { id: 'fijate', w: 1, p: 6, de: ['fin'], fin: 1, para: 'FÍJATE EN ESTO. Señala UNA parte concreta del tatuaje terminado que se ve en la toma y qué resuelve.' },
+    { id: 'sentido', w: 1, p: 7, de: ['fin'], fin: 1, para: told ? 'QUÉ SIGNIFICÓ. Cierra la historia de la persona con una idea sencilla que conecte con el principio. Sin poesía.' : 'LA LECCIÓN. Qué se aprende de este trabajo, en una frase sencilla.' },
+    { id: 'cierre', w: 1, p: 10, de: ['fin'], fin: 1, para: 'CIERRE. Una pregunta fácil de contestar sobre ESTA historia y luego invita a mandar mensaje para agendar.' }
+  ].filter(function (b) { return b.p > 0; });
+  var W = secs * 2.4, N = clamp(Math.round(W / 13), 6, B.length);
+  while (B.length > N) { var mi = 0; B.forEach(function (b, i) { if (b.p < B[mi].p) mi = i; }); B.splice(mi, 1); }
+  var tw = B.reduce(function (a, b) { return a + b.w; }, 0);
+  B.forEach(function (b) { b.max = Math.round(W * b.w / tw * 1.2); b.min = Math.max(5, Math.round(W * b.w / tw * .8)); var sec = W * b.w / tw / 2.4; b.st = b.de.filter(function (k) { return st[k].length && cap[k] >= sec * .7; })[0] || b.de.filter(function (k) { return st[k].length; })[0] || Object.keys(st).filter(function (k) { return st[k].length && k !== 'fin'; })[0] || 'fin'; cap[b.st] -= sec; });
+  // las tomas de cada etapa se reparten en orden de tiempo entre las partes que la usan
+  Object.keys(st).forEach(function (k) {
+    var bs = B.filter(function (b) { return b.st === k; }), cs = st[k]; if (!bs.length) return;
+    bs.forEach(function (b, i) { var a = Math.floor(i * cs.length / bs.length), z = Math.max(a + 1, Math.floor((i + 1) * cs.length / bs.length)), part = cs.slice(a, z); if (part.length > 4) part = [0, 1, 2, 3].map(function (q) { return part[Math.round(q * (part.length - 1) / 3)]; }); b.cells = part.map(function (x) { return x.n; }); });
+  });
+  B.forEach(function (b) { b.ve = b.cells.map(function (n) { return by[n] && by[n].que || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join('; ') || ({ antes: 'cómo estaba antes', plan: 'el diseño', sten: 'el stencil sobre la piel', proc: 'el trabajo con la máquina', fin: 'el tatuaje terminado', otro: 'el estudio' })[b.st]; });
+  return B;
+}
+// datos del oficio (ciertos en general) para que la voz EXPLIQUE algo y no adorne
+function craftFacts() {
+  var t = (S.desc + ' ' + S.about + ' ' + (S.vision ? S.vision.cells.map(function (x) { return x.que; }).join(' ') : '')).toLowerCase(), f = [];
+  if (/cover|tapa|cubr|viej/.test(t)) f.push('la tinta vieja no se borra: se tapa con tonos más oscuros o más cargados', 'un color claro no tapa uno oscuro, por eso las sombras y los colores fuertes se ponen justo encima de lo viejo', 'el diseño nuevo casi siempre tiene que ser bastante más grande que lo que tapa', 'primero se ve dónde está cada tatuaje viejo y luego se acomoda el dibujo');
+  f.push('el stencil es la guía: si queda chueco, todo el tatuaje queda chueco', 'el dibujo se acomoda siguiendo la forma del brazo o del músculo, no como se ve en el papel', 'si el stencil no convence, se limpia y se vuelve a poner; después de la aguja ya no se puede', 'primero va la línea y luego sombra y color');
+  return f;
+}
 async function storyPlan(tpl, secs, hook, ctx, step) {
-  var fb = localPlan(tpl, true, hook), recent = history().slice(0, 8).map(function (x) { return x.hook; }).filter(Boolean), ht = nextHookType(), city = (CFG.ciudad || '').split(',')[0];
-  var base = 'TATUADOR: ' + (CFG.handle || '') + ', estilo ' + (CFG.estilo || 'tatuaje') + ', de ' + (CFG.ciudad || 'México') + '.\n'
-    + (S.desc ? 'TATUAJE / PROYECTO: ' + S.desc + '\n' : '') + (S.about ? 'LO QUE ÉL CUENTA (es la base de la historia, respétalo): ' + S.about + '\n' : 'Él no contó la historia: no inventes datos del cliente.\n')
-    + (S.vision && S.vision.desc ? 'LO QUE SE VE EN GENERAL: ' + S.vision.desc + (S.vision.colores ? ' · colores: ' + S.vision.colores : '') + (S.vision.zona ? ' · zona: ' + S.vision.zona : '') + '\n' : '')
-    + 'MATERIAL, en el orden en que lo subió (cuadros numerados):\n' + storyMaterial() + '\n' + (ctx ? ctx + '\n' : '');
-  var p = 'Eres guionista y editor de Reels documentales cortos de tatuaje. Escribe UNA historia completa con este material.\n' + base + '\n' + storyRules(secs)
-    + 'GANCHO: título en pantalla de máximo 8 palabras, específico de esta historia, con la palabra clave entre *asteriscos*. Tipo sugerido: ' + ht + ' (si no queda, usa otro). La primera «voz» dice esa idea con otras palabras y pega fuerte.' + (hook ? ' USA ESTE TÍTULO TAL CUAL: «' + hook + '».' : '') + '\n'
-    + 'Prohibidos por gastados: «Nadie vio cómo quedó», «Nadie esperaba», «Mira cómo quedó», «Así quedó», «Espera al final», «No vas a creer», «¿Te atreverías…?».' + (recent.length ? ' No repitas: ' + recent.join(' | ') : '') + '\n'
-    + 'Ortografía perfecta: acentos, ¿ ¡, mayúsculas.\n'
-    + 'CAPTION: gancho + la historia en 2 o 3 frases + llamado con PALABRA CLAVE para DM + «📍 Tatuador en ' + (CFG.ciudad || '') + '». 12 a 16 hashtags (grandes, de nicho y locales).\n'
-    + 'Responde SOLO JSON: {"idea": "de qué trata la historia en 1 frase", "gancho": "…", "escenas": [{"voz": "lo que se dice", "cuadros": [números], "texto": "", "ritmo": "normal", "efecto": "", "resultado": false}], "cierre": "llamado final, máx 5 palabras", "caption": "…", "hashtags": ["#…"], "dia": "", "hora": "", "audio": "audio en tendencia que le queda", "estilo": "uno de: ' + STYLE_KEYS.join(', ') + '", "herramientas": ["2 a 3 de: ' + STORY_PICK.join(', ') + '"], "ganchos": ["3 títulos alternativos"], "titulo": "nombre del diseño, máx 4 palabras", "horas": 0, "pregunta": "pregunta final corta"}';
-  var j, note = '';
+  var fb = localPlan(tpl, true, hook), recent = history().slice(0, 8).map(function (x) { return x.hook; }).filter(Boolean), ht = nextHookType(), B = storyBeats(secs);
+  var W = B.reduce(function (a, b) { return a + (b.min + b.max) / 2; }, 0);
+  var base = (S.desc ? 'PROYECTO: ' + S.desc + '\n' : '') + (S.about ? 'LO QUE CUENTA EL TATUADOR (es la verdad de la historia; no agregues otros datos de la persona): ' + S.about + '\n' : 'El tatuador no contó nada de la persona: no inventes nada de ella; la historia es el reto del trabajo.\n')
+    + (S.vision && S.vision.desc ? 'QUÉ TATUAJE ES (lo vio la IA): ' + S.vision.desc + '\n' : '') + 'DATOS DEL OFICIO que puedes explicar (usa 2 o 3, con tus palabras): ' + craftFacts().join(' · ') + '\n' + (ctx ? ctx + '\n' : '');
+  var how = 'CÓMO HABLA: es el tatuador platicándole a un amigo. Español de México, primera persona («le dije», «aquí ya», «fíjate»), frases que se dicen de corrido. Cada parte se conecta con la anterior: por eso, pero, entonces, el problema es que. Si lees solo la voz, se entiende la historia completa.\n'
+    + 'PROHIBIDO: frases de anuncio o de póster (transformación, simbolismo, esencia, obra, poderoso, pieza única, cada trazo, vida, color y detalle, marcaban su historia, ¿listo para…?), repetir la misma idea en dos partes, describir lo obvio, inventar o EXAGERAR horas, sesiones, sentimientos («le daba asco», «lloró») o diálogos, precios, fechas y nombres.\n'
+    + 'EJEMPLO DEL NIVEL (otro tatuaje; no copies sus datos): «Este dragón estaba hecho para otra persona.» / «Un cliente me trajo la foto y lo quería igualito, pero en el brazo.» / «El problema es que ese dragón vivía en una espalda, y un brazo es largo y angosto.» / «Si lo copias tal cual, la cara queda escondida por dentro y nadie la ve.» / «Entonces lo volví a dibujar enredado, para que la cabeza cayera justo al frente.» / «Aquí en el stencil se decide todo: si esto queda chueco, el dragón queda chueco para siempre.» / «Ya terminado, no se parece al de la foto. Se parece al que él necesitaba.» / «¿Tú copiarías un tatuaje o lo adaptarías? Cuéntame, y si traes una idea, mándame mensaje.»\n';
+  var list = function (bs) { return bs.map(function (b) { return b.id + ' (' + b.min + ' a ' + b.max + ' palabras) — ' + b.para + ' SE VE: ' + b.ve + '.'; }).join('\n'); };
+  var p = 'Escribe la voz en off de UN Reel que cuenta una historia de tatuaje de principio a fin. El video ya está ordenado en ' + B.length + ' partes; tú escribes qué se dice en cada una.\n' + base + how
+    + 'PARTES (respeta el orden, el propósito y las palabras de cada una; cuéntalas):\n' + list(B) + '\n'
+    + '"texto" de cada parte: 2 a 4 palabras en pantalla que agreguen algo (no repitan la voz), o "".\n'
+    + 'TÍTULO en pantalla ("gancho"): máximo 7 palabras, sin punto final, frase completa que se entienda sola, con el conflicto de ESTA historia (que se note la tensión: lo que había contra lo que quería) y la palabra clave entre *asteriscos*. No es el nombre del trabajo.' + (hook ? ' USA ESTE TAL CUAL: «' + hook + '».' : ' Sin «¿te atreves…?», «mira cómo quedó», «nadie…», «espera al final».') + (recent.length ? ' No repitas: ' + recent.join(' | ') : '') + '\n'
+    + 'CAPTION: la historia en 3 o 4 frases como se cuenta en persona + «Escríbeme [PALABRA CLAVE] por DM» + «📍 Tatuador en ' + (CFG.ciudad || '') + '». 12 a 16 hashtags.\nOrtografía perfecta.\n'
+    + 'Responde SOLO JSON: {"idea": "la historia en 1 frase: quién, qué problema, cómo se resolvió", "gancho": "…", "ganchos": ["3 opciones más"], "voces": [{"id": "gancho", "voz": "la frase completa que se dice", "texto": ""}, …una por cada parte], "cierre": "llamado final, máx 5 palabras", "caption": "…", "hashtags": ["#…"], "dia": "", "hora": "", "audio": "audio en tendencia que le queda", "estilo": "uno de: ' + STYLE_KEYS.join(', ') + '", "herramientas": ["1 o 2 de: ' + STORY_PICK.join(', ') + '"], "titulo": "nombre del diseño, máx 4 palabras", "horas": 0, "pregunta": ""}';
+  var note = '', voz = {}, txt = {};
+  var isId = function (x) { x = String(x || '').trim().toLowerCase().replace(/[.:]$/, ''); return B.some(function (b) { return b.id === x; }) ? x : ''; };
+  var take = function (j) {
+    var L = Array.isArray(j.voces) ? j.voces : j.voces && typeof j.voces === 'object' ? Object.keys(j.voces).map(function (k) { var v = j.voces[k]; return typeof v === 'string' ? { id: k, voz: v } : Object.assign({ id: k }, v); }) : [];
+    L.forEach(function (x) {
+      if (!x) return; var id = isId(x.id) || isId(x.parte) || isId(x.voz), v = String(x.voz || '').trim(), t = String(x.texto || '').trim();
+      if (isId(v) || (words_(v) < 4 && words_(t) > 5)) { v = t; t = ''; } // a veces la IA pone la frase en el campo equivocado
+      if (!id || words_(v) < 3) return; voz[id] = v; txt[id] = words_(t) <= 5 ? t : '';
+    });
+  };
+  var guion = function () { return B.map(function (b) { return b.id + ': ' + (voz[b.id] || '(falta)'); }).join('\n'); };
   try {
-    j = await withTimeout(storyJSON(p, { temperature: .8 }), 260000, 'La IA tardó demasiado');
-    if (!Array.isArray(j.escenas) || j.escenas.length < 3) throw new Error('El guion salió incompleto');
-    var n = j.escenas.reduce(function (a, x) { return a + words_(x.voz); }, 0), W = secs * 2.25;
+    var j = await withTimeout(storyJSON(p, { temperature: .7 }), 260000, 'La IA tardó demasiado'); take(j);
+    if (Object.keys(voz).length < B.length * .6) throw new Error('El guion salió incompleto');
+    // editor exigente: marca parte por parte lo que falla y lo reescribe
     step && step('Revisando que la historia tenga sentido…');
     try {
-      var r = await withTimeout(storyJSON('Eres un editor de historias muy exigente. Revisa este guion de Reel de tatuaje y devuélvelo MEJORADO.\n' + base + '\n' + storyRules(secs)
-        + 'REVISA: ¿se entiende la historia sin ver el video? ¿cada frase lleva a la siguiente? ¿hay un porqué y un final? ¿alguna frase es relleno, comercial o la podría decir cualquiera? ¿algo está inventado? ¿los cuadros muestran lo que se dice? Hoy tiene ' + n + ' palabras de voz' + (n < W * .85 ? ' y le FALTAN: agrega desarrollo de verdad (el porqué, el reto, qué se está viendo), no adornos' : n > W * 1.15 ? ' y le SOBRAN: recorta' : '') + '. Corrige ortografía.' + (hook ? ' NO cambies el gancho.' : '') + '\nGUION: ' + JSON.stringify({ gancho: j.gancho, escenas: j.escenas })
-        + '\nResponde SOLO JSON: {"nota_original": 1-10, "problema": "qué fallaba en 1 frase", "gancho": "…", "escenas": [mismas claves: voz, cuadros, texto, ritmo, efecto, resultado]}', { temperature: .4 }), 260000, 'La revisión tardó');
-      if (Array.isArray(r.escenas) && r.escenas.length >= 3 && r.escenas.reduce(function (a, x) { return a + words_(x.voz); }, 0) >= Math.min(n, W) * .8) { j.escenas = r.escenas; if (!hook && r.gancho && words_(r.gancho) <= 10) j.gancho = r.gancho; }
-      note = (+r.nota_original || '?') + '/10 · ' + String(r.problema || '').slice(0, 160);
+      var r = await withTimeout(storyJSON('Eres el editor más exigente de historias habladas. Te paso el guion de un Reel de tatuaje. Reescribe SOLO las partes que fallan.\n' + base + how + 'PROPÓSITO DE CADA PARTE:\n' + list(B) + '\nGUION ACTUAL (título: «' + (hook || j.gancho) + '»):\n' + guion() + '\nPREGÚNTATE en cada parte: ¿cumple su propósito? ¿se conecta con la anterior? ¿la diría una persona platicando? ¿es concreta de ESTE tatuaje o serviría para cualquiera? ¿repite algo ya dicho? ¿tiene las palabras pedidas?\nResponde SOLO JSON: {"nota": 1-10, "problema": "lo peor del guion en 1 frase", "gancho": "título mejorado o el mismo", "voces": [{"id": "nombre de la parte", "voz": "la frase completa que se dice", "texto": "2 a 4 palabras o vacío"}]}', { temperature: .5 }), 260000, 'La revisión tardó');
+      take(r); if (!hook && r.gancho && words_(r.gancho) <= 8 && !CLICHE.test(r.gancho)) j.gancho = r.gancho; note = (+r.nota || '?') + '/10 · ' + String(r.problema || '').slice(0, 160);
     } catch (e) { note = 'sin revisión: ' + e.message; }
-    // exigencias que la IA a veces ignora: largo suficiente, sin relleno y sin ganchos gastados. Se le regresa hasta 2 veces con lo exacto que falta
-    var alts = [].concat(j.ganchos || []).map(String);
+    // lo que se puede medir se exige: partes que faltan, cortas, gastadas o repetidas se regresan (hasta 2 veces)
     for (var fx = 0; fx < 2; fx++) {
-      var nw = j.escenas.reduce(function (a, x) { return a + words_(x.voz); }, 0), bad = j.escenas.map(function (x) { return x.voz; }).filter(function (v) { return RELLENO.test(v); }), hk = !hook && CLICHE.test(j.gancho), op = CLICHE.test((j.escenas[0] || {}).voz || ''), ask = [];
-      if (nw < W * .88) ask.push('Tiene ' + nw + ' palabras y necesita ' + Math.round(W) + ': FALTAN ' + Math.round(W - nw) + '. Agrega de ' + Math.max(1, Math.round((W - nw) / 14)) + ' a ' + Math.max(2, Math.round((W - nw) / 9)) + ' escenas NUEVAS en medio que desarrollen la historia (qué quería, por qué era difícil, cómo se decidió, qué está pasando en la toma y por qué se hace así). No alargues frases.');
-      if (bad.length) ask.push('Cambia estas frases vacías por algo concreto de lo que se ve o de lo que él contó: ' + bad.map(function (x) { return '«' + x + '»'; }).join(' '));
-      if (hk || op) ask.push('El gancho «' + (hk ? j.gancho : j.escenas[0].voz) + '» está gastadísimo: escribe otro (título y primera voz) con el conflicto de ESTA historia. Nada de «¿Te atreverías…?».');
-      if (!ask.length) break;
-      step && step('Desarrollando más la historia…');
-      try {
-        var q = await withTimeout(storyJSON('Corrige este guion de Reel de tatuaje. Conserva lo bueno y devuélvelo COMPLETO.\n' + base + '\n' + storyRules(secs) + 'QUÉ CORREGIR (obligatorio):\n- ' + ask.join('\n- ') + '\nGUION: ' + JSON.stringify({ gancho: j.gancho, escenas: j.escenas }) + '\nResponde SOLO JSON: {"gancho": "…", "escenas": [mismas claves: voz, cuadros, texto, ritmo, efecto, resultado]}', { temperature: .6 }), 260000, 'La corrección tardó');
-        if (Array.isArray(q.escenas) && q.escenas.length >= 3 && q.escenas.reduce(function (a, x) { return a + words_(x.voz); }, 0) >= nw * .95) { j.escenas = q.escenas; if (!hook && q.gancho && !CLICHE.test(q.gancho)) j.gancho = q.gancho; }
-      } catch (e) { break; }
+      var seen = {}, bad = [];
+      B.forEach(function (b) {
+        var v = voz[b.id] || '', n = words_(v), m = v.match(RELLENO) || v.match(CLICHE), key = v.toLowerCase().replace(/[^a-záéíóúñ ]/g, '').split(' ').filter(function (x) { return x.length > 5; }), rep = key.filter(function (x) { return seen[x] > 1; });
+        key.forEach(function (x) { seen[x] = (seen[x] || 0) + 1; });
+        if (!v) bad.push([b, 'falta escribirla']); else if (n < b.min * .8) bad.push([b, 'tiene ' + n + ' palabras y necesita de ' + b.min + ' a ' + b.max + ': explica más']); else if (n > b.max * 1.5) bad.push([b, 'está muy larga: máximo ' + b.max + ' palabras']); else if (m) bad.push([b, 'usa «' + m[0] + '», que es frase de anuncio']); else if (rep.length > 1) bad.push([b, 'repite lo ya dicho (' + rep.slice(0, 3).join(', ') + ')']);
+      });
+      var hk = !hook && (CLICHE.test(j.gancho) || words_(j.gancho) < 3 || words_(j.gancho) > 9);
+      if (!bad.length && !hk) break;
+      step && step('Puliendo la historia…');
+      try { var q = await withTimeout(storyJSON('Corrige este guion hablado de un Reel de tatuaje.\n' + base + how + 'GUION COMPLETO:\n' + guion() + '\nREESCRIBE SOLO ESTAS PARTES (que sigan conectando con las demás):\n' + bad.map(function (x) { return '- ' + x[0].id + ' (' + x[0].min + ' a ' + x[0].max + ' palabras): ' + x[1] + '. Propósito: ' + x[0].para + ' SE VE: ' + x[0].ve; }).join('\n') + (hk ? '\n- TÍTULO: «' + j.gancho + '» está gastado; escribe otro de máximo 7 palabras con el conflicto de esta historia.' : '') + '\nResponde SOLO JSON: {"gancho": "…", "voces": [{"id": "nombre de la parte", "voz": "la frase completa que se dice", "texto": "2 a 4 palabras o vacío"}]}', { temperature: .6 }), 260000, 'La corrección tardó'); take(q); if (!hook && q.gancho && !CLICHE.test(q.gancho) && words_(q.gancho) <= 8) j.gancho = q.gancho; } catch (e) { break; }
     }
-    if (!hook && CLICHE.test(j.gancho)) j.gancho = alts.filter(function (x) { return x && !CLICHE.test(x); })[0] || (S.desc ? 'La historia de *' + S.desc.split(/\s+/).slice(0, 5).join(' ') + '*' : fb.hook);
-    var sc = cleanStory(j), tags = (Array.isArray(j.hashtags) ? j.hashtags : String(j.hashtags || '').split(/[\s,]+/)).map(function (x) { x = String(x).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x ? (x[0] === '#' ? x : '#' + x) : ''; }).filter(Boolean).slice(0, 18);
+    if (!hook && CLICHE.test(j.gancho)) j.gancho = [].concat(j.ganchos || []).map(String).filter(function (x) { return x && !CLICHE.test(x); })[0] || (S.desc ? S.desc.split(/\s+/).slice(0, 7).join(' ') : fb.hook);
+    var sc = cleanStory({ escenas: B.filter(function (b) { return voz[b.id]; }).map(function (b) { return { voz: voz[b.id], cuadros: b.cells, texto: b.id === 'gancho' ? '' : txt[b.id], ritmo: /^proceso/.test(b.id) ? 'rapido' : /revela|fijate|sentido/.test(b.id) ? 'lento' : 'normal', efecto: b.id === 'revela' ? 'destello' : b.id === 'fijate' ? 'acercar' : b.id === 'reto' || b.id === 'giro' ? 'golpe' : '', resultado: !!b.fin }; }) });
+    var tags = (Array.isArray(j.hashtags) ? j.hashtags : String(j.hashtags || '').split(/[\s,]+/)).map(function (x) { x = String(x).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x ? (x[0] === '#' ? x : '#' + x) : ''; }).filter(Boolean).slice(0, 18);
     var clean = function (t) { return String(t || '').replace(/\bpayi\b/gi, 'Víctor').replace(/\$\s?\d[\d,.]*/g, '').trim(); };
-    return { story: true, secs: secs, idea: clean(j.idea).slice(0, 220), review: note, scenes: sc, hook: hook || clean(j.gancho) || fb.hook, lines: sc.map(function (s) { return s.texto; }).filter(Boolean), narration: sc.map(function (s) { return s.voz; }).join(' '), question: clean(j.pregunta) || fb.question, caption: clean(j.caption) || fb.caption, hashtags: tags.length ? tags : fb.hashtags,
-      day: String(j.dia || '') || fb.day, time: String(j.hora || '') || fb.time, audioTip: String(j.audio || '') || fb.audioTip, endText: clean(j.cierre) || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', tools: cleanTools(j.herramientas).filter(function (k) { return STORY_PICK.indexOf(k) >= 0; }).slice(0, 3), hookType: ht, hours: +j.horas || 0, title: clean(j.titulo), ai: true };
+    return { story: true, secs: secs, idea: clean(j.idea).slice(0, 220), review: note, scenes: sc, hook: hook || clean(j.gancho).replace(/\.$/, '') || fb.hook, lines: sc.map(function (s) { return s.texto; }).filter(Boolean), narration: sc.map(function (s) { return s.voz; }).join(' '), question: clean(j.pregunta) || fb.question, caption: clean(j.caption) || fb.caption, hashtags: tags.length ? tags : fb.hashtags,
+      day: String(j.dia || '') || fb.day, time: String(j.hora || '') || fb.time, audioTip: String(j.audio || '') || fb.audioTip, endText: clean(j.cierre) || fb.endText, style: STYLES[String(j.estilo || '').toLowerCase()] ? String(j.estilo).toLowerCase() : '', tools: cleanTools(j.herramientas).filter(function (k) { return STORY_PICK.indexOf(k) >= 0; }).slice(0, 2), hookType: ht, hours: 0, title: clean(j.titulo), ai: true };
   } catch (e) { var L = localStory(fb, hook); L.aiError = e.message; return L; }
 }
 // sin IA de textos no se detiene: historia sencilla con lo que él contó y con lo que se ve en cada clip
@@ -4354,5 +4391,5 @@ R.cloud = NUBE;
 R.open = function () { build(); root.classList.add('show'); if (!S.busy && UI.step === 4 && !S.results.length) go(1); document.body.style.overflow = 'hidden'; NUBE.list(); };
 R.hide = function () { if (root) root.classList.remove('show'); document.body.style.overflow = ''; };
 // Para pruebas automáticas
-R._t = { addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, storyPlan: storyPlan, useVision: function (v) { visCells(S.clips); v.key = S.clips.map(visSig).join('#'); applyVision(S.clips, v); S.vision = v; }, storyShots: storyShots, visCells: visCells, cleanStory: cleanStory, cells: function () { return CELLS; }, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, createAll: createAll, IDB: IDB, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords, alignWhole: alignWhole, refineWords: refineWords, tightenScript: tightenScript };
+R._t = { addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, storyPlan: storyPlan, storyBeats: storyBeats, useVision: function (v) { visCells(S.clips); v.key = S.clips.map(visSig).join('#'); applyVision(S.clips, v); S.vision = v; }, storyShots: storyShots, visCells: visCells, cleanStory: cleanStory, cells: function () { return CELLS; }, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, createAll: createAll, IDB: IDB, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords, alignWhole: alignWhole, refineWords: refineWords, tightenScript: tightenScript };
 })();
