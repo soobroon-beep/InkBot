@@ -2,9 +2,9 @@
    PUNTILLISMO (estilo principal): la sombra sale solo de la densidad de puntos negros, calculada directo de la foto.
      No usa redes para eso: tarda ~1 s y casi no ocupa memoria.
    CONTORNO FINO: red TEED (MIT, 250 KB). QUITAR FONDO: U²-Net-p (Apache-2.0, 4.5 MB) a 224 px.
-   SOLO LÍNEAS: «Informative Drawings» (MIT, 8.6 MB) sobre una copia suavizada (sin grano), en pedazos chicos; luego se entinta limpio (limpia()).
-   MEMORIA: un celular cierra la página si pasa de cierto límite. Por eso: nada de GPU ni dos redes a la vez,
-     pedazos de máximo 320 px, y el ayudante «red» se cierra al terminar para devolver la memoria. */
+   SOLO LÍNEAS: «Informative Drawings» (MIT, 8.6 MB) en pedazos chicos (dibujos: a tamaño completo; fotos: copia suavizada, sin grano); luego se entinta (limpia()): pluma fina + trazo continuo.
+   MEMORIA: un celular cierra la página si pasa de cierto límite. Por eso: nada de GPU ni dos redes distintas a la vez,
+     pedazos de máximo 320 px, dos ayudantes como mucho (solo para las líneas), y se cierran al terminar para devolver la memoria. */
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 const SELF = self.location.href, CACHE_M = 'inkbot-stencil-modelos-v1';
 const MODELS = { arte: new URL('vendor/lineart/lineart.onnx', SELF).href, borde: new URL('vendor/teed/teed.onnx', SELF).href, sujeto: new URL('vendor/u2netp/u2netp-224.onnx', SELF).href };
@@ -102,14 +102,17 @@ async function infer(m) { // m: {k, w, h, R, G, B, area}
   return resize(o, W, H, w, h);
 }
 /* el motor le pide las líneas a la red */
-let red = null, pend = new Map(), rid = 0;
+let red = null, pend = new Map(), rid = 0; // red = [ayudantes]; las líneas usan dos a la vez si el aparato puede
+const cierraRed = () => { if (red) red.forEach((r) => r.terminate()); red = null; };
 const crop = (F, c) => { const o = new Float32Array(c[2] * c[3]); for (let y = 0; y < c[3]; y++) { const a = (c[1] + y) * P.w + c[0]; o.set(F.subarray(a, a + c[2]), y * c[2]); } return o; };
-function suelta() { if (red && !pend.size) { red.terminate(); red = null; } } // devuelve la memoria
+function suelta() { if (!pend.size) cierraRed(); } // devuelve la memoria
 function net(k, area, c, S = P) { // c = [x, y, ancho, alto]: solo ese pedazo
-  if (!red) { red = new Worker(SELF, { type: 'module', name: 'red' });
-    red.onmessage = (e) => { const m = e.data; if (m.t === 'down') { if (m.v < 1) postMessage({ t: 'prog', v: .1 + m.v * .3, down: true }); return; } const q = pend.get(m.id); if (!q) return; pend.delete(m.id); if (m.err) q[1](new Error(m.err)); else q[0](m.y); };
-    red.onerror = (e) => { pend.forEach((q) => q[1](new Error(e.message || 'red'))); pend.clear(); red = null; }; }
-  return new Promise((ok, ko) => { const id = ++rid, X = c ? [crop(S.R, c), crop(S.G, c), crop(S.B, c)] : [S.R.slice(), S.G.slice(), S.B.slice()]; pend.set(id, [ok, ko]); red.postMessage({ id, k, area, w: c ? c[2] : P.w, h: c ? c[3] : P.h, R: X[0], G: X[1], B: X[2], borde: !!c }, X.map((x) => x.buffer)); });
+  if (!red) red = []; let r = red.find((x) => !x.n) || (red.length && (red.length > 1 || k !== 'arte' || nivel > 0 || (self.navigator.hardwareConcurrency || 2) < 4) ? red.reduce((a, b) => b.n < a.n ? b : a) : null);
+  if (!r) { r = new Worker(SELF, { type: 'module', name: 'red' }); r.n = 0; red.push(r); const yo = r;
+    r.onmessage = (e) => { const m = e.data; if (m.t === 'down') { if (m.v < 1) postMessage({ t: 'prog', v: .1 + m.v * .3, down: true }); return; } yo.n--; const q = pend.get(m.id); if (!q) return; pend.delete(m.id); if (m.err) q[1](new Error(m.err)); else q[0](m.y); };
+    r.onerror = (e) => { pend.forEach((q) => q[1](new Error(e.message || 'red'))); pend.clear(); cierraRed(); }; }
+  r.n++;
+  return new Promise((ok, ko) => { const id = ++rid, X = c ? [crop(S.R, c), crop(S.G, c), crop(S.B, c)] : [S.R.slice(), S.G.slice(), S.B.slice()]; pend.set(id, [ok, ko]); r.postMessage({ id, k, area, w: c ? c[2] : P.w, h: c ? c[3] : P.h, R: X[0], G: X[1], B: X[2], borde: !!c }, X.map((x) => x.buffer)); });
 }
 function gradEdges(sg) { // respaldo sin internet la primera vez: bordes clásicos
   const { w, h } = P, g = blur(P.L, w, h, sg), o = new Float32Array(w * h);
@@ -174,18 +177,18 @@ const pres = (F, r) => { const b = box(F, P.w, P.h, Math.round(r * P.u)); return
 function medio(E) { // escala media: el grano sin dirección baja, lo apoyado por la escala gruesa se queda
   const { w, h, u } = P, f = flow(E, w, h, 2.5 * u, 6 * u, 4.6 * u, .9), co = coher(E, w, h, 5.6 * u), g = box(P.f1f, w, h, Math.round(4 * u)); for (let i = 0; i < f.length; i++) f[i] *= Math.max(.3 + .7 * cl((co[i] - .25) / .2), cl((g[i] - .03) / .09)); return f;
 }
+function liso(L, x, y, a, b) { let lo = 1, hi = 0; for (let v = y; v < y + b; v += 2) for (let t = x; t < x + a; t += 2) { const q = L[v * P.w + t]; if (q < lo) lo = q; if (q > hi) hi = q; } return hi - lo < .06; } // papel vacío: no se gasta tiempo ahí
 async function tiles(area, me, txt, v0, v1) { // recorre la foto por pedazos chicos (320 px de red): poca memoria, mismo detalle
-  const { w, h } = P, z = area / Math.sqrt(w * h), S = Math.round(312 / z), ov = Math.round(48 / z), o = new Float32Array(w * h), W = new Float32Array(w * h), L = [];
+  const { w, h } = P, z = area / Math.sqrt(w * h), S = Math.round(312 / z), ov = Math.round((P.tipo === 'dibujo' ? 32 : 48) / z), o = new Float32Array(w * h), W = new Float32Array(w * h), L = [];
   const ax = (N) => { const r = []; if (N <= S * 1.05) return [[0, N]]; const k = Math.ceil((N - ov) / (S - ov)); for (let i = 0; i < k; i++) r.push([Math.round(i * (N - S) / (k - 1)), S]); return r; };
-  for (const [y, b] of ax(h)) for (const [x, a] of ax(w)) { if (P.ok) { let m = 0; for (let v = y; v < y + b; v += 9) for (let t = x; t < x + a; t += 9) m += P.Mw[v * w + t]; if (m * 81 < .01 * a * b) continue; } L.push([x, y, a, b]); }
-  for (let q = 0; q < L.length; q++) { if (me !== job) return null; postMessage({ t: 'prog', v: v0 + (v1 - v0) * q / L.length, txt: txt + ' ' + (q + 1) + ' de ' + L.length + '…' });
-    const c = L[q], E = await net('arte', z * Math.sqrt(c[2] * c[3]), c, P.S); for (let y = 0; y < c[3]; y++) { const wy = Math.min(c[1] ? y + 1 : 1e9, c[1] + c[3] < h ? c[3] - y : 1e9); for (let x = 0; x < c[2]; x++) { const k = Math.max(.01, Math.min(1, Math.min(wy, c[0] ? x + 1 : 1e9, c[0] + c[2] < w ? c[2] - x : 1e9) / ov)), i = (c[1] + y) * w + c[0] + x; o[i] += E[y * c[2] + x] * k; W[i] += k; } } }
+  for (const [y, b] of ax(h)) for (const [x, a] of ax(w)) { if (P.ok) { let m = 0; for (let v = y; v < y + b; v += 9) for (let t = x; t < x + a; t += 9) m += P.Mw[v * w + t]; if (m * 81 < .01 * a * b) continue; } if (liso(P.S.L || P.L, x, y, a, b)) continue; L.push([x, y, a, b]); }
+  let sig = 0, hechos = 0; const di = () => postMessage({ t: 'prog', v: v0 + (v1 - v0) * hechos / L.length, txt: txt + ' ' + Math.min(L.length, hechos + 1) + ' de ' + L.length + '…' }), va = async () => { while (sig < L.length) { const q = sig++; if (me !== job) return; di();
+    const c = L[q], E = await net('arte', z * Math.sqrt(c[2] * c[3]), c, P.S); if (me !== job) return; hechos++; for (let y = 0; y < c[3]; y++) { const wy = Math.min(c[1] ? y + 1 : 1e9, c[1] + c[3] < h ? c[3] - y : 1e9); for (let x = 0; x < c[2]; x++) { const k = Math.max(.01, Math.min(1, Math.min(wy, c[0] ? x + 1 : 1e9, c[0] + c[2] < w ? c[2] - x : 1e9) / ov)), i = (c[1] + y) * w + c[0] + x; o[i] += E[y * c[2] + x] * k; W[i] += k; } } } };
+  const uno = va(); if (nivel < 1 && (self.navigator.hardwareConcurrency || 2) > 3) { while (!hechos && me === job && L.length) await Promise.race([uno, new Promise((r) => setTimeout(r, 120))]); await Promise.all([uno, va()]); } else await uno; // el segundo ayudante entra cuando la red ya está bajada y guardada
+  if (me !== job) return null;
   for (let i = 0; i < o.length; i++) if (W[i]) o[i] /= W[i]; return o;
 }
-/* ── 3b · SOLO LÍNEAS limpio: como un entintador ──
-   La red dibuja sobre una copia suavizada (sin grano ni textura de lápiz); luego cada línea se limpia:
-   umbral con histéresis (lo débil solo entra si toca una línea fuerte), fuera las basuritas, las masas negras
-   quedan solo con su orilla (cuentas, ojos, pelo) y todo el trazo se rehace parejo y con orillas suaves. */
+/* ── 3b · herramientas del entintador ── */
 function gauss(F, w, h, sg) { // gaussiana exacta (separable): para radios chicos el box se queda corto
   const r = Math.max(1, Math.ceil(sg * 3)), K = new Float32Array(2 * r + 1); let s = 0; for (let k = -r; k <= r; k++) s += K[k + r] = Math.exp(-k * k / (2 * sg * sg)); for (let k = 0; k < K.length; k++) K[k] /= s;
   const t = new Float32Array(w * h), o = new Float32Array(w * h);
@@ -219,46 +222,109 @@ function pelaje() { // pelo y melena: los surcos oscuros finos entre mechones, c
   for (let i = 0; i < n; i++) F[i] = cl(F[i] / m); P.fur = F; return F;
 }
 const lkey = (L) => { if (!L || !L.length) return '0'; let s = 0; for (const x of L) s += x.p.length * 7 + x.s * 3 + x.w; return L.length + ':' + s.toFixed(1); };
-function limpia(p) { // → campo 0..255 (128 = orilla de la tinta). Todo por pasos para no juntar mucha memoria.
-  const { w, h, u } = P, n = w * h, d = p.det / 100, c = p.lim / 100, g = p.gro / 100, M = p.fon && suj() ? P.Mw : null, hi = .655 - .28 * d, lo = hi - .22;
-  const k1 = [p.det, p.lim, p.flu || 0, p.pelo || 0, p.pts, p.glob || 0, !!M, lkey(p.loc)].join('|'); let C = P.lc;
-  if (!C || C.k !== k1) { const Q = localG(p), B = new Uint8Array(n), st = new Int32Array(n);
-  { const fl = (p.flu == null ? 0 : p.flu) / 100, pe = (p.pelo || 0) / 100, D0 = fl > .02 ? (() => { const F = flow(P.ln, w, h, (1.4 + fl * 1.6) * u, (3 + fl * 7) * u, 3 * u, .25); for (let i = 0; i < n; i++) F[i] = F[i] * (1 + fl * .35); return gauss(F, w, h, .5 * u); })() : gauss(P.ln, w, h, .6 * u), D = pe > .02 ? (() => { const Fu = pelaje(); for (let i = 0; i < n; i++) { const v = Fu[i] * (.35 + pe * .75); if (v > D0[i]) D0[i] = v; } return D0; })() : D0;
-    // 1) histéresis: semillas fuertes que crecen por lo débil conectado
-    const H = (i) => Q ? hi - Q[i] * .16 : hi, Lo = (i) => Q ? lo - Q[i] * .12 : lo;
-    for (let s0 = 0; s0 < n; s0++) { if (B[s0] || D[s0] < H(s0) || (M && M[s0] < .5)) continue; let a = 0, b = 0; st[b++] = s0; B[s0] = 1;
-      while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X = x + t, Y = y + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (!B[j] && D[j] > Lo(j) && !(M && M[j] < .5)) { B[j] = 1; st[b++] = j; } } } }
-    // 2) fuera lo suelto y chiquito (grano, rayitas de textura) según «Limpieza»; un puntito MUY negro (ojos, perlas) sí se queda
-    const lab = new Uint8Array(n), min = (10 + c * 40) * u;
-    for (let s0 = 0; s0 < n; s0++) { if (!B[s0] || lab[s0]) continue; let a = 0, b = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[b++] = s0; lab[s0] = 1;
-      while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X = x + t, Y = y + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (B[j] && !lab[j]) { lab[j] = 1; st[b++] = j; } } }
-      const dg = Math.hypot(x1 - x0, y1 - y0); if (dg >= min * 2.4) continue; let top = 0; for (let k = 0; k < b; k++) if (D[st[k]] > top) top = D[st[k]];
-      if (dg < min ? dg < 3.5 * u || top < .77 - .1 * d + (p.pts == null ? 0 : (50 - p.pts) / 250) : top < hi + .12 * (1 - dg / (min * 2.4))) for (let k = 0; k < b; k++) B[st[k]] = 0; } }
-  // 3) masas negras grandes (cuentas rellenas, mechones oscuros) → solo su orilla
-  const keep = new Uint8Array(n); { const dt = chamfer(B, w, h), big = 3.2 * u, core = new Float32Array(n); for (let i = 0; i < n; i++) core[i] = dt[i] > big ? 1 : 0;
-    const mass = grow(core, w, h, Math.round(big + 1.5)), rim = 1.7 * u; for (let i = 0; i < n; i++) keep[i] = B[i] && !(mass[i] && dt[i] > rim) ? 1 : 0; }
-  // 4) silueta: lo más externo del diseño se entinta más grueso
-  const S = thin(B, w, h); { const fuera = new Uint8Array(n); for (let i = 0; i < n; i++) fuera[i] = B[i] ? 0 : 1; const dx = chamfer(fuera, w, h), R = fuera; for (let i = 0; i < n; i++) R[i] = dx[i] <= 6 * u ? 1 : 0;
-    let a = 0, b = 0; const push = (j) => { if (!R[j]) { R[j] = 2; st[b++] = j; } }; for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
-    while (a < b) { const q = st[a++], x = q % w; if (x > 0) push(q - 1); if (x < w - 1) push(q + 1); if (q >= w) push(q - w); if (q < n - w) push(q + w); }
-    for (let i = 0; i < n; i++) R[i] = R[i] === 2 ? 0 : 1; const dout = chamfer(R, w, h); for (let i = 0; i < n; i++) B[i] = S[i] && dout[i] < 10 * u ? 1 : 0; } // B ahora = esqueleto de la silueta
-  for (let i = w; i < n - w; i++) if (!keep[i] && (keep[i - 1] === 1 || keep[i + 1] === 1 || keep[i - w] === 1 || keep[i + w] === 1)) keep[i] = 2; for (let i = 0; i < n; i++) if (keep[i]) keep[i] = 1;
-  C = P.lc = { k: k1, S, B, keep, KD: null }; }
-  const S = C.S, B = C.B;
-  // 5) trazo: esqueleto con grosor parejo + la propia forma de la línea (orilla suave, sale del mapa continuo de la red)
-  const sk = (.95 + g * 1.15) * u, sv = p.sil == null ? .5 : p.sil / 100, so = Math.max(.3, (.6 + sv * 2.8)) * u, kT = 2.5066 * sk / (2 * .45), kO = 2.5066 * so, kK = .5 / (.33 - (g - .3) * .1), V = gauss(S, w, h, sk);
-  for (let i = 0; i < n; i++) V[i] = Math.min(1.5, V[i] * kT);
-  if (sv > .02) { const TO = gauss(B, w, h, so); for (let i = 0; i < n; i++) { const t = Math.min(1.5, TO[i] * kO); if (t > V[i]) V[i] = t; } }
-  if (!p.fino) { if (!C.KD) { const near = gauss(C.keep, w, h, u), Ds = gauss(P.ln, w, h, .9 * u); for (let i = 0; i < n; i++) Ds[i] *= Math.min(1, near[i] * 1.6); C.KD = Ds; } const KD = C.KD; for (let i = 0; i < n; i++) { const t = Math.min(1.5, KD[i] * kK); if (t > V[i]) V[i] = t; } }
-  const o = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) o[i] = cl(.5 + (V[i] - .5) * 2.4) * 255;
+/* ── 3c · ENTINTADOR: cada línea se sigue por su centro y se vuelve a dibujar como trazo de pluma ──
+   Nada de umbrales sobre manchas: se busca la cresta de cada línea (Hessiano), se recorre punto por punto, se unen los cortes
+   y se pinta con grosor según su fuerza: contorno firme, vetas y pelo finos, puntas afiladas. */
+function crestas(D) { // → trazos crudos {p:[x,y…], s:[fuerza…], a, b: ¿la punta toca otra línea?}
+  const { w, h, u } = P, n = w * h, sg = Math.max(.85, 1.05 * u), G = gauss(D, w, h, sg), S = new Float32Array(n), M = new Uint8Array(n), gn = sg * sg * 2.6;
+  const at = (X, Y) => { const x = X | 0, y = Y | 0, f = X - x, e = Y - y, i = y * w + x; return (G[i] * (1 - f) + G[i + 1] * f) * (1 - e) + (G[i + w] * (1 - f) + G[i + w + 1] * f) * e; };
+  const OX = new Int8Array(n), OY = new Int8Array(n); // corrimiento al centro exacto (en 1/100 de pixel)
+  for (let y = 3; y < h - 3; y++) for (let x = 3, i = y * w + 3; x < w - 3; x++, i++) { if (G[i] < .025) continue;
+    const xx = G[i + 1] - 2 * G[i] + G[i - 1], yy = G[i + w] - 2 * G[i] + G[i - w], xy = (G[i + w + 1] - G[i + w - 1] - G[i - w + 1] + G[i - w - 1]) / 4, t = (xx + yy) / 2, d = Math.sqrt((xx - yy) * (xx - yy) / 4 + xy * xy), l = t - d; if (l >= 0) continue;
+    const s = Math.min(1, -l * gn) * .6 + Math.min(1, G[i] * 1.5) * .4 * Math.min(1, -l * gn * 6); if (s < .045) continue;
+    const an = .5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2, nx = Math.cos(an), ny = Math.sin(an), a = at(x + nx, y + ny), b = at(x - nx, y - ny), c = G[i]; // normal = dirección de más curvatura
+    const q = a + b - 2 * c; if (q > -1e-7) continue; const o = (b - a) / (2 * q); if (Math.abs(o) > .8) continue; M[i] = 1; S[i] = s; OX[i] = o * nx * 100; OY[i] = o * ny * 100; }
+  const K = thin(M, w, h); for (let i = w + 1; i < n - w - 1; i++) if (K[i]) { const N = K[i - w], E = K[i + 1], S2 = K[i + w], W = K[i - 1]; if ((N && E && !K[i + w - 1] && !S2 && !W) || (E && S2 && !K[i - w - 1] && !N && !W) || (S2 && W && !K[i - w + 1] && !N && !E) || (W && N && !K[i + w + 1] && !S2 && !E)) K[i] = 0; } // sin escalones
+  const N8 = [1, w + 1, w, w - 1, -1, -w - 1, -w, -w + 1], J = new Int32Array(n), cl0 = [];
+  const deg = (i) => { let k = 0; for (let q = 0; q < 8; q++) if (!K[i + N8[q]] && K[i + N8[(q + 1) & 7]]) k++; return k; }; // cuántas líneas salen de aquí
+  const jun = []; for (let i = w + 1; i < n - w - 1; i++) if (K[i] && deg(i) > 2) { J[i] = -1; jun.push(i); }
+  for (const i0 of jun) { if (J[i0] !== -1) continue; const id = cl0.length + 1, st = [i0]; let sx = 0, sy = 0, k = 0; J[i0] = id; while (st.length) { const i = st.pop(); sx += i % w + OX[i] / 100; sy += ((i / w) | 0) + OY[i] / 100; k++; for (const d of N8) if (J[i + d] === -1) { J[i + d] = id; st.push(i + d); } } cl0.push({ x: sx / k, y: sy / k, e: [] }); }
+  const V = new Uint8Array(n), C = [];
+  const walk = (i0) => { const L = [i0]; V[i0] = 1; let i = i0; for (;;) { let j = -1; for (const d of N8) { const q = i + d; if (K[q] && !V[q] && !J[q]) { j = q; if (d === 1 || d === -1 || d === w || d === -w) break; } } if (j < 0) break; V[j] = 1; L.push(j); i = j; } return L; };
+  const jn = (i) => { for (const d of N8) if (J[i + d] > 0) return J[i + d]; return 0; };
+  const mk = (L, loop) => { const p = [], s = []; for (const i of L) { p.push(i % w + OX[i] / 100, ((i / w) | 0) + OY[i] / 100); s.push(S[i]); } const c = { p, s, a: 0, b: 0, loop }; if (loop) { p.push(p[0], p[1]); s.push(s[0]); } else { const ja = jn(L[0]), jb = jn(L[L.length - 1]); if (ja && (L.length > 1 || !jb || ja !== jb)) { c.a = ja; p.unshift(cl0[ja - 1].x, cl0[ja - 1].y); s.unshift(s[0]); } if (jb && (L.length > 1 || !ja)) { c.b = jb; p.push(cl0[jb - 1].x, cl0[jb - 1].y); s.push(s[s.length - 1]); } } return c; };
+  for (let i = w + 1; i < n - w - 1; i++) if (K[i] && !V[i] && !J[i]) { let k = 0; for (const d of N8) if (K[i + d] && !J[i + d]) k++; if (k < 2) C.push(mk(walk(i), false)); }
+  for (let i = w + 1; i < n - w - 1; i++) if (K[i] && !V[i] && !J[i]) { const L = walk(i), e = L[L.length - 1], dx = Math.abs(e % w - i % w), dy = Math.abs(((e / w) | 0) - ((i / w) | 0)); C.push(mk(L, L.length > 6 && dx < 2 && dy < 2)); }
+  // en cada cruce, las dos puntas que siguen derecho son la misma línea
+  C.forEach((c, k) => { if (c.a) cl0[c.a - 1].e.push([k, 0]); if (c.b) cl0[c.b - 1].e.push([k, 1]); });
+  return une(C, cl0.map((j) => j.e), .55);
+}
+const rumbo = (c, end, r) => { const p = c.p, n = p.length / 2, m = Math.min(n - 1, r), a = end ? n - 1 : 0, b = end ? n - 1 - m : m, x = p[2 * a] - p[2 * b], y = p[2 * a + 1] - p[2 * b + 1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; // hacia afuera de la punta
+function une(C, G, cs) { // junta de dos en dos las puntas mejor alineadas de cada grupo
+  const lk = C.map(() => [null, null]), dead = new Uint8Array(C.length), out = [];
+  for (const E of G) { const q = []; for (let a = 0; a < E.length; a++) for (let b = a + 1; b < E.length; b++) { if (E[a][0] === E[b][0]) continue; const u = rumbo(C[E[a][0]], E[a][1], 9), v = rumbo(C[E[b][0]], E[b][1], 9), d = -(u[0] * v[0] + u[1] * v[1]); if (d > cs) q.push([d, E[a], E[b]]); }
+    q.sort((x, y) => y[0] - x[0]); for (const [, a, b] of q) if (!lk[a[0]][a[1]] && !lk[b[0]][b[1]]) { lk[a[0]][a[1]] = b; lk[b[0]][b[1]] = a; } }
+  for (let k = 0; k < C.length; k++) { if (dead[k]) continue; let c = k, e = 0, g = 0, loop = false; while (lk[c][e] && g++ < C.length) { const t = lk[c][e]; c = t[0]; e = 1 - t[1]; if (c === k && e === 0) { loop = true; break; } }
+    const p = [], s = []; let A = C[c][e ? 'b' : 'a'], B = 0, end = e; for (;;) { dead[c] = 1; const o = C[c], n = o.s.length; for (let i = 0; i < n; i++) { const j = end ? n - 1 - i : i; if (i || !p.length) { p.push(o.p[2 * j], o.p[2 * j + 1]); s.push(o.s[j]); } } const t = lk[c][1 - end]; B = C[c][end ? 'a' : 'b']; if (!t || dead[t[0]]) break; c = t[0]; end = t[1]; }
+    out.push({ p, s, a: loop ? 0 : A, b: loop ? 0 : B, loop: loop || C[k].loop }); }
+  return out;
+}
+function largo(p) { let s = 0; for (let i = 2; i < p.length; i += 2) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return s; }
+function elige(C, p) { // qué trazos entran: cuenta la fuerza Y el largo (una veta tenue pero larga es dibujo; una rayita suelta es ruido)
+  const { w, h, u } = P, M = p.fon && suj() ? P.Mw : null, Q = localG(p), d = p.det / 100, c = p.lim / 100, T0 = .50 - .36 * d, gap = (3 + (p.flu || 0) / 100 * 14) * u, mn = (4 + c * 16) * u, o = [], pq = ((p.pts == null ? 50 : p.pts) - 50) / 250;
+  for (const k of C) { const n = k.s.length, x = [], sm = new Float32Array(n); { let a = 0; const r = Math.round(3 * u); for (let i = 0; i < n; i++) { let s = 0, q = 0; for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { s += k.s[j]; q++; } sm[i] = s / q; } }
+    const T = (i) => { if (!Q) return T0; const v = Q[(k.p[2 * i + 1] | 0) * w + (k.p[2 * i] | 0)]; return T0 * (v > 0 ? 1 - .75 * v : 1 - 1.6 * v); };
+    let a = -1, z = -1; const runs = []; for (let i = 0; i < n; i++) { const ok = sm[i] > T(i) * .55 && !(M && M[(k.p[2 * i + 1] | 0) * w + (k.p[2 * i] | 0)] < .5); if (ok) { if (a < 0) a = i; else if (i - z > gap) { runs.push([a, z]); a = i; } z = i; } } if (a >= 0) runs.push([a, z]);
+    for (const [i, j] of runs) { const m = j - i + 1; if (m < 2) continue; const pt = k.p.slice(2 * i, 2 * j + 2), L = largo(pt), all = m > n - 2; let s = 0, t = 0; for (let v = i; v <= j; v++) { s += sm[v]; t += T(v); } s /= m; t /= m;
+      const A = i < 2 ? k.a : 0, B = j > n - 3 ? k.b : 0, tie = (A ? 1 : 0) + (B ? 1 : 0), loop = k.loop && all; if (!loop && L < mn * (tie === 2 ? .5 : tie ? .8 : 1) && !(s > .62 - pq && L > 2.5 * u)) continue;
+      const sc = s * Math.min(1.5, Math.pow(Math.max(L, 1) / (26 * u), .4)) * (1 + .12 * tie) * (loop ? 1.3 : 1); if (sc < t) continue; o.push({ p: pt, s: Array.from(sm.subarray(i, j + 1)), a: A, b: B, loop }); } }
+  return o;
+}
+function cierra(C, r) { // puntas sueltas: siguen su dirección hasta la línea o punta más cercana (cierra pétalos, capullos y ramas cortadas)
+  const { w, h } = P, id = new Int32Array(w * h), put = (c, k) => { for (let i = 0; i < c.p.length; i += 2) { const x = Math.round(c.p[i]), y = Math.round(c.p[i + 1]); if (x >= 0 && y >= 0 && x < w && y < h) id[y * w + x] = (k + 1) * 4 + (i < 6 ? 1 : i > c.p.length - 8 ? 2 : 0); } }; C.forEach(put);
+  const G = [], R = Math.ceil(r); C.forEach((c, k) => { if (c.loop) return; const n = c.p.length; for (let e = 0; e < 2; e++) { if (e ? c.b : c.a) continue; const d = rumbo(c, e, 8), x = e ? c.p[n - 2] : c.p[0], y = e ? c.p[n - 1] : c.p[1]; let best = 1e9, bj = 0, bx = 0, by = 0;
+    for (let v = -R; v <= R; v++) for (let t = -R; t <= R; t++) { const X = Math.round(x) + t, Y = Math.round(y) + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = id[Y * w + X]; if (!j) continue; const q = Math.hypot(t, v); if (q > r || q < .5) continue; const o = (j >> 2) - 1, co = (t * d[0] + v * d[1]) / q, tip = j & 3; if (o === k && (n < 40 || (e ? !(tip === 1) : !(tip === 2)))) continue; if (co < (q < 3 ? 0 : tip ? .5 : .72)) continue; const f = q * (1.9 - co) * (tip ? .75 : 1); if (f < best) { best = f; bj = j; bx = X; by = Y; } }
+    if (best < 1e9) { const m = Math.max(1, Math.round(Math.hypot(bx - x, by - y))), s = e ? c.s[c.s.length - 1] : c.s[0]; for (let i = 1; i <= m; i++) { const X = x + (bx - x) * i / m, Y = y + (by - y) * i / m; if (e) { c.p.push(X, Y); c.s.push(s); } else { c.p.unshift(X, Y); c.s.unshift(s); } } if (e) c.b = -1; else c.a = -1; if (bj & 3) { const o = C[(bj >> 2) - 1]; if ((bj & 3) === 1) o.a = o.a || -1; else o.b = o.b || -1; } } } });
+  return C;
+}
+function pinta(C, F, w, h) { // campo de distancia: orilla exacta, nítida a cualquier tamaño de impresión
+  for (const c of C) { const p = c.q, r = c.r; for (let i = 0; i + 3 < p.length; i += 2) { const x0 = p[i], y0 = p[i + 1], dx = p[i + 2] - x0, dy = p[i + 3] - y0, l2 = dx * dx + dy * dy || 1e-6, a = r[i >> 1], b = r[(i >> 1) + 1], m = Math.max(a, b) + 1.4, X0 = Math.max(0, Math.ceil(Math.min(x0, x0 + dx) - m)), X1 = Math.min(w - 1, Math.floor(Math.max(x0, x0 + dx) + m)), Y0 = Math.max(0, Math.ceil(Math.min(y0, y0 + dy) - m)), Y1 = Math.min(h - 1, Math.floor(Math.max(y0, y0 + dy) + m));
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)), v = .5 + (a + (b - a) * t - Math.hypot(x - x0 - dx * t, y - y0 - dy * t)) * .36, j = y * w + x; if (v > F[j]) F[j] = v; } } }
+}
+function boceto() { // mientras llega la red (o sin internet): las orillas del dibujo, no manchas rellenas
+  const { w, h, u, L } = P, n = w * h, a = gauss(L, w, h, .8 * u), b = blur(L, w, h, 3.2 * u), D = new Float32Array(n); for (let i = 0; i < n; i++) D[i] = cl((b[i] - a[i]) * 5.5); return D;
+}
+function vetas() { // dibujos a color: las rayas tenues y largas del coloreado (vetas de pétalo, hojas, plumas) que la red no marca; salen de la propia imagen
+  if (P.vt) return P.vt; const { w, h, u, L } = P, n = w * h, a = gauss(L, w, h, .8 * u), b = blur(L, w, h, 4.5 * u), D = new Float32Array(n); for (let i = 0; i < n; i++) D[i] = b[i] > .3 ? cl((b[i] - a[i]) * 17) : 0;
+  const F = flow(D, w, h, 2.4 * u, 7 * u, 3 * u, 0), C = crestas(F), o = []; P.vt = o;
+  for (const c of C) { const l = largo(c.p), m = c.p.length; if (l < 24 * u) continue; const r = Math.hypot(c.p[m - 2] - c.p[0], c.p[m - 1] - c.p[1]); if (r < l * .82) continue; let s = 0; for (const v of c.s) s += v; o.push({ p: c.p, s: s / c.s.length, l }); }
+  return o;
+}
+function limpia(p) { // → campo 0..255 (128 = orilla de la tinta)
+  const { w, h, u } = P, n = w * h, g = p.gro / 100, sv = p.sil == null ? .5 : p.sil / 100, pe = (p.pelo || 0) / 100, kr = pe > .02 ? pe : 0;
+  if (!P.rg || P.rg.k !== kr) { let D = P.ln || (P.lp = P.lp || boceto()); if (kr) { const Fu = pelaje(); D = D.slice(); for (let i = 0; i < n; i++) { const v = Fu[i] * (.35 + pe * .75); if (v > D[i]) D[i] = v; } } P.rg = { k: kr, D: kr ? D : null, C: crestas(D) }; P.lc = null; }
+  const k1 = [p.det, p.lim, p.flu || 0, p.pts, p.glob || 0, !!(p.fon && suj()), lkey(p.loc)].join('|');
+  if (!P.lc || P.lc.k !== k1) { let C = cierra(elige(P.rg.C, p), (4 + (p.flu || 0) / 100 * 14) * u); for (const c of C) { if (c.loop) { const m = c.p.length; if (c.p[0] !== c.p[m - 2] || c.p[1] !== c.p[m - 1]) { c.p.push(c.p[0], c.p[1]); c.s.push(c.s[0]); } } c.q = smooth(Float32Array.from(c.p), 1.7 * u); }
+    // ¿qué parte del trazo es la silueta? lo que mira hacia afuera del diseño
+    const B = new Uint8Array(n), T = new Float32Array(n); for (const c of C) c.r = new Float32Array(c.s.length).fill(.8 * u); pinta(C, T, w, h); const f = new Uint8Array(n); for (let i = 0; i < n; i++) f[i] = T[i] > .5 ? 0 : 1; const dx = chamfer(f, w, h), st = new Int32Array(n); let a = 0, b = 0; const push = (j) => { if (!B[j] && dx[j] > 4 * u) { B[j] = 1; st[b++] = j; } }; for (let x = 0; x < w; x++) { push(w + x); push((h - 2) * w + x); } for (let y = 1; y < h - 1; y++) { push(y * w + 1); push(y * w + w - 2); }
+    while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; if (x > 1) push(q - 1); if (x < w - 2) push(q + 1); if (y > 1) push(q - w); if (y < h - 2) push(q + w); } for (let i = 0; i < n; i++) f[i] = B[i] ? 0 : 1; const de = chamfer(f, w, h); // distancia al «afuera»
+    for (const c of C) { c.o = new Float32Array(c.s.length); for (let i = 0; i < c.o.length; i++) c.o[i] = de[Math.max(0, Math.min(h - 1, Math.round(c.q[2 * i + 1]))) * w + Math.max(0, Math.min(w - 1, Math.round(c.q[2 * i])))] < 6.5 * u ? 1 : 0; }
+    P.lc = { k: k1, C }; }
+  // capa 1 · PLUMA FINA: el detalle tal como lo dibuja la red, afilado contra lo que tiene alrededor (así una zona oscura no se vuelve mancha)
+  const kf = [kr, p.flu || 0].join('|'); if (!P.pf || P.pf.k !== kf) { const D = P.rg.D || P.ln || P.lp, A = gauss(D, w, h, .42 * u); P.pf = { k: kf, E: flow(A, w, h, 1.05 * u, (1 + (p.flu || 0) / 100 * 4) * u, 3 * u, 0), H: gauss(D, w, h, 3.2 * u) }; P.pf.X = gauss(grow(P.pf.E, w, h, Math.max(1, Math.round(2 * u))), w, h, 1.6 * u); }
+  const { E, H, X } = P.pf, M = p.fon && suj() ? P.Mw : null, Q = localG(p), d = p.det / 100, c1 = p.lim / 100, F = new Float32Array(n), C = P.lc.C, rel = .50 - g * .46, t0 = .165 - .185 * d;
+  for (let i = 0; i < n; i++) { if (X[i] < .06 || (M && M[i] < .5)) continue; const t = Q ? t0 * (Q[i] > 0 ? 1 - .7 * Q[i] : 1 - 2.4 * Q[i]) : t0, v = .5 + (E[i] - .5 * H[i] - t - rel * Math.max(0, X[i] - .5 * H[i] - t)) * 2.3; if (v > 0) F[i] = v > 1 ? 1 : v; }
+  { const V = new Uint8Array(n), st = new Int32Array(n), mn = (3.5 + c1 * 22) * u, pq = ((p.pts == null ? 50 : p.pts) - 50) / 200; // fuera motitas y rayitas sueltas; un punto bien marcado (pupila, perla) se queda
+    for (let s0 = 0; s0 < n; s0++) { if (V[s0] || F[s0] < .5) continue; let a = 0, b = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, top = 0; st[b++] = s0; V[s0] = 1; while (a < b) { const q = st[a++], x = q % w, y = (q / w) | 0; if (E[q] > top) top = E[q]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let v = -1; v < 2; v++) for (let t = -1; t < 2; t++) { const X2 = x + t, Y2 = y + v; if (X2 < 0 || Y2 < 0 || X2 >= w || Y2 >= h) continue; const j = Y2 * w + X2; if (!V[j] && F[j] >= .5) { V[j] = 1; st[b++] = j; } } }
+      const dg = Math.hypot(x1 - x0, y1 - y0); if (dg < mn && !(top > .5 - pq && b > 5 * u * u)) for (let k = 0; k < b; k++) V[st[k]] = 2; }
+    for (let i = 0; i < n; i++) if (V[i] === 2) F[i] = 0; else if (!V[i] && F[i] > 0) { let k = 0; if (V[i - 1] === 1 || V[i + 1] === 1 || V[i - w] === 1 || V[i + w] === 1) k = 1; if (!k) F[i] = Math.min(F[i], .3); } }
+  // capa 2 · TRAZO CONTINUO: contornos completos y vetas largas de punta afilada; donde el dibujo es denso manda la pluma fina
+  const base = (.5 + g * 1.35) * u, Z = [];
+  for (const c of C) { const m = c.s.length, r = c.r, L = [0]; for (let i = 1; i < m; i++) L.push(L[i - 1] + Math.hypot(c.q[2 * i] - c.q[2 * i - 2], c.q[2 * i + 1] - c.q[2 * i - 1])); if (L[m - 1] < 12 * u && !c.loop) continue; const R = Math.round(8 * u); let s = 0, o = 0, k = 0, a = 0, b = -1, i0 = -1; const ok = new Uint8Array(m);
+    for (let i = 0; i < m; i++) { while (b < Math.min(m - 1, i + R)) { b++; s += c.s[b]; o += c.o[b]; k++; } while (a < i - R) { s -= c.s[a]; o -= c.o[a]; a++; k--; } const f = ss(s / k, .12, .62), e = o / k, j = Math.max(0, Math.min(h - 1, Math.round(c.q[2 * i + 1]))) * w + Math.max(0, Math.min(w - 1, Math.round(c.q[2 * i]))); let v = base * (.40 + .68 * f) * (1 + e * sv * .9);
+      const tp = 12 * u; if (!c.loop) { if (!c.a) v *= .35 + .65 * Math.min(1, L[i] / tp); if (!c.b) v *= .35 + .65 * Math.min(1, (L[m - 1] - L[i]) / tp); } r[i] = Math.max(.4 * u, v); ok[i] = e > .5 || H[j] < .2 ? 1 : 0; }
+    for (let i = 0; i <= m; i++) { if (i < m && ok[i]) { if (i0 < 0) i0 = i; } else if (i0 >= 0) { if (L[i - 1] - L[i0] > 7 * u || i - i0 === m) Z.push({ q: c.q.subarray(2 * i0, 2 * i), r: r.subarray(i0, i) }); i0 = -1; } } }
+  if (P.tipo === 'dibujo' && d > .45 && !p.fino) { const N = grow(F, w, h, Math.round(2.6 * u)), tv = .56 - .5 * d; // una veta solo entra donde no hay ya línea
+    for (const c of vetas()) { if (c.s < tv) continue; const q = smooth(Float32Array.from(c.p), 4 * u), m = q.length / 2; let i0 = -1; for (let i = 0; i <= m; i++) { const j = i < m ? (q[2 * i + 1] | 0) * w + (q[2 * i] | 0) : 0, ok = i < m && N[j] < .5 && H[j] < .16 && !(M && M[j] < .5) && !(Q && Q[j] < -.3); if (ok) { if (i0 < 0) i0 = i; } else if (i0 >= 0) { const k = i - i0; if (k > 18 * u) { const r = new Float32Array(k); for (let z = 0; z < k; z++) r[z] = Math.max(.42 * u, base * .62 * Math.min(1, .35 + 2.2 * Math.min(z, k - 1 - z) / k)); Z.push({ q: q.subarray(2 * i0, 2 * i), r }); } i0 = -1; } } } }
+  pinta(Z, F, w, h); const o = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) o[i] = F[i] * 255;
   if (p.neg) { const tg = tonal(10), k = Math.min(.24, cuts(tg, 6)[0]); for (let i = 0; i < n; i++) { const v = cl(.5 + (k - tg[i]) * 14) * 255; if (v > o[i] && !(M && M[i] < .5)) o[i] = v; } }
   return o;
 }
 async function lineaLimpia(me) { // la red sobre una copia suavizada (sin grano), una sola pasada a ~1024 px (modo ligero: ~760)
-  const Q = P, { w, h, u, L, R, G, B } = Q, n = w * h, Ls = guided(L, w, h, Math.max(2, Math.round(3.2 * u)), .002), S = { R: new Float32Array(n), G: new Float32Array(n), B: new Float32Array(n) };
+  const Q = P, { w, h, u, L, R, G, B } = Q, n = w * h, Ls = Q.tipo === 'dibujo' ? L : guided(L, w, h, Math.max(2, Math.round(3.2 * u)), .002), S = { R: new Float32Array(n), G: new Float32Array(n), B: new Float32Array(n) };
   for (let i = 0; i < n; i++) { const e = Ls[i] - L[i]; S.R[i] = cl(R[i] + e); S.G[i] = cl(G[i] + e); S.B[i] = cl(B[i] + e); } Q.S = S; // solo se suaviza la luz: el color queda igual
-  const side = Math.min(nivel > 0 ? 760 : 1100, Math.max(w, h)), area = side * Math.sqrt(w * h) / Math.max(w, h);
-  const E = await tiles(area, me, 'Dibujando las líneas:', .3, 1); if (!E) return null; Q.ln = E; Q.lc = null; return E;
+  const dib = Q.tipo === 'dibujo', side = Math.min(nivel > 0 ? 760 : dib ? 1600 : 1100, Math.max(w, h)), area = side * Math.sqrt(w * h) / Math.max(w, h);
+  const E = await tiles(area, me, 'Dibujando las líneas:', .3, 1); if (!E) return null; Q.ln = E; Q.lp = null; Q.lc = Q.rg = Q.pf = null; return E;
 }
 function localG(p) { // pincel de detalle + «a todo el diseño»
   let Q = local(p.loc); const g = (p.glob || 0) / 100; if (!g) return Q; if (!Q) Q = new Float32Array(P.w * P.h);
@@ -364,13 +430,13 @@ function puntos(p, ink) {
   const kT = [p.det, p.cs, lkey(p.loc), p.glob || 0, !!M].join('|'); let T;
   if (P.pc && P.pc.k === kT) T = P.pc.T; else {
   const g = guided(L, w, h, Math.round(3 * u), .0035 - .003 * dt), wl = (p.cs == null ? 50 : p.cs) / 100 * .85; // «Contraste»: iguala la luz por zonas (lo oscuro deja ver su textura, lo claro no se pierde)
-  if (wl > .02) { const m = blur(g, w, h, 16 * u), q2 = new Float32Array(n); for (let i = 0; i < n; i++) q2[i] = (g[i] - m[i]) * (g[i] - m[i]); const sd = blur(q2, w, h, 16 * u); for (let i = 0; i < n; i++) g[i] = g[i] * (1 - wl) + cl(.5 + (g[i] - m[i]) / (Math.sqrt(sd[i]) * 3.2 + .035) * .5 + (m[i] - .5) * .45) * wl; }
+  if (wl > .02) { const m = blur(g, w, h, 16 * u), q2 = new Float32Array(n); for (let i = 0; i < n; i++) q2[i] = (g[i] - m[i]) * (g[i] - m[i]); const sd = blur(q2, w, h, 16 * u); for (let i = 0; i < n; i++) g[i] = g[i] * (1 - wl) + cl(.5 + (g[i] - m[i]) / (Math.sqrt(Math.max(0, sd[i])) * 3.2 + .035) * .5 + (m[i] - .5) * .45) * wl; }
   const b1 = blur(g, w, h, 22 * u), b2 = blur(g, w, h, 3.2 * u), k1 = .25 + .5 * dt, k2 = .1 + 1.7 * dt; T = new Float32Array(n);
   for (let i = 0; i < n; i++) { const q = Q ? 1 + Q[i] * .9 : 1; T[i] = g[i] + ((g[i] - b1[i]) * k1 + (g[i] - b2[i]) * k2) * q; } P.pc = { k: kT, T }; }
   const H = new Float64Array(256); let N = 0; for (let i = 0; i < n; i += 3) if (!M || M[i] > .6) { H[cl(T[i]) * 255 | 0]++; N++; } // negros y blancos según el personaje, no según el fondo
   const q = (x) => { let s = 0; for (let i = 0; i < 256; i++) { s += H[i]; if (s >= x * N) return i / 255; } return 1; }, lo = q(.03), hi = Math.max(lo + .12, q(.97 - .22 * (1 - pu))), ga = 2.5 - 1.9 * pu, amp = pu < .5 ? Math.pow(pu * 2, 1.25) : 1 + (pu - .5) * .2, RM = 9, K = p.rapido ? 9 : 22, rmin = d * .66, lg = Math.log(d * RM / rmin);
   const R = new Float32Array(n), bk = new Uint8Array(n).fill(255), ct = new Int32Array(K + 1);
-  for (let i = 0; i < n; i++) { let D = Math.pow(1 - cl((T[i] - lo) / (hi - lo)), ga) * .86 * amp; if (M) D *= M[i]; if (D < .022 + (p.lz == null ? 0 : p.lz / 100 * .3)) continue; if (ink[i] > 140) continue; const e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1, r = d * e * Math.sqrt(.547 / D); if (r > d * RM) continue; R[i] = r; const k = Math.max(0, Math.min(K - 1, Math.floor(Math.log(r / rmin) / lg * K))); bk[i] = k; ct[k + 1]++; }
+  for (let i = 0; i < n; i++) { let D = Math.pow(1 - cl((T[i] - lo) / (hi - lo)), ga) * .86 * amp; if (M) D *= M[i]; if (D < .022 + (p.lz == null ? 0 : p.lz / 100 * .3)) continue; if (ink[i] > 140 || (P.tipo === 'dibujo' && L[i] > .975)) continue; const e = Q ? 1 - Q[i] * (Q[i] > 0 ? .42 : .25) : 1, r = d * e * Math.sqrt(.547 / D); if (r > d * RM) continue; R[i] = r; const k = Math.max(0, Math.min(K - 1, Math.floor(Math.log(r / rmin) / lg * K))); bk[i] = k; ct[k + 1]++; }
   for (let k = 1; k <= K; k++) ct[k] += ct[k - 1]; const or = new Uint32Array(ct[K]), po = ct.slice(); for (let i = 0; i < n; i++) if (bk[i] < K) or[po[bk[i]]++] = i;
   const vr = (p.vr == null ? 30 : p.vr) / 100 * .9; let sd = 12345; const rn = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
   const cov = new Uint8Array(n), DT = new Float32Array(n).fill(1e9), o = [];
@@ -386,9 +452,10 @@ function puntos(p, ink) {
 function pack(arrs) { let n = 0; for (const a of arrs) n += a.length; const d = new Float32Array(n), o = new Uint32Array(arrs.length + 1); let k = 0; arrs.forEach((a, i) => { d.set(a, k); k += a.length; o[i + 1] = k; }); return { d, o }; }
 function sendLines(p, id) {
   let F, sh = { dash: [], hatch: [], dots: null }, pts = null; if (!P.fd) P.fd = marks();
-  if (p.est === 'puntos') { const c = p.con / 100; F = c < .03 ? new Uint8ClampedArray(P.w * P.h) : P.ln ? limpia({ ...p, det: 20 + c * 75, fino: true, neg: false }) : lines({ ...p, det: 15 + c * 60, gro: 6 + c * 50, lim: 34, neg: false }); }
-  else { F = P.ln ? limpia(p) : lines(p); sh = shade(p, F); }
+  if (p.est === 'puntos') { const c = p.con / 100; F = c < .03 ? new Uint8ClampedArray(P.w * P.h) : P.ln || P.tipo === 'dibujo' ? limpia({ ...p, det: 20 + c * 75, fino: true, neg: false }) : lines({ ...p, det: 15 + c * 60, gro: 6 + c * 50, lim: 34, neg: false }); }
+  else { F = P.ln || P.tipo === 'dibujo' ? limpia(p) : lines(p); sh = shade(p, F); }
   if (p.pun > 0) pts = puntos(p, F);
+  if (!P.ln) P.rg = P.lc = P.pf = P.vt = P.pc = null; // la red sigue trabajando: se le deja la memoria
   const D = pack(sh.dash), H = pack(sh.hatch), dots = sh.dots || new Float32Array(0); pts = pts || new Float32Array(0);
   postMessage({ t: 'lines', id, F: F.buffer, D, H, dots, pts, sujeto: !!suj(), caja: suj() ? P.caja : null, limpio: !!P.ln }, [F.buffer, D.d.buffer, D.o.buffer, H.d.buffer, H.o.buffer, pts.buffer]);
 }
@@ -402,11 +469,11 @@ function contorno(T) { // filo + continuidad; conserva la fuerza original para q
 }
 let nivel = 0; // 0 normal · 1 sin la red grande · 2 sin redes (si el celular se quedó sin memoria antes)
 function tinta() { const F = inkOf(); P.ink = q8(F); P.pi = pres(F, 4.2); } // modo dibujo
-function foto(a, user) { const img = adjust(a); P.fd = null; P.fur = P.lc = P.pc = null; if (P.tipo === 'dibujo') tinta(); postMessage({ t: 'photo', adj: a, user, img: img.buffer, w: P.w, h: P.h }, [img.buffer]); }
+function foto(a, user) { const img = adjust(a); P.fd = null; P.fur = P.pc = P.vt = null; if (!P.ln) P.lp = P.rg = P.lc = P.pf = null; if (P.rg && P.rg.k) P.rg = P.lc = P.pf = null; if (P.tipo === 'dibujo') tinta(); postMessage({ t: 'photo', adj: a, user, img: img.buffer, w: P.w, h: P.h }, [img.buffer]); }
 /* Todo el dibujo se hace UNA vez, al subir la foto, en segundo plano. Luz, contraste y puntos no lo repiten.
    keep = volver a mirar (cambió mucho la luz) sin quitar lo que ya se ve. */
 async function analyse(keep) {
-  const me = ++job, old = () => me !== job, Q = P, { w, h, u } = Q, n = w * h; if (red) { red.terminate(); red = null; pend.clear(); } Q.hecho = true;
+  const me = ++job, old = () => me !== job, Q = P, { w, h, u } = Q, n = w * h; if (red) { cierraRed(); pend.clear(); } Q.hecho = true;
   if (!keep) { Q.t1 = contorno(gradEdges(2.2 * u)); Q.ready = true; } // 1) al instante, sin redes
   const mas = nivel < 2; postMessage({ t: 'ready', more: mas }); if (!mas) return;
   const S = Q.S = { R: Q.R, G: Q.G, B: Q.B, L: Q.L }, z = () => new Promise((r) => setTimeout(r, 40));
@@ -418,7 +485,7 @@ async function analyse(keep) {
   } catch (e) { if (old()) return; console.warn('[Stencil] redes', e); postMessage({ t: 'ready', basic: true }); } finally { if (me === job) { Q.S = null; suelta(); } }
 }
 async function soloDibujo() { // en un dibujo no hace falta buscar al personaje: solo la pasada de líneas limpias
-  if (nivel > 1 || P.ln) return; const me = ++job, Q = P; if (red) { red.terminate(); red = null; pend.clear(); }
+  if (nivel > 1 || P.ln) return; const me = ++job, Q = P; if (red) { cierraRed(); pend.clear(); }
   try { postMessage({ t: 'etapa', v: 'lineas' }); if (await lineaLimpia(me)) postMessage({ t: 'ready' }); }
   catch (e) { if (me === job) { console.warn('[Stencil] redes', e); postMessage({ t: 'ready', basic: true }); } } finally { if (me === job) { Q.S = null; suelta(); } }
 }
