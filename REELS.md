@@ -10,6 +10,12 @@ Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la vo
 3. **Música y voz:** audio en tendencia (lo pones al publicar), audio del viral, tu canción o música INKBOT. Voz narrando: automático / sí / no.
 4. **Crear en la nube (lo normal):** los clips se suben solos aunque cierres la app o bloquees el celular (Chrome); el servidor arma el reel y te avisa. «Crear aquí» lo hace en el celular, con la pantalla encendida. Sale el MP4 1080×1920 con caption, hashtags, día para publicar y qué audio ponerle. «Compartir» lo manda directo a Instagram o TikTok.
 
+## 📖 Modo Historia (lo normal en «Automático» y en el Taller de Éxito)
+- La IA ve 9 cuadros de cada video y todas las fotos (`seeClips`), escribe el guion por ESCENAS y elige qué cuadros van con cada frase (`storyPlan`), lo revisa una segunda vez y los cortes siguen a la voz (`storyShots`).
+- Usa todos los videos y fotos, en orden. Con 4–5 clips salen 40–60 s: cada clip da varias tomas (abierta y de cerca) y cada foto se ve completa y en detalle.
+- No inventa datos del cliente: la historia sale de «¿Cuál es la historia?». Sin IA de textos usa `localStory`.
+- Visión: Groq cambia de modelos seguido; `groqVision` pregunta cuáles hay y usa el que ve imágenes (máx. 3 por pedido).
+
 ## Look de la edición (nuevo)
 En el paso 2, además del formato, eliges el **look** (o lo deja la IA en «Automático», según tu tatuaje y lo que te ha gustado; no repite el de los últimos 2 reels):
 - ⚡ **Viral dinámico:** textos que explotan (Anton con caja dorada), subtítulos palabra por palabra, zoom y flash al ritmo, aberración de color en los golpes, barra de progreso arriba; transiciones barrido, zoom, sacudida, empuje, glitch y pixelado.
