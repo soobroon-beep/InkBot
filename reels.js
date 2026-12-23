@@ -785,6 +785,7 @@ async function seeClips(clips, onp) {
   var topOf = function (f) { var a = V2.cells.filter(f).sort(function (p, q) { return q.wow + q.q - p.wow - p.q; })[0]; return a ? a.n : 0; };
   V2.react = topOf(function (x) { return x.tag === 'reaccion'; }); V2.result = topOf(function (x) { return x.tag === 'resultado'; }); V2.hook = V2.react || topOf(function (x) { return x.tag && x.tag !== 'borroso' && x.tag !== 'nada'; });
   applyVision(clips, V2); S.vision = V2;
+  if (!fails.length && typeof window.__ONVISION === 'function') { try { await window.__ONVISION(JSON.parse(JSON.stringify(Object.assign({}, V2, { refs: undefined })))); } catch (e) {} }
   if (!fails.length) { cache[key] = V2; var ks = Object.keys(cache); if (ks.length > 30) delete cache[ks[0]]; lsSet('reels-vision-v1', cache); }
   return V2;
 }
@@ -3269,6 +3270,7 @@ async function createOne(tplKey, idx, step, opts) {
   }
   visCells(S.clips);
   var plan = opts.plan || (tpl.story && CELLS.length ? await storyPlan(tpl, target, opts.storyHook || hookChoice, opts.storyCtx || '', function (m) { step('plan', m); }) : await aiPlan(tpl, voiceWanted, hookChoice, target));
+  if (opts.storyStrict && plan.aiError) throw new Error('IA_LIMITE ' + plan.aiError); // en el servidor es mejor esperar que entregar un guion flojo
   if (voiceWanted && !plan.narration) plan.narration = localPlan(tpl, true, plan.hook).narration;
   if (voiceWanted && plan.narration && !opts.voice && !plan.scenes) plan.narration = tightenScript(plan.narration);
   var voice = opts.voice && voiceWanted ? opts.voice : null, voiceErr = '';
