@@ -39,7 +39,7 @@
     panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx';
     panel.innerHTML = '<main id="exito-view" style="max-width:760px;margin:0 auto;padding:0 14px 90px"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
-    window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', noPush: true, title: 'Taller de Éxito'};
+    window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Taller de Éxito'};
     if (!loaded) loaded = init().then(function () { window.SalaExitoEnv.firebase = window.firebase; return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 6e5)); });
     return loaded;
   }
@@ -51,6 +51,7 @@
   }
   async function open() {
     try { await ensure(); } catch (e) { alert('No se pudo abrir el Taller de Éxito: ' + e.message); return; }
+    var sp = document.getElementById('splash'); if (sp) sp.classList.add('hide'); // al entrar desde un aviso el menú principal quedaba encima
     panel.classList.add('show'); document.body.style.overflow = 'hidden';
     if (!/^#\/exito/.test(location.hash)) location.hash = '#/exito'; else route();
   }
