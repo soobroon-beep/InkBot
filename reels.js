@@ -3268,6 +3268,7 @@ async function createOne(tplKey, idx, step, opts) {
   if (CFG.vision !== false && S.clips.some(function (c) { return c.vframes && c.vframes.length; })) {
     try { await seeClips(S.clips, function (m) { step('plan', m); }); } catch (e) { visionErr = e.message; console.warn('[ojo]', e); }
   }
+  if (opts.storyStrict && visionErr && !opts.plan) throw new Error('IA_LIMITE visión: ' + visionErr);
   visCells(S.clips);
   var plan = opts.plan || (tpl.story && CELLS.length ? await storyPlan(tpl, target, opts.storyHook || hookChoice, opts.storyCtx || '', function (m) { step('plan', m); }) : await aiPlan(tpl, voiceWanted, hookChoice, target));
   if (opts.storyStrict && plan.aiError) throw new Error('IA_LIMITE ' + plan.aiError); // en el servidor es mejor esperar que entregar un guion flojo
