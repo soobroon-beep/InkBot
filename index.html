@@ -305,12 +305,6 @@ transition:transform .15s;
 .sp-api-inp::placeholder{color:#333}
 .sp-api-hint{font-family:'Space Mono',monospace;font-size:8px;color:#333;letter-spacing:1px}
 .sp-api-hint a{color:#505050;text-decoration:none}.sp-api-hint a:hover{color:#CC0000}
-.sp-ai-prov{flex:1;width:100%;font-size:11px;padding:10px}
-.sp-ai-help{font-family:'Space Mono',monospace;font-size:9.5px;line-height:1.55;color:#7a7a7a;letter-spacing:.3px}
-.sp-ai-status{color:#9a9a9a;border-top:1px solid #1c1c1c;padding-top:8px;word-break:break-word}
-.sp-ai-actions{flex-wrap:wrap}
-.sp-ai-link{font-family:'Space Mono',monospace;font-size:10px;color:#E8720C;text-decoration:none;letter-spacing:1px}.sp-ai-link:hover{color:#CC0000}
-#sp-ai-save:disabled{opacity:.5;cursor:wait}
 .sp-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:560px;width:100%}
 .sp-card{flex:1;min-width:220px;max-width:270px;background:#0d0d0d;border:1px solid #1c1c1c;padding:24px 22px 20px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .2s,transform .2s,box-shadow .2s;position:relative;overflow:hidden}
 @media(max-width:500px){
@@ -496,38 +490,17 @@ transition:transform .15s;
 .d-btn-dl-gold:hover{background:#E8720C;color:#000}
 </style>
 <script src="brain.js"></script>
+<script src="mis-llaves.js"></script>
 </head>
 
 <!-- ═══════════ SPLASH ═══════════ -->
 <div id="splash">
   <div id="splash-inner">
+  <button type="button" class="ia-btn ia-home" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button>
   <div class="sp-hero">
     <div class="sp-orn" aria-hidden="true"><span>✦</span><i></i><span>✦</span><i></i><span>✦</span></div>
     <div class="sp-brand">Ink<b>Bot</b></div>
     <div class="sp-ribbon"><span>Sistema de contenido · @v.sobrontt</span></div>
-  </div>
-  <div class="sp-api-block sp-hide" id="sp-ai-block">
-    <div class="sp-api-label">IA de INKBOT · solo textos de tatuaje</div>
-    <div class="sp-api-row">
-      <select class="sp-api-sel sp-ai-prov" id="sp-ai-prov">
-        <option value="auto">⚡ Automática gratis (sin configurar nada)</option>
-        <option value="gemini">Google Gemini · gratis con tu llave (recomendada)</option>
-        <option value="groq">Groq · gratis con tu llave (la más rápida)</option>
-        <option value="openrouter">OpenRouter · modelos gratis con tu llave</option>
-        <option value="pollinations">Pollinations · IA abierta (la anterior)</option>
-        <option value="custom">Mi propia IA (compatible con OpenAI)</option>
-      </select>
-    </div>
-    <div class="sp-ai-help" id="sp-ai-help"></div>
-    <div class="sp-api-row" id="sp-ai-url-row" style="display:none"><input class="sp-api-inp" id="sp-ai-url" type="url" autocomplete="off" placeholder="URL base · ej. https://api.deepseek.com/v1"></div>
-    <div class="sp-api-row" id="sp-ai-key-row" style="display:none"><input class="sp-api-inp" id="sp-ai-key" type="password" autocomplete="off" placeholder="API key"></div>
-    <div class="sp-api-row" id="sp-ai-model-row" style="display:none"><input class="sp-api-inp" id="sp-ai-model" type="text" autocomplete="off" placeholder="Modelo (opcional)"></div>
-    <div class="sp-api-row sp-ai-actions">
-      <button class="sp-api-sel" id="sp-ai-save" type="button">GUARDAR Y PROBAR</button>
-      <button class="sp-api-sel" id="sp-ai-puter" type="button" style="display:none">CONECTAR PUTER (GRATIS)</button>
-      <a class="sp-ai-link" id="sp-ai-keylink" href="#" target="_blank" rel="noopener" style="display:none"></a>
-    </div>
-    <div class="sp-ai-help sp-ai-status" id="sp-ai-status"></div>
   </div>
   <div class="sp-cards">
     <div class="sp-card c1" id="sp-inkbot">
@@ -610,7 +583,7 @@ transition:transform .15s;
     </div>
   </div>
   <div class="sp-brain" id="sp-brain"><span class="sb-ic">🧠</span><span class="sb-tx"><b>Cerebro de tatuaje</b><small id="sb-sub">Conectando con Neural Brain…</small></span><button type="button" id="sb-btn" class="sb-btn">Conectar</button></div>
-  <div class="sp-tools"><button class="sp-ai-toggle sp-set" id="sp-settings" type="button">⚙ Ajustes</button><button class="sp-ai-toggle" id="sp-ai-toggle" type="button">🤖 IA de textos</button></div>
+  <div class="sp-tools"><button class="sp-ai-toggle sp-set" id="sp-settings" type="button">⚙ Ajustes</button></div>
   </div><!-- /#splash-inner -->
 </div>
 <button id="btn-back">← Menú</button>
@@ -691,7 +664,7 @@ transition:transform .15s;
 
   <!-- MAIN: preview -->
   <div class="d-main">
-    <div class="d-mtop"><button class="hdr-back" type="button" aria-label="Volver al menú" onclick="document.getElementById('btn-back').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="d-mtop-t"><b>Diccionario</b><small>Visual · significado de símbolos</small></div><span class="d-mtop-k" aria-hidden="true">彫</span></div>
+    <div class="d-mtop"><button class="hdr-back" type="button" aria-label="Volver al menú" onclick="document.getElementById('btn-back').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="d-mtop-t"><b>Diccionario</b><small>Visual · significado de símbolos</small></div><span class="d-mtop-k" aria-hidden="true">彫</span><button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button></div>
     <div class="pick2 pick2-d" id="d-pick"></div>
     <div class="d-sf" id="d-sf">
       <canvas class="d-cbg" id="d-cv"></canvas>
@@ -765,7 +738,7 @@ transition:transform .15s;
     <button class="tab" data-tab="bank">🗂 Banco</button>
   </div>
   <div class="api-area">
-    <span class="api-sel" id="ai-badge" title="Cambiar la IA">🟢 IA · GRATIS</span>
+    <button type="button" class="ia-btn" id="ai-badge" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button>
   </div>
 </div>
 
@@ -1963,7 +1936,7 @@ document.getElementById('btn-gen').addEventListener('click',genStory);
 document.getElementById('btn-regen').addEventListener('click',genStory);
 // ── Banco de historias: una llamada = varias historias; «otra» sale al instante ──
 var STORY_BATCH=5;
-function storyKey(){return 'h|'+selType+'|'+(window._inkbotTema||'').trim().toLowerCase();}
+function storyKey(){return 'h|'+selType+'|'+(window._inkbotTema||'').trim().toLowerCase()+INKAI.bankTag();}
 function storyAccept(c){
   var b=c&&c.body||'';if(!b)return false;
   var _t=(window._inkbotTema||'').trim();
@@ -1972,8 +1945,8 @@ function storyAccept(c){
   if(isTooSimilarToAny(b,(feedbackMem.recentBodies||[]).slice(-20).map(function(x){return x.body;}),.55))return false;
   return true;
 }
-function refillStories(){
-  var k=storyKey(),type=selType;
+function refillStories(k0){
+  var k=k0||storyKey(),type=selType;
   // Una llamada = 1 idea en 2 versiones (A/B). Corto = rápido.
   return IDEAS.refill(k,function(){return buildPrompt(type,'','',1,IDEAS.bodies(k),true);},{maxTokens:1100});
 }
@@ -1988,6 +1961,7 @@ function storyBankLabel(){
   return n?' · 🔋 '+n+' lista'+(n>1?'s':''):(IDEAS.busy(storyKey())?' · preparando más…':'');
 }
 function prefetchStories(){
+  if(INKAI.isMine())return; // con tu llave no se prepara nada por adelantado: solo se gasta cuando tocas Generar
   if(IDEAS.count(storyKey())<1&&!IDEAS.busy(storyKey()))refillStories().catch(function(){});
 }
 window.prefetchStories=prefetchStories;
@@ -2001,14 +1975,14 @@ function genStory(){
   // Banco vacío: espera una tanda (solo esta vez)
   document.getElementById('btn-gen').disabled=true;setSt('st-gen','⚡ Creando 2 versiones…','ld');document.getElementById('sloader').style.display='flex';
   function attempt(tries){
-    return refillStories().then(function(){
+    return refillStories(k).then(function(){
       var x=IDEAS.take(k,storyPairAccept);
       if(!x&&tries>0)return attempt(tries-1);
       if(!x)throw new Error('La IA repitió temas que ya rechazaste. Intenta de nuevo.');
       return x;
     });
   }
-  attempt(2).then(function(x){showStoryPair(x,handle);prefetchStories();})
+  attempt(INKAI.isMine()?1:2).then(function(x){showStoryPair(x,handle);prefetchStories();})
     .catch(function(e){setSt('st-gen','Error: '+(e.message||'Intenta'),'err');})
     .finally(function(){document.getElementById('sloader').style.display='none';document.getElementById('btn-gen').disabled=false;});
 }
@@ -2448,10 +2422,9 @@ function buildSchedule(){var days=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 
 // ── API ───────────────────────────────────────────────
 // ── IA DE INKBOT · VARIOS PROVEEDORES · SOLO TEXTO ───────────────────────
-// Por defecto: "Automática gratis" → modelos potentes gratis vía Puter.js (sin API key)
-// y, si no se puede, la IA abierta de Pollinations. En el inicio puedes elegir otra:
-// Gemini (llave gratis), Groq (llave gratis, la más rápida), OpenRouter (modelos :free),
-// Pollinations o tu propia IA compatible con OpenAI. Nunca manda ni genera fotos.
+// SIEMPRE arranca con la IA gratis (sin llave ni ventanas). Tu llave se guarda en Ajustes y solo se usa
+// si la eliges arriba a la derecha: vale para TODA la app, vive en memoria (var use), nunca se guarda
+// y se borra al salir de la app (minimizar, bloquear o cerrar). Al volver a entrar, otra vez la gratis.
 var INKAI=(function(){
   var SYSTEM='Eres la IA creativa de INKBOT PRO, el sistema de contenido para Instagram de un tatuador profesional. Escribes siempre en español de México, claro, directo y apasionante.\n\n'
     +'TU ÚNICO MUNDO ES EL TATUAJE: historia del tatuaje, culturas y tradiciones tatuadas, símbolos y su significado, estilos, técnica, máquinas y tintas, cuidados y cicatrización, tatuadores y personas tatuadas célebres, el negocio del tatuaje y decisiones del cliente.\n'
@@ -2476,21 +2449,20 @@ var INKAI=(function(){
 
   // ── Proveedores disponibles ──
   var PROV={
-    auto:{label:'Automática gratis',short:'GRATIS',
-      help:'No tienes que configurar nada ni crear cuentas: pregunta A LA VEZ a dos IAs gratis sin llave ni ventanas (Kilo Gateway y OVHcloud: Llama 3.3 70B, Qwen…) y usa la que conteste primero. Si fallan: LLM7 y luego Pollinations. Cada pedido te da 2 versiones para elegir y deja otras 2 listas.'},
-    gemini:{label:'Google Gemini',short:'GEMINI',key:true,keyUrl:'https://aistudio.google.com/apikey',keyPh:'Llave de Gemini · AIza…',
-      models:['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite'],
-      help:'Recomendada para INKBOT: la que mejor sabe historia, culturas y símbolos, con muy buen español. Llave GRATIS y sin tarjeta en aistudio.google.com/apikey → «Create API key».'},
-    groq:{label:'Groq',short:'GROQ',key:true,keyUrl:'https://console.groq.com/keys',keyPh:'Llave de Groq · gsk_…',url:'https://api.groq.com/openai/v1/chat/completions',
-      models:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b','llama-3.1-8b-instant'],
-      help:'La más rápida: responde en 1-3 segundos con GPT-OSS 120B (y Llama 3.3 70B de respaldo). Llave GRATIS en console.groq.com/keys. Se guarda en tu cuenta.'},
-    openrouter:{label:'OpenRouter',short:'OPENROUTER',key:true,keyUrl:'https://openrouter.ai/keys',keyPh:'Llave de OpenRouter · sk-or-…',url:'https://openrouter.ai/api/v1/chat/completions',modelsUrl:'https://openrouter.ai/api/v1/models',
-      models:['deepseek/deepseek-chat-v3.1:free','meta-llama/llama-3.3-70b-instruct:free','openai/gpt-oss-120b:free'],
-      help:'Elige sola los mejores modelos gratis («:free»: DeepSeek, Llama, Qwen…). Llave gratis en openrouter.ai/keys. Si quieres, fija un modelo abajo.'},
-    pollinations:{label:'Pollinations',short:'POLLINATIONS',key:'optional',keyUrl:'https://enter.pollinations.ai',keyPh:'Llave Pollinations (opcional) · sk_…',
-      help:'La IA abierta que tenías antes. Sin llave: 1 respuesta cada ~45 s. Con llave gratis de enter.pollinations.ai no hay espera.'},
-    custom:{label:'Mi propia IA',short:'PROPIA',key:'optional',url:true,keyPh:'API key (si tu servicio la pide)',
-      help:'Cualquier servicio compatible con OpenAI (/v1/chat/completions): OpenAI, DeepSeek, Mistral, Together, LM Studio, Ollama… Pon la URL base, tu llave y el nombre del modelo.'}
+    auto:{label:'Automática gratis',short:'IA gratis',free:true},
+    kilo:{label:'Kilo',short:'Kilo',free:true},
+    ovh:{label:'OVHcloud',short:'OVH',free:true},
+    llm7:{label:'LLM7',short:'LLM7',free:true},
+    pollinations:{label:'Pollinations',short:'Pollinations',free:true},
+    claude:{label:'Claude',mine:true,by:'Anthropic',keyUrl:'https://platform.claude.com/settings/keys',keyPh:'sk-ant-…'},
+    openai:{label:'ChatGPT',mine:true,by:'OpenAI',keyUrl:'https://platform.openai.com/api-keys',keyPh:'sk-…'},
+    gemini:{label:'Gemini',mine:true,by:'Google',keyUrl:'https://aistudio.google.com/apikey',keyPh:'Llave de Google AI Studio'},
+    grok:{label:'Grok',mine:true,by:'xAI, la IA de X',keyUrl:'https://console.x.ai',keyPh:'xai-…'},
+    groq:{label:'Groq',mine:true,by:'modelos abiertos, muy rápida (no es Grok)',keyUrl:'https://console.groq.com/keys',keyPh:'gsk_…',url:'https://api.groq.com/openai/v1/chat/completions',
+      models:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b','llama-3.1-8b-instant']},
+    openrouter:{label:'OpenRouter',mine:true,by:'muchas IAs con una sola llave',keyUrl:'https://openrouter.ai/keys',keyPh:'sk-or-…',url:'https://openrouter.ai/api/v1/chat/completions',modelsUrl:'https://openrouter.ai/api/v1/models',
+      models:['deepseek/deepseek-chat-v3.1:free','meta-llama/llama-3.3-70b-instruct:free','openai/gpt-oss-120b:free']},
+    custom:{label:'Otra IA',mine:true,by:'cualquier servicio compatible con OpenAI',url:true,keyPh:'API key (si tu servicio la pide)'}
   };
 
   // ── Configuración guardada ──
@@ -2498,8 +2470,8 @@ var INKAI=(function(){
   function load(){
     var c=null;try{c=JSON.parse(localStorage.getItem(CFG_LS)||'null');}catch(e){}
     c=c&&typeof c==='object'?c:{};
-    if(!PROV[c.provider])c.provider='auto';
-    c.keys=c.keys||{};c.models=c.models||{};c.url=c.url||'';
+    c.provider='auto'; // la elección nunca se guarda: cada vez que abres la app, gratis
+    c.keys=c.keys||{};c.models=c.models||{};c.names=c.names||{};c.url=c.url||'';
     try{var old=(localStorage.getItem(OLD_KEY)||'').trim();if(old&&!c.keys.pollinations)c.keys.pollinations=old;}catch(e){}
     return c;
   }
@@ -2507,10 +2479,20 @@ var INKAI=(function(){
   function save(){try{localStorage.setItem(CFG_LS,JSON.stringify(cfg));localStorage.setItem(OLD_KEY,cfg.keys.pollinations||'');}catch(e){}}
   function getCfg(){return JSON.parse(JSON.stringify(cfg));}
   function setCfg(p){
-    Object.keys(p||{}).forEach(function(k){if(k==='keys'||k==='models')cfg[k]=Object.assign({},cfg[k],p[k]);else cfg[k]=p[k];});
-    if(!PROV[cfg.provider])cfg.provider='auto';
+    Object.keys(p||{}).forEach(function(k){if(k==='keys'||k==='models'||k==='names')cfg[k]=Object.assign({},cfg[k],p[k]);else cfg[k]=p[k];});
+    cfg.provider='auto';
+    if(PROV[use].mine&&!ready(use))use='auto';
     save();orCache=null;polCache=null;lastWarn='';status();
   }
+  // ── Qué IA se usa AHORA (solo en memoria) ──
+  var use='auto';
+  function ready(p){return p==='custom'?!!(cfg.url&&cfg.models.custom):!!keyOf(p);}
+  function active(){return PROV[use].free||ready(use)?use:'auto';}
+  function setUse(p){use=PROV[p]&&(PROV[p].free||ready(p))?p:'auto';lastWarn='';lastModel='';lastSource='';status();return use;}
+  function resetUse(){var was=!!PROV[use].mine;setUse('auto');return was;}
+  function isMine(){return !!PROV[active()].mine;}
+  // Las ideas listas se guardan aparte por IA: con la tuya elegida no te salen las de la gratis
+  function bankTag(){var p=active();return PROV[p].mine?'|'+p+':'+(cfg.models[p]||''):'';}
   function keyOf(p){return String(cfg.keys[p]||'').trim();}
 
   // ── Utilidades ──
@@ -2562,7 +2544,7 @@ var INKAI=(function(){
 
   // ── Google Gemini (API nativa, funciona directo desde el navegador) ──
   function gemCall(model,prompt,o,noThink){
-    var gc={temperature:o.temperature==null?.85:o.temperature,maxOutputTokens:Math.max(o.maxTokens||800,800)};
+    var gc={temperature:o.temperature==null?.85:o.temperature,maxOutputTokens:Math.max(o.maxTokens||800,800)+2000};
     if(o.wantJson)gc.responseMimeType='application/json';
     if(noThink)gc.maxOutputTokens+=3000;else gc.thinkingConfig={thinkingBudget:0};
     var body={systemInstruction:{parts:[{text:SYSTEM}]},contents:[{role:'user',parts:[{text:String(prompt)}]}],generationConfig:gc};
@@ -2580,57 +2562,12 @@ var INKAI=(function(){
     });
   }
 
-  // ── Puter.js: modelos grandes gratis sin API key (el usuario usa su cuenta gratis de Puter) ──
-  var puterP=null,puterOff=0;
-  var PUTER_MODELS=['google/gemini-2.5-flash','gpt-5.4-nano','deepseek/deepseek-chat'];
-  function loadPuter(){
-    if(window.puter&&window.puter.ai)return Promise.resolve(window.puter);
-    if(puterP)return puterP;
-    puterP=new Promise(function(res,rej){
-      var s=document.createElement('script');s.src='https://js.puter.com/v2/';s.async=true;
-      var t=setTimeout(function(){puterP=null;rej(err('Puter no cargó','network'));},15000);
-      s.onload=function(){clearTimeout(t);if(window.puter&&window.puter.ai)res(window.puter);else{puterP=null;rej(err('Puter no cargó','network'));}};
-      s.onerror=function(){clearTimeout(t);puterP=null;rej(err('No se pudo cargar Puter','network'));};
-      document.head.appendChild(s);
-    });
-    return puterP;
-  }
-  function puterText(r){
-    if(r==null)return '';if(typeof r==='string')return r;
-    var c=r.message&&r.message.content;
-    if(typeof c==='string')return c;
-    if(Array.isArray(c))return c.map(function(p){return p&&typeof p.text==='string'?p.text:'';}).join('');
-    if(typeof r.text==='string')return r.text;
-    return '';
-  }
-  function puterErr(e){
-    if(e&&e.kind)return e;
-    var m='';try{m=(e&&(e.message||(e.error&&(e.error.message||e.error.code))||e.code))||JSON.stringify(e)||'';}catch(x){m=String(e);}
-    m=String(m);
-    if(/fund|credit|balance|usage|quota|insufficient|limit/i.test(m))return err('Puter: sin saldo gratis por ahora.','quota');
-    if(/auth|sign|login|log in|cancel|closed|popup|denied|permission|unauthor|token/i.test(m))return err('Puter: no se inició sesión.','auth');
-    if(/model|not found|unknown|unsupported|invalid/i.test(m))return err('Puter: modelo no disponible.','model');
-    return err('Puter: '+m.slice(0,120),'server');
-  }
-  function puterCall(model,messages,o){
-    return loadPuter().then(function(p){
-      var call=p.ai.chat(messages,{model:model,temperature:o.temperature==null?.8:o.temperature,max_tokens:Math.max(o.maxTokens||800,800)});
-      var to=new Promise(function(_,rej){setTimeout(function(){rej(err('La IA tardó demasiado','abort'));},o.timeout||90000);});
-      return Promise.race([call,to]);
-    }).then(function(r){
-      var tx=clean(puterText(r));if(!tx)throw err('Puter no devolvió texto','server');return tx;
-    },function(e){throw puterErr(e);});
-  }
-  function connectPuter(){
-    return loadPuter().then(function(p){return p.auth.signIn();}).then(function(){puterOff=0;lastWarn='';status();return true;});
-  }
-
   // ── Pollinations (la IA abierta anterior). Sin llave: 1 respuesta cada ~45 s ──
   var POL_FREE_URL='https://text.pollinations.ai/openai',POL_FREE_MODELS='https://text.pollinations.ai/models';
   var POL_KEY_URL='https://gen.pollinations.ai/v1/chat/completions',POL_KEY_MODELS='https://gen.pollinations.ai/v1/models';
   var POL_OPEN=/mistral|llama|qwen|deepseek|gemma|glm|gpt-oss|kimi|nemotron|minimax/i,POL_BAD=/uncensored|roblox|unity|midijourney|rtist|evil|audio/i;
   var polCache=null,FREE_GAP=46000,nextAt=0,queue=Promise.resolve();
-  function polKey(){return keyOf('pollinations');}
+  function polKey(){return '';} // en la app la gratis va siempre sin llave
   function polModels(){
     if(polCache&&Date.now()-polCache.t<30*60000)return Promise.resolve(polCache.list);
     var k=polKey();
@@ -2649,8 +2586,8 @@ var INKAI=(function(){
       (function tick(){
         var ms=nextAt-Date.now();
         if(ms<=0){status();['#sloader p','#d-loader p'].forEach(function(q){var el=document.querySelector(q);if(el&&el.dataset.orig)el.textContent=el.dataset.orig;});return res();}
-        var s=Math.ceil(ms/1000),b=document.getElementById('ai-badge');
-        if(b)b.textContent='⏳ IA · '+s+' s';
+        var s=Math.ceil(ms/1000);
+        document.querySelectorAll('[data-ia-btn] span').forEach(function(b){b.textContent='Espera '+s+' s';});
         setLoading('⏳ IA abierta gratis: 1 respuesta cada 45 s · faltan '+s+' s');
         ['#sloader p','#d-loader p'].forEach(function(q){var el=document.querySelector(q);if(el){if(!el.dataset.orig)el.dataset.orig=el.textContent;el.textContent='Esperando turno de la IA · '+s+' s';}});
         setTimeout(tick,Math.min(1000,ms));
@@ -2687,8 +2624,8 @@ var INKAI=(function(){
   // ── Mi propia IA (compatible con OpenAI) ──
   function customCall(messages,o){
     var u=String(cfg.url||'').trim().replace(/\/+$/,''),m=String(cfg.models.custom||'').trim();
-    if(!u)return Promise.reject(err('Pon la URL de tu IA en el inicio.','auth'));
-    if(!m)return Promise.reject(err('Pon el nombre del modelo de tu IA en el inicio.','auth'));
+    if(!u)return Promise.reject(err('Pon la URL de tu IA en Ajustes.','auth'));
+    if(!m)return Promise.reject(err('Pon el nombre del modelo de tu IA en Ajustes.','auth'));
     if(!/\/chat\/completions$/.test(u))u+='/chat/completions';
     return tryModels([m],function(mm){return oaCall(u,keyOf('custom'),mm,messages,o,null,'Tu IA');},'Tu IA');
   }
@@ -2796,8 +2733,20 @@ var INKAI=(function(){
       return runPollinations(messages,o);
     });
   }
+  // Si guardaste la llave sin elegir modelo, usa el sugerido y lo deja puesto
+  function ensureModel(p){
+    if(!keyOf(p))return Promise.reject(err('Falta la llave.','auth'));
+    var m=String(cfg.models[p]||'').trim();if(m)return Promise.resolve(m);
+    return MisLlaves.models(p,keyOf(p)).then(function(l){m=MisLlaves.suggest(p,l);var a={},b={};a[p]=m;b[p]=(l.filter(function(x){return x.id===m;})[0]||{}).name||m;setCfg({models:a,names:b});return m;});
+  }
   function runProvider(p,prompt,messages,o){
-    if(p==='gemini'){if(!keyOf('gemini'))return Promise.reject(err('Falta la llave de Gemini.','auth'));return tryModels(modelsFor('gemini'),function(m){return gemCall(m,prompt,o);},'Gemini',2).then(function(t){lastSource='Gemini';return t;});}
+    if(p==='claude'||p==='openai'||p==='grok')return ensureModel(p).then(function(m){
+      return MisLlaves.chat(p,keyOf(p),m,messages[0].content,String(prompt),{timeout:o.timeout||60000,json:o.wantJson,max:o.max}).then(function(t){lastModel=m;lastSource=PROV[p].label;return clean(t);});
+    });
+    if(p==='gemini')return ensureModel(p).then(function(m){return tryModels([m],function(mm){return gemCall(mm,prompt,o);},'Gemini',0);}).then(function(t){lastSource='Gemini';return t;});
+    if(p==='kilo')return runKilo(messages,o);
+    if(p==='ovh')return runOVH(messages,o);
+    if(p==='llm7')return runLLM7(messages,o);
     if(p==='groq'){if(!keyOf('groq'))return Promise.reject(err('Falta la llave de Groq.','auth'));return tryModels(modelsFor('groq'),function(m){return oaCall(PROV.groq.url,keyOf('groq'),m,messages,o,null,'Groq');},'Groq',0).then(function(t){lastSource='Groq';return t;});}
     if(p==='openrouter'){if(!keyOf('openrouter'))return Promise.reject(err('Falta la llave de OpenRouter.','auth'));return orModels().then(function(list){return tryModels(list,function(m){return oaCall(PROV.openrouter.url,keyOf('openrouter'),m,messages,o,{'HTTP-Referer':location.origin&&location.origin!=='null'?location.origin:'https://github.com/soobroon-beep/InkBot','X-Title':'INKBOT PRO'},'OpenRouter');},'OpenRouter',2);}).then(function(t){lastSource='OpenRouter';return t;});}
     if(p==='custom')return customCall(messages,o).then(function(t){lastSource='Tu IA';return t;});
@@ -2805,14 +2754,22 @@ var INKAI=(function(){
     return runAuto(messages,o);
   }
 
+  // see(prompt,fotos) → texto. Para que TU IA vea los clips en Reels; null = esa IA no aplica y se usa la gratis
+  function see(prompt,imgs){
+    var p=active();if(!/^(claude|openai|gemini|grok)$/.test(p))return Promise.resolve(null);
+    return ensureModel(p).then(function(m){return MisLlaves.chat(p,keyOf(p),m,'Respondes en español de México y solo en el formato pedido.',String(prompt),{images:imgs,json:true,timeout:90000}).then(function(t){return {text:t,engine:PROV[p].label};});});
+  }
+
   // chat(prompt,{maxTokens,temperature}) → texto. Siempre solo texto (las fotos se ignoran).
   function chat(prompt,o){
     o=o||{};
     var messages=[{role:'system',content:SYSTEM+(window.BRAIN&&o.brain!==false?BRAIN.context():'')},{role:'user',content:String(prompt)}];
-    var p=cfg.provider;lastWarn='';
+    var p=active();lastWarn='';
+    if(PROV[p].mine)setLoading('✍️ Escribiendo con '+PROV[p].label+'…');
     var run=(p==='auto'||p==='pollinations')?runProvider(p,prompt,messages,o):runProvider(p,prompt,messages,o).catch(function(e){
       // Si tu IA elegida falla, no te quedas sin contenido: usa la gratis automática
-      lastWarn=PROV[p].label+': '+e.message+' → usando la IA gratis automática.';
+      lastWarn=PROV[p].label+': '+e.message.replace(/\.$/,'')+'. Este texto salió con la IA gratis.';
+      if(window.INK_TOAST)INK_TOAST('⚠ '+lastWarn);
       return runAuto(messages,o);
     });
     return run.then(function(tx){status();return tx;},function(e){status();throw e;});
@@ -2833,16 +2790,13 @@ var INKAI=(function(){
   // Después, una segunda pasada revisa que los datos sean verídicos y sobre tatuajes
 
   function json(prompt,o){
-    o=Object.assign({},o||{},{wantJson:true});var tries=0;
+    o=Object.assign({},o||{},{wantJson:true});var tries=0,top=isMine()?2:3; // con tu llave, un solo reintento
     function go(){tries++;return chat(prompt,o).then(parse).then(function(obj){
-      if(hasMeta(obj)&&tries<3)throw err('La IA se salió del tema','format');return obj;
-    }).catch(function(e){if((e.kind==='format'||e.kind==='server')&&tries<3)return go();throw e;});}
+      if(hasMeta(obj)&&tries<top)throw err('La IA se salió del tema','format');return obj;
+    }).catch(function(e){if((e.kind==='format'||e.kind==='server')&&tries<top)return go();throw e;});}
     return go().then(function(obj){
-      // Groq: la revisión aparte agota su límite gratis por minuto y hace esperar; las reglas de veracidad ya van en el pedido
-      // La revisión duplica el tiempo: se salta con la IA abierta lenta (45 s por respuesta)
-      // Con la IA gratis automática la revisión se hace dentro del mismo pedido (una sola llamada = el doble de rápido)
-      if(o.verify===false||cfg.provider==='auto'||lastSource==='Groq'||(lastSource==='Pollinations'&&!polKey()))return obj;
-      return verify(prompt,obj,o);
+      // La revisión aparte duplica el tiempo y el gasto: las reglas de veracidad ya van dentro del pedido
+      return o.verify===true?verify(prompt,obj,o):obj;
     });
   }
   // ── REVISOR DE VERACIDAD: revisa el contenido generado y corrige lo dudoso o no relacionado
@@ -2866,32 +2820,24 @@ var INKAI=(function(){
     }).catch(function(){return obj;});
   }
 
-  // Prueba rápida desde el inicio
-  function test(){
-    var t0=Date.now(),p=cfg.provider,q='Escribe UNA sola oración con un dato curioso y real sobre la historia del tatuaje. Solo la oración.';
-    var o={maxTokens:200,temperature:.7,timeout:30000};
-    var messages=[{role:'system',content:SYSTEM},{role:'user',content:q}];
-    // Con una IA propia se prueba solo esa (sin pasarse a las gratis), para que veas su error real
-    var run=(p==='auto'||p==='pollinations')?chat(q,o):runProvider(p,q,messages,o).then(function(t){lastWarn='';status();return t;},function(e){
-      var m=e.message||'No respondió';
-      if(e.kind==='network')m=PROV[p].label+': no se pudo conectar (revisa tu internet o que la llave esté completa).';
-      lastWarn='';status();throw err(m,e.kind);
-    });
-    return run
-      .then(function(tx){return {text:tx,ms:Date.now()-t0,source:lastSource,model:lastModel};});
+  // Prueba de una IA tuya desde Ajustes (solo cuando tocas «Probar»): un texto corto, sin pasarse a la gratis
+  function test(p){
+    var t0=Date.now(),q='Escribe UNA sola oración con un dato curioso y real sobre la historia del tatuaje. Solo la oración.';
+    var ms=[{role:'system',content:'Escribes en español de México, claro y directo.'},{role:'user',content:q}];
+    var keep=[lastWarn,lastModel,lastSource];
+    return runProvider(p,q,ms,{maxTokens:200,temperature:.7,timeout:30000}).then(function(t){var r={text:t,ms:Date.now()-t0,model:lastModel};back();return r;},function(e){back();throw e;});
+    function back(){lastWarn=keep[0];lastModel=keep[1];lastSource=keep[2];status();}
   }
-  function srcLabel(){return lastSource||(cfg.provider==='auto'?'GRATIS':PROV[cfg.provider].short);}
   function status(){
-    var b=document.getElementById('ai-badge');
-    if(b)b.textContent=(lastWarn?'🟡':'🟢')+' IA · '+srcLabel()+(lastModel?' · '+lastModel.replace(/^.*\//,''):'');
-    var s=document.getElementById('sp-ai-status');
-    if(s){
-      var base=lastModel?'Conectada · '+srcLabel()+' · '+lastModel+' · aprende de tus 👍 / 👎':(cfg.provider==='auto'?'Lista · IA gratis automática (sin configurar nada)':'Lista · '+PROV[cfg.provider].label);
-      s.textContent=lastWarn?'⚠ '+lastWarn:base;
-    }
+    var p=active(),mine=!!PROV[p].mine;
+    document.querySelectorAll('[data-ia-btn]').forEach(function(b){
+      b.classList.toggle('mine',mine);b.classList.toggle('warn',!!lastWarn);
+      b.querySelector('span').textContent=PROV[p].short||PROV[p].label;
+      b.querySelector('i').style.backgroundImage=mine&&p!=='custom'?'url(icons/marcas/'+p+'.svg)':'';
+    });
   }
-  return {chat:chat,json:json,parse:parse,status:status,test:test,connectPuter:connectPuter,getCfg:getCfg,setCfg:setCfg,PROV:PROV,SYSTEM:SYSTEM,
-    key:function(){return keyOf(cfg.provider==='auto'?'pollinations':cfg.provider);},get model(){return lastModel;},get source(){return lastSource;}};
+  return {chat:chat,json:json,parse:parse,status:status,test:test,active:active,isMine:isMine,ready:ready,setUse:setUse,resetUse:resetUse,bankTag:bankTag,see:see,getCfg:getCfg,setCfg:setCfg,PROV:PROV,SYSTEM:SYSTEM,
+    get warn(){return lastWarn;},get model(){return lastModel;},get source(){return lastSource;}};
 })();
 window.INKAI=INKAI;
 
@@ -2937,46 +2883,6 @@ var IDEAS=(function(){
 })();
 window.IDEAS=IDEAS;
 
-// ── Selector de IA en el inicio ──
-(function(){
-  var sel=document.getElementById('sp-ai-prov');if(!sel)return;
-  var help=document.getElementById('sp-ai-help'),urlRow=document.getElementById('sp-ai-url-row'),url=document.getElementById('sp-ai-url'),
-      keyRow=document.getElementById('sp-ai-key-row'),key=document.getElementById('sp-ai-key'),keyLink=document.getElementById('sp-ai-keylink'),
-      modelRow=document.getElementById('sp-ai-model-row'),model=document.getElementById('sp-ai-model'),
-      saveBtn=document.getElementById('sp-ai-save'),puterBtn=document.getElementById('sp-ai-puter'),st=document.getElementById('sp-ai-status');
-  function render(){
-    var c=INKAI.getCfg(),p=c.provider,P=INKAI.PROV[p];
-    sel.value=p;help.textContent=P.help;
-    keyRow.style.display=P.key?'flex':'none';
-    key.placeholder=P.keyPh||'API key';key.value=c.keys[p]||'';
-    keyLink.style.display=P.keyUrl?'inline':'none';if(P.keyUrl){keyLink.href=P.keyUrl;keyLink.textContent='Sacar llave gratis →';}
-    urlRow.style.display=P.url===true?'flex':'none';url.value=c.url||'';
-    modelRow.style.display=p==='auto'||p==='pollinations'?'none':'flex';
-    model.placeholder=p==='custom'?'Modelo · ej. gpt-4o-mini, deepseek-chat, llama3.1':'Modelo (opcional) · por defecto: '+(P.models&&P.models[0]||'automático');
-    model.value=c.models[p]||'';
-    puterBtn.style.display='none';
-    INKAI.status();
-  }
-  function store(){
-    var p=sel.value,k={},m={};k[p]=key.value.trim();m[p]=model.value.trim();
-    var patch={provider:p,models:m};if(INKAI.PROV[p].key)patch.keys=k;if(p==='custom')patch.url=url.value.trim();
-    INKAI.setCfg(patch);
-  }
-  sel.addEventListener('change',function(){INKAI.setCfg({provider:sel.value});render();});
-  [key,model,url].forEach(function(el){el.addEventListener('change',store);});
-  saveBtn.addEventListener('click',function(){
-    store();saveBtn.disabled=true;st.textContent='Probando la IA…';
-    INKAI.test().then(function(r){st.textContent='✓ Funciona · '+r.source+' · '+r.model+' · '+(r.ms/1000).toFixed(1)+' s — «'+r.text.slice(0,140)+'»';})
-      .catch(function(e){st.textContent='✗ '+(e.message||'No respondió');}).finally(function(){saveBtn.disabled=false;});
-  });
-  puterBtn.addEventListener('click',function(){
-    st.textContent='Abriendo Puter…';
-    INKAI.connectPuter().then(function(){st.textContent='✓ Puter conectado · IA gratis lista';}).catch(function(){st.textContent='No se conectó Puter. La app usará la IA abierta mientras tanto.';});
-  });
-  var badge=document.getElementById('ai-badge');
-  if(badge){badge.style.cursor='pointer';badge.title='Cambiar la IA';badge.addEventListener('click',function(){var b=document.getElementById('btn-back');if(b)b.click();setTimeout(function(){sel.scrollIntoView({behavior:'smooth',block:'center'});},150);});}
-  render();
-})();
 function getKey(){return 'free';} // ya no se necesita API key
 // Devuelve el JSON como texto para que el resto de la app siga igual (JSON.parse(raw...)). Solo texto: sin fotos.
 function callAI(key,prompt,image,maxTokens){return INKAI.json(prompt,{maxTokens:maxTokens||700}).then(function(o){return JSON.stringify(o);});}
@@ -3055,12 +2961,12 @@ function goDict(){if(!requireKey())return;splash.classList.add('hide');inkbotApp
 document.getElementById('sp-inkbot').addEventListener('click',goInkbot);
 document.getElementById('sp-dict').addEventListener('click',goDict);
 // Estudio de tatuajes (módulo aparte, ver bloque ESTUDIO al final)
-function goEstudio(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.open)ESTUDIO.open();}
+function goEstudio(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.open)ESTUDIO.open();INKAI.status();}
 document.getElementById('sp-estudio').addEventListener('click',goEstudio);
 // Reels virales (módulo aparte en reels.js)
 function goExito(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();if(window.EXITO)EXITO.open();}
 document.getElementById('sp-exito').addEventListener('click',goExito);
-function goReels(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.open)REELS.open();}
+function goReels(){splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.open)REELS.open();INKAI.status();}
 document.getElementById('sp-reels').addEventListener('click',goReels);
 // Generador de stencil (módulo aparte en stencil.js)
 document.getElementById('sp-stencil').addEventListener('click',function(){splash.classList.add('hide');if(window.STENCIL)STENCIL.open();});
@@ -3083,7 +2989,6 @@ if(location.hash==='#/nube')setTimeout(function(){history.replaceState(null,'',l
   });
   if(window.BRAIN){BRAIN.onChange(paint);paint();}else document.getElementById('sp-brain').style.display='none';
 })();
-document.getElementById('sp-ai-toggle').addEventListener('click',function(){var b=document.getElementById('sp-ai-block'),inner=document.getElementById('splash-inner');b.classList.toggle('sp-hide');if(!b.classList.contains('sp-hide')){inner.insertBefore(b,this.nextSibling);b.scrollIntoView({behavior:'smooth',block:'center'});}});
 btnBack.addEventListener('click',goSplash);
 /* ── Barra inferior en celular: ⚙ Opciones + ⚡ Generar, y el estado de la IA siempre a la vista ── */
 (function(){
@@ -3327,7 +3232,7 @@ function callDictAPI(prompt){return callAI('free',prompt,null,900);}
 
 // ── Banco del diccionario: varias cards por llamada; «otra» sale al instante ──
 var DICT_BATCH=4;
-function dictKey(){return 'd|'+dSelType+'|'+(dTemaInp.value||'').trim().toLowerCase();}
+function dictKey(){return 'd|'+dSelType+'|'+(dTemaInp.value||'').trim().toLowerCase()+INKAI.bankTag();}
 function dCardName(c){return ((c&&c.name1||'')+' '+(c&&c.name2||'')).trim();}
 function dictAccept(c){
   var b=c&&c.body||'';if(!b)return false;
@@ -3366,8 +3271,8 @@ function buildDictBatchPrompt(type,n,pending){
   return body+'\n\nGENERA '+n+' SÍMBOLO'+(n>1?'S DISTINTOS':'')+(tema?' de verdad de '+tema:'')+' y escribe CADA UNO en 2 VERSIONES de card (A y B) sobre EXACTAMENTE el mismo símbolo, para que el usuario elija la que mejor se vea: la A directa y contundente; la B más narrativa o intrigante. Distinto eyebrow, nombre/acomodo y redacción; los mismos datos reales. Todo REAL (nada inventado), SIN citar fuentes, y con gancho que haga parar la historia.'+PICK.hint('diccionario')
     +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"tipo":"'+(tema?'la clave de su símbolo, o tema':'la clave entre corchetes de su símbolo')+'","v":['+card+',{…versión B con las mismas claves…}]}]}';
 }
-function refillDict(){
-  var k=dictKey(),type=dSelType;
+function refillDict(k0){
+  var k=k0||dictKey(),type=dSelType;
   // Una llamada = 1 símbolo en 2 versiones (A/B)
   return IDEAS.refill(k,function(){return buildDictBatchPrompt(type,1,IDEAS.bodies(k));},{maxTokens:1400});
 }
@@ -3376,7 +3281,7 @@ function dictPairAccept(x){
   if(!vs.length)return false;
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
-function prefetchDict(){if(IDEAS.count(dictKey())<1&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
+function prefetchDict(){if(INKAI.isMine())return;if(IDEAS.count(dictKey())<1&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
 function genDict(){
   if(window.sendTopic)sendTopic('diccionario',dTemaInp.value,dSelType);
   document.getElementById('d-dl-area').classList.remove('show');
@@ -3387,14 +3292,14 @@ function genDict(){
   document.getElementById('d-btn-regen').style.display='none';
   setDSt('⚡ Creando 2 versiones…','ld');
   function attempt(tries){
-    return refillDict().then(function(){
+    return refillDict(k).then(function(){
       var x=IDEAS.take(k,dictPairAccept);
       if(!x&&tries>0)return attempt(tries-1);
       if(!x)throw new Error('La IA repitió datos que ya rechazaste. Intenta de nuevo.');
       return x;
     });
   }
-  attempt(2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
+  attempt(INKAI.isMine()?1:2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
     document.getElementById('d-loader').classList.remove('show');
     setDSt('Error: '+(e.message||'Intenta'),'err');
   });
@@ -3777,14 +3682,14 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
     +'<button type="button" data-val="original"><img src="icon-192.png" alt="">Original</button>'
     +'<button type="button" data-val="dark"><img src="icon-dark-192.png" alt="">Fondo negro</button>'
     +'</div><div class="appicon-msg2"></div></div>'
-    +'<div class="aj-sec"><div class="aj-t">Inteligencia artificial</div><div class="aj-note" id="aj-cloud"></div><button type="button" class="aj-btn" id="aj-ia">🤖 Elegir IA de textos</button></div>'
+    +'<div class="aj-sec" id="aj-ia"><div class="aj-t">Mis IAs (API key)</div><div class="aj-note">Toda la app usa la <b>IA gratis</b>. Tu llave solo se usa cuando la eliges arriba a la derecha, y al salir de la app regresa la gratis.</div><div id="aj-ia-box"></div><div class="aj-note" id="aj-cloud"></div></div>'
     +'<div class="aj-sec"><div class="aj-t">Mantenimiento</div>'
     +'<button type="button" class="aj-btn" id="aj-ideas">🧹 Borrar ideas ya preparadas</button>'
     +'<button type="button" class="aj-btn" id="aj-ab">↺ Reiniciar lo aprendido de A/B</button>'
     +'<div class="aj-msg" id="aj-msg"></div></div>'
     +'</div>';
   document.body.appendChild(modal);
-  function openModal(){modal.style.display='flex';var h=document.getElementById('handle');document.getElementById('aj-handle').value=h?h.value:'';}
+  function openModal(){modal.style.display='flex';document.dispatchEvent(new Event('ink-ajustes'));var h=document.getElementById('handle');document.getElementById('aj-handle').value=h?h.value:'';}
   // El handle se escribe una sola vez aquí y se usa en Historias y en el Diccionario
   function setHandle(v){['handle','d-handle'].forEach(function(id){var e=document.getElementById(id);if(e){e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));}});}
   modal.addEventListener('input',function(e){if(e.target.id==='aj-handle')setHandle(e.target.value);});
@@ -3792,11 +3697,11 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
   function ajMsg(t){var m=document.getElementById('aj-msg');m.textContent=t;setTimeout(function(){m.textContent='';},4000);}
   modal.addEventListener('click',function(e){
     var id=e.target.id;
-    if(id==='aj-ia'){closeModal();var t=document.getElementById('sp-ai-toggle'),b=document.getElementById('sp-ai-block');if(b&&b.classList.contains('sp-hide'))t.click();else if(b)b.scrollIntoView({behavior:'smooth',block:'center'});}
     if(id==='aj-ideas'){if(window.IDEAS&&IDEAS.clear)IDEAS.clear();ajMsg('✓ Listo: las siguientes ideas se crean nuevas');}
     if(id==='aj-ab'){try{localStorage.removeItem('inkbot_choices_v1');}catch(x){}ajMsg('✓ Listo: vuelve a aprender desde cero cómo eliges');}
   });
   document.getElementById('sp-settings').addEventListener('click',openModal);
+  window.INK_AJUSTES=openModal;
   function closeModal(){modal.style.display='none';}
   modal.addEventListener('click',function(e){if(e.target===modal)closeModal();});
   document.getElementById('appicon-close').addEventListener('click',closeModal);
@@ -4670,6 +4575,7 @@ ES.mount=function(){
    '<header class="es-top"><button class="es-ib" data-act="back" aria-label="Atrás">'+i('back')+'</button>'+
    '<div class="es-title"><b id="es-tt">ESTUDIO</b><small id="es-ts"></small></div>'+
    '<span class="es-sync" id="es-sync"><i></i><span></span></span>'+
+   '<button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button>'+
    '<button class="es-ib" data-act="buscar" aria-label="Buscar">'+i('search')+'</button></header>'+
    '<div class="es-body"><nav class="es-rail" id="es-rail"></nav><main class="es-main" id="es-main"></main></div>'+
    '<button class="es-fab" id="es-fab" style="display:none" aria-label="Agregar">'+i('plus')+'</button>'+
@@ -5665,7 +5571,7 @@ ES.render=render;
   var DOC='ia-textos',AT='inkbot_ia_sync_at',PEND='inkbot_ia_sync_pending';
   function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}}
   function ready(){return ES.S&&ES.S.user&&ES.S.user.uid!=='demo'&&ES.S.loaded&&ES.S.loaded.ajustes;}
-  function pick(c){return {provider:c.provider,keys:c.keys||{},models:c.models||{},url:c.url||''};}
+  function pick(c){return {provider:'auto',keys:c.keys||{},models:c.models||{},names:c.names||{},url:c.url||''};}
   function hasKey(c){return Object.keys(c.keys||{}).some(function(k){return String(c.keys[k]||'').trim();});}
   var origSet=INKAI.setCfg;
   function push(){
@@ -5679,21 +5585,19 @@ ES.render=render;
     if(!ready())return paint();
     var d=ES.get('ajustes',DOC),seen=+(ls(AT)||0);
     if(d&&d.act>seen&&ls(PEND)!=='1'){            // en la cuenta hay algo más nuevo → se usa aquí
-      origSet(pick(d));ls(AT,String(d.act));
-      var st=document.getElementById('sp-ai-status');if(st)st.textContent='☁ IA cargada desde tu cuenta';
+      origSet(pick(d));ls(AT,String(d.act));document.dispatchEvent(new Event('ink-ajustes'));
     }else if(!d?hasKey(INKAI.getCfg()):ls(PEND)==='1'){push();}  // primera vez o cambios sin subir
     paint();
   }
   function paint(){
     var el=document.getElementById('aj-cloud');if(!el)return;
-    var c=INKAI.getCfg(),pv=(INKAI.PROV[c.provider]||{}).label||'Automática gratis';
-    if(ready())el.innerHTML='☁ <b>'+pv+'</b> guardada en tu cuenta ('+(ES.S.user.email||'Google')+'). No tienes que volver a configurarla.';
-    else el.innerHTML='📱 <b>'+pv+'</b> guardada en este celular. Para guardarla también en tu cuenta, entra una vez a <b>Estudio</b> con Google.';
+    if(ready())el.textContent='☁ Tus llaves se guardan en tu cuenta ('+(ES.S.user.email||'Google')+').';
+    else el.innerHTML='📱 Tus llaves se guardan en este aparato. Para guardarlas también en tu cuenta, entra una vez a <b>Estudio</b> con Google.';
   }
   ES.onChange(sync);
   // Arranca la cuenta en segundo plano (si ya entraste antes con Google, no pide nada)
   setTimeout(function(){try{ES.start();}catch(e){}},2500);
-  document.addEventListener('click',function(e){if(e.target&&e.target.id==='sp-settings')setTimeout(paint,50);});
+  document.addEventListener('ink-ajustes',function(){setTimeout(paint,50);});
   window.INK_IA_SYNC={push:push,sync:sync};
 })();
 </script>
@@ -5755,7 +5659,6 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .sp-ai-toggle{border:2px solid var(--b2)!important;border-radius:999px!important;color:var(--mut2)!important;background:var(--surf)!important;padding:9px 18px!important;font-weight:500}
 .sp-api-block{border:2px solid var(--b2)!important;border-radius:18px!important;background:var(--surf)!important;box-shadow:4px 4px 0 #000;max-width:640px!important}
 .sp-api-sel,.sp-api-inp{border-radius:10px!important;border:2px solid var(--b2)!important;background:var(--bg)!important}
-#sp-ai-save{background:var(--k-red)!important;color:#fff!important;border-color:#000!important;font-weight:700;box-shadow:2px 2px 0 #000}
 @media(max-width:500px){
   .sp-brand{font-size:54px!important}
   .sp-ribbon{font-size:12px;padding:5px 22px;letter-spacing:2px}
@@ -5843,7 +5746,6 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .tab{height:36px!important;border-radius:999px!important;border:1.5px solid var(--b2)!important;padding:0 14px!important;font-family:'DM Sans',sans-serif!important;font-size:12.5px!important;font-weight:500;letter-spacing:.2px!important;text-transform:none!important;color:var(--mut2)!important;background:var(--surf2)!important}
 .tab:hover{color:var(--k-cream)!important}
 .tab.active{background:var(--k-red)!important;border-color:#000!important;color:#fff!important;box-shadow:2px 2px 0 #000;font-weight:700}
-#ai-badge{border-radius:999px!important;border:1.5px solid var(--b2)!important;background:var(--surf2)!important;font-family:'DM Sans',sans-serif!important;font-size:11.5px!important;padding:7px 12px!important;color:var(--mut2)!important;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:769px){
   .sidebar{top:60px!important}
   .main{height:calc(100vh - 60px)}
@@ -5982,6 +5884,7 @@ body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
   #dict-app .d-main{padding-bottom:230px!important}
 }
 </style>
+<script src="ia-selector.js"></script>
 <script src="reels.js"></script>
 <script src="exito-taller.js"></script>
 <link rel="stylesheet" href="stencil.css">

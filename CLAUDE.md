@@ -15,7 +15,7 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 ## Reglas para todos los proyectos
 - Nunca se pierden datos del usuario: nada de borrar, renombrar o migrar claves, colecciones o historial sin respaldo y sin que él lo apruebe.
 - Este repositorio es PÚBLICO: ni llaves, ni correos, ni datos de personas en el código, en los registros o en los commits.
-- La IA por defecto es gratis, sin cuentas ni ventanas; la IA propia del usuario solo se usa si él la configura, y si falla se regresa a la gratis.
+- La IA por defecto es gratis, sin cuentas ni ventanas; la IA propia del usuario (su API key) solo se usa si él la elige arriba a la derecha; vale para toda la app, nunca se guarda como elección, al salir de la app regresa la gratis, y si falla también.
 - No inventar datos, resultados ni cifras. Lo simulado se marca como simulado.
 - Rediseñar = identidad visual nueva y completa, sin tocar funciones. Si no pide rediseño, se respeta el aspecto actual.
 
@@ -44,5 +44,5 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 - `reels.js` es el único motor de video: también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). No crear otro ni romper esa entrada.
 
 ## Mapa
-- `index.html` (≈560 KB: Historias, Diccionario, Estudio, menú; solo grep) · `reels.js` (≈384 KB; guía en `REELS.md`) · `stencil.js` y `stencil-worker.js` · `exito-taller.js` (Taller de Éxito) · `brain.js` (conexión con Neural Brain) · `ESTUDIO.md`
+- `index.html` (≈560 KB: Historias, Diccionario, Estudio, menú; solo grep) · `reels.js` (≈384 KB; guía en `REELS.md`) · `stencil.js` y `stencil-worker.js` · `exito-taller.js` (Taller de Éxito) · `ia-selector.js` (botón de IA y llaves en Ajustes) y `mis-llaves.js` (Claude, ChatGPT, Gemini, Grok…); `INKAI` en `index.html` decide cuál se usa · `brain.js` (conexión con Neural Brain) · `ESTUDIO.md`
 - No leer `voz/` ni `vendor/`.

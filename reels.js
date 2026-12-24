@@ -670,7 +670,8 @@ function visGrab(clip, src, t) {
 }
 function visKey() {
   var k = { gemini: '', groq: '' };
-  try { var c = window.INKAI && INKAI.getCfg ? INKAI.getCfg() : null; if (c && c.keys) { k.gemini = c.keys.gemini || ''; k.groq = c.keys.groq || ''; } } catch (e) {}
+  // la llave de Ajustes solo cuenta si la elegiste (arriba a la derecha); Gemini va por INKAI.see
+  try { if (INKAI.active() === 'groq') k.groq = INKAI.getCfg().keys.groq || ''; } catch (e) {}
   if (CFG.geminiKey) k.gemini = CFG.geminiKey;
   if (window.__VISION_KEYS) { k.gemini = k.gemini || window.__VISION_KEYS.gemini || ''; k.groq = k.groq || window.__VISION_KEYS.groq || ''; }
   return k;
@@ -694,6 +695,12 @@ async function groqVision(key) {
 }
 async function visionAI(prompt, imgs, onp) {
   var k = visKey(), errs = [];
+  if (window.INKAI && INKAI.see && INKAI.isMine()) {
+    try {
+      onp && onp('Tu IA está viendo tus clips…');
+      var mine = await INKAI.see(prompt, imgs); if (mine) return { data: parseJSON(mine.text), engine: mine.engine };
+    } catch (e) { errs.push(e.message); if (window.INK_TOAST) INK_TOAST('⚠ Tu IA no pudo ver los clips (' + e.message + '). Sigo con la gratis.'); }
+  }
   if (k.gemini) {
     for (var m of ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite']) {
       try {
@@ -2221,7 +2228,7 @@ function decode(ab) {
 var GEM_VOICES = { hombre: 'Puck', mujer: 'Zephyr' };
 function geminiKey() {
   if (CFG.geminiKey) return CFG.geminiKey;
-  try { var c = window.INKAI && window.INKAI.getCfg && window.INKAI.getCfg(); return (c && c.keys && c.keys.gemini) || ''; } catch (e) { return ''; }
+  try { return INKAI.active() === 'gemini' ? INKAI.getCfg().keys.gemini || '' : ''; } catch (e) { return ''; }
 }
 function pcmToWav(bytes, rate) {
   var ab = new ArrayBuffer(44 + bytes.length), v = new DataView(ab), u = new Uint8Array(ab);
@@ -3527,7 +3534,7 @@ function build() {
   if (!document.querySelector('link[data-reels-font]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap'; l.setAttribute('data-reels-font', '1'); document.head.appendChild(l); }
   root = document.createElement('div'); root.id = 'reels-app';
   root.innerHTML = ''
-    + '<div class="rv-top"><button class="rv-ib" id="rv-back" aria-label="Atrás">←</button><div class="rv-tt" id="rv-tt">Crear reel</div><button class="rv-ib" id="rv-gear" aria-label="Ajustes">⚙</button></div>'
+    + '<div class="rv-top"><button class="rv-ib" id="rv-back" aria-label="Atrás">←</button><div class="rv-tt" id="rv-tt">Crear reel</div><button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button><button class="rv-ib" id="rv-gear" aria-label="Ajustes">⚙</button></div>'
     + '<div class="rv-steps" id="rv-steps">' + STEPS.map(function (x) { return '<div><i></i>' + x + '</div>'; }).join('') + '</div>'
     + '<div class="rv-body" id="rv-body">'
     // PASO 1
@@ -3602,7 +3609,7 @@ function build() {
     + '<div class="rv-sec"><h3>Tu marca</h3>'
     + '<div class="rv-lb">Usuario</div><input class="rv-in" id="rv-c-handle"><div class="rv-lb">Ciudad</div><input class="rv-in" id="rv-c-ciudad"><div class="rv-lb">Estilo</div><input class="rv-in" id="rv-c-estilo"><div class="rv-lb">Texto final</div><input class="rv-in" id="rv-c-cta">'
     + '<div class="rv-lb">Texto final («Agenda por DM»)</div><div class="rv-seg" id="rv-c-marca"><button data-m="1">Sí</button><button data-m="0">No</button></div></div>'
-    + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google y los textos salen al instante.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"><div style="height:8px"></div><input class="rv-in" id="rv-c-evoice" placeholder="ID de TU voz clonada en ElevenLabs (opcional)"><div class="rv-hint">Tu propia voz conecta más con tus clientes. En elevenlabs.io → Voices → «Instant Voice Clone» graba 1–2 minutos hablando normal y copia aquí su «Voice ID». Si está puesta, todos tus reels narran con tu voz.</div></div>'
+    + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"><div style="height:8px"></div><input class="rv-in" id="rv-c-evoice" placeholder="ID de TU voz clonada en ElevenLabs (opcional)"><div class="rv-hint">Tu propia voz conecta más con tus clientes. En elevenlabs.io → Voices → «Instant Voice Clone» graba 1–2 minutos hablando normal y copia aquí su «Voice ID». Si está puesta, todos tus reels narran con tu voz.</div></div>'
     + '<div class="rv-sec"><h3>🧠 Tu cerebro de tatuaje</h3><div class="rv-p" id="rv-brain" style="white-space:pre-wrap;max-height:260px;overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="rv-b g" id="rv-brain-go" style="padding:10px 14px">Aprender ahora</button><a class="rv-b g" href="../Neural-Brain-Claude/" target="_blank" rel="noopener" style="padding:10px 14px;text-decoration:none">Abrir Neural Brain</a></div></div>'
     + '<div class="rv-sec"><h3>Lo que la app aprendió de ti</h3><div class="rv-p" id="rv-learn" style="white-space:pre-wrap"></div><button class="rv-b g" id="rv-learn-reset" style="padding:10px 14px">Olvidar mis gustos</button></div>'
     + '<div class="rv-sec"><h3>👁 La IA ve tus clips</h3><p class="rv-p">Antes de editar, la IA mira cuadros de tus clips: encuentra la reacción del cliente, el mejor momento del resultado, cada etapa y lo que de verdad se ve, para cortar y escribir mejor. Usa tu llave de Gemini o Groq (o la IA gratis). Solo se mandan cuadros pequeños, no el video.</p><div class="rv-seg" id="rv-c-vis"><button data-o="1">Sí</button><button data-o="0">No</button></div></div>'
@@ -3730,8 +3737,6 @@ function wire() {
 }
 function setGemKey(k) {
   CFG.geminiKey = k || ''; saveCfg();
-  // la misma llave hace que los textos con IA salgan al instante
-  try { if (k && window.INKAI && INKAI.getCfg().provider === 'auto') INKAI.setCfg({ provider: 'gemini', keys: { gemini: k } }); } catch (e) {}
 }
 function renderVoice() {
   var box = $('#rv-vnat'); if (!box) return;
@@ -3761,9 +3766,7 @@ function fillSettings() {
   $('#rv-learn-reset').onclick = function () { LEARN = { cuts: -1, speed: 0, trans: 0, ramp: 0, teaser: null, durMul: 1, notes: [], styles: {}, fx: 'normal', tools: {}, hookTypes: {} }; saveLearn(); $('#rv-learn').textContent = learnText(); toast('Listo, empiezo de cero'); };
   ['handle', 'ciudad', 'estilo', 'cta'].forEach(function (k) { $('#rv-c-' + k).value = CFG[k] || ''; });
   $('#rv-c-eleven').value = CFG.elevenKey || ''; $('#rv-c-evoice').value = CFG.elevenVoice || ''; $('#rv-c-gem').value = CFG.geminiKey || '';
-  var I = window.INKAI, own = I && I.getCfg && I.getCfg().provider !== 'auto';
-  $('#rv-ai-info').textContent = own ? 'Usando tu IA: ' + (I.PROV[I.getCfg().provider] || {}).label + '. Se cambia en el menú principal de INKBOT.'
-    : 'Gratis, sin cuentas ni ventanas (Pollinations). Responde más o menos 1 vez por minuto. Si quieres que sea instantánea, en el menú principal de INKBOT pon una llave gratis de Gemini o Groq.';
+  var I = window.INKAI; $('#rv-ai-info').textContent = I && I.isMine && I.isMine() ? 'Ahora usa tu IA: ' + I.PROV[I.active()].label + '.' : 'Gratis, sin cuentas ni ventanas. Para usar la tuya, elígela arriba a la derecha.';
   renderHistory();
 }
 function segWire(sel, attr, onSet, getV) {
@@ -4306,7 +4309,7 @@ var NUBE = (function () {
     var keep = ['desc', 'about', 'tpl', 'style', 'hook', 'hooksAI', 'hookModel', 'audio', 'beatStyle', 'versions', 'tools', 'noSong', 'dur', 'trendId'], o = {};
     keep.forEach(function (k) { if (S[k] !== undefined) o[k] = S[k]; });
     var ls = {};
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^reels-|^inkbot_logo|^inkbot_ai_cfg$/.test(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^reels-|^inkbot_logo/.test(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
     return { v: 1, S: o, ls: ls, clips: S.clips.map(function (c) { return { name: c.name, kind: c.kind, city: !!c.city }; }), at: Date.now() };
   }
   // el audio que vive solo en tu celular (canción tuya, audio en tendencia guardado o el del viral copiado) viaja también
