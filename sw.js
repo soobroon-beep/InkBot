@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v75';
+const CACHE = 'inkbot-v76';
 const ASSETS = [
   './',
   './index.html',

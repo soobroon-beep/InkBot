@@ -1328,8 +1328,10 @@ var TEMA=(function(){
     'una leyenda o creencia real de {t} que terminó convertida en tatuaje, y qué busca quien se la tatúa',
     'por qué la gente se tatúa algo de {t}: el momento de su vida, la promesa, el recuerdo o la persona que hay detrás',
     'un famoso, deportista, músico o personaje de película que de verdad lleva un tatuaje de {t} (solo si estás completamente seguro; si no, cuenta el significado de un diseño de {t})'];
+  // La IA gratis inventa tatuajes de famosos: ese ángulo solo va con tu IA Pro
   var angI=Math.floor(Math.random()*ANG.length);
-  function angle(tema){return ANG[(angI++)%ANG.length].replace(/\{t\}/g,tema);}
+  function pro(){return !!(window.INKAI&&INKAI.isMine());}
+  function angle(tema){var a=pro()?ANG:ANG.slice(0,4);return a[(angI++)%a.length].replace(/\{t\}/g,tema);}
   // Reglas que comparten Historias y Diccionario cuando hay tema
   function rules(tema){
     return 'LO MÁS IMPORTANTE:\n'
@@ -1341,8 +1343,9 @@ var TEMA=(function(){
   }
   function ask(tema,kind,sd){
     var otras=ideas(tema,8);
+    var limpio=pro()?'':'NO menciones a ninguna persona famosa ni nombres propios de gente, ni años, siglos, cifras o porcentajes: cuenta el significado, la leyenda o el motivo de quien se lo tatúa.\n';
     return sd?'CUENTA ESTE HECHO REAL (es verdad; no le agregues datos que no estén aquí ni lo cambies por otro):\n«'+sd.h+'»\n'
-      :'ESCRIBE SOBRE: '+angle(tema)+'.\n'+(otras.length?'Diseños reales de '+tema+' que sí se tatúan, por si te sirven (elige uno poco obvio): '+otras.join('; ')+'.\n':'');
+      :'ESCRIBE SOBRE: '+angle(tema)+'.\n'+(otras.length?'Diseños reales de '+tema+' que sí se tatúan, por si te sirven (elige uno poco obvio): '+otras.join('; ')+'.\n':'')+limpio;
   }
   // ¿El texto trata del tema Y del tatuaje? Lo que no pase aquí nunca se muestra
   var TAT=/tatu(a|e|o|ó|ar|aj|ad)|tatú|\btinta|\baguja|en la piel/i;
@@ -1353,11 +1356,27 @@ var TEMA=(function(){
     var f=String(c.body||'').split(/[.!?…;]+\s+/).filter(Boolean),z=f[f.length-1]||'';
     return f.length>1&&!f.slice(0,-1).some(function(x){return /tat[uú]|tinta|aguja/i.test(x);})&&/^(y )?(hoy|ahora|actualmente)\b|como s[ií]mbolo/i.test(z);
   }
+  // Sin un hecho comprobado de por medio, la IA gratis no puede dar años, cifras ni nombres de personas: ahí es donde inventa
+  function risky(tema,c){
+    var b=[c.body,c.title1,c.title2,c.name1,c.name2].join('. ');
+    if(/\b(1\d{3}|20\d\d)\b|\bsiglos? [IVX]+\b|\d+ ?%|\d+ por ciento|\b(actor|actriz|cantante|futbolista|guitarrista|rapero|boxeador|celebridad|famos[oa])\b/i.test(b))return true;
+    var ok=norm(tema+' '+match(tema).map(function(e){return e.ideas.join(' ');}).join(' ')+' estados unidos nueva zelanda edad media el rey la reina san santa virgen dia de muertos viejo mundo');
+    var re=/([a-záéíóúñü,;:] )([A-ZÁÉÍÓÚÑ][a-záéíóúñü]{2,}) (?:de |del |von |van )?([A-ZÁÉÍÓÚÑ][a-záéíóúñü]{2,})/g,m;
+    while((m=re.exec(String(c.body||''))))if(ok.indexOf(norm(m[2]))===-1||ok.indexOf(norm(m[3]))===-1)return true;
+    return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]{2,} [A-ZÁÉÍÓÚÑ][a-záéíóúñü]{2,}\b/.test(String(c.body||''))&&ok.indexOf(norm(String(c.body).split(' ')[1]))===-1;
+  }
   function fits(tema,c,x){
     if(!(x&&x._sem?TAT:/tat[uú]/i).test([c.title1,c.title2,c.name1,c.name2,c.body].join(' ')))return false;
     var txt=norm([c.eyebrow,c.title1,c.title2,c.name1,c.name2,c.body,c.cta].join(' '));
-    if(x&&x._sem){var b=words(txt).join(' ');var hit={};words(x._sem.t+' '+x._sem.h).forEach(function(w){if(b.indexOf(w)!==-1)hit[w]=1;});return Object.keys(hit).length>=2;}
-    if(glued(c))return false;
+    // Con hecho real: el texto tiene que contar ESE hecho, no solo compartir una palabra suelta (navidad, invierno, símbolo…)
+    if(x&&x._sem){
+      if(glued(c)&&!glued({body:x._sem.h}))return false;
+      var gen={tatua:1,navid:1,invie:1,simbo:1,dicie:1};words(tema).forEach(function(w){gen[w]=1;});
+      var de={},su={};words(txt).forEach(function(w){de[w]=1;});words(x._sem.t+' '+x._sem.h).forEach(function(w){if(!gen[w])su[w]=1;});
+      var k=Object.keys(su),n=k.filter(function(w){return de[w];}).length;
+      return n>=Math.max(2,Math.ceil(k.length*.3));
+    }
+    if(glued(c)||(!pro()&&risky(tema,c)))return false;
     var own=words(tema);if(!own.length)own=norm(tema).split(' ').filter(function(w){return w.length>2;});
     own=own.map(function(w){return w.replace(/e?s$/,'');}); // lobos = lobo
     if(own.some(function(w){return txt.indexOf(w)!==-1;}))return true;
@@ -1380,8 +1399,10 @@ var TEMA=(function(){
   // Pide a la IA sin hacerte esperar: con un tema del banco, si no contesta bien en 20 s salen 2 hechos reales del tema
   // (lo que la IA mande después queda listo para la siguiente)
   function orReady(tema,kind,run,tries){
-    if(!seedSet(tema))return run(tries,{});
     var late={},t;
+    // Tema escrito a mano: no hay hecho comprobado de respaldo, así que se espera a la IA, pero con tope
+    if(!seedSet(tema))return Promise.race([run(tries,late),new Promise(function(_,no){t=setTimeout(function(){late.on=true;no(new Error('La IA gratis está lenta con este tema. Toca otra vez: lo que llegue se queda listo.'));},75000);})])
+      .finally(function(){clearTimeout(t);});
     return Promise.race([run(1,late),new Promise(function(_,no){t=setTimeout(function(){late.on=true;no(new Error('lenta'));},20000);})])
       .catch(function(){late.on=true;var a=ready(tema,kind),b=ready(tema,kind);return {tipo:a.tipo,v:a.body===b.body?[a]:[a,b]};})
       .then(function(x){clearTimeout(t);return x;});
@@ -1904,12 +1925,18 @@ function refillStories(k0){
   var k=k0||storyKey(),mz=MEZCLA[selType],type=mz?mz[Math.floor(Math.random()*mz.length)]:selType;
   // Una llamada = 1 idea en 2 versiones (A/B). Corto = rápido.
   var tema=(window._inkbotTema||'').trim();
-  if(tema){var sd=TEMA.seed(tema,'historia');return IDEAS.refill(k,function(){return temaPrompt(tema,'historia',sd,IDEAS.bodies(k));},{maxTokens:1100,brain:'estilo',deco:function(x){if(sd)x._sem=sd;}});}
+  if(tema){var sd=TEMA.seed(tema,'historia');return IDEAS.refill(k,function(){return temaPrompt(tema,'historia',sd,IDEAS.bodies(k));},{maxTokens:1100,brain:'estilo',rapido:!sd,deco:function(x){if(sd)x._sem=sd;}});}
   return IDEAS.refill(k,function(){return buildPrompt(type,'','',1,IDEAS.bodies(k),true);},{maxTokens:1100});
 }
 // Acepta un par: se queda con las versiones buenas (si una sale mal, se muestra solo la otra)
+function corta(y){
+  var b=String(y.body||'').trim();
+  if(b.length>250){var f=b.match(/[^.!?…]+[.!?…]+/g)||[b],r='';for(var i=0;i<f.length&&(r+f[i]).length<=250;i++)r+=f[i];if(r.length>=80)y.body=r.trim();}
+  if((String(y.title1||'')+String(y.title2||'')).length>34&&String(y.title1||'').length>8)y.title2='';
+  return y;
+}
 function storyPairAccept(x){
-  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(y,x);});
+  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(corta(y),x);});
   if(!vs.length)return false;
   TEMA.two((window._inkbotTema||'').trim(),'historia',x,vs);
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
@@ -2564,8 +2591,10 @@ var INKAI=(function(){
   }
   // Carrera: pregunta a las IAs gratis A LA VEZ y se queda con la primera que contesta bien
   function race(messages,o){
-    var ctl=new AbortController(),oo=Object.assign({},o,{signal:ctl.signal,timeout:Math.min(o.timeout||40000,40000)});
+    var ctl=new AbortController(),oo=Object.assign({},o,{signal:ctl.signal,timeout:Math.min(o.timeout||40000,o.rapido?20000:40000)});
     var runners=[runKilo,runOVH].map(function(fn){return fn(messages,oo);});
+    // Historias y cards: si a los 6 s nadie contesta, entra otra IA gratis a la carrera
+    if(o.rapido&&Date.now()>=l7Off)runners.push(sleep(6000).then(function(){if(ctl.signal.aborted)throw err('ya contestó otra','abort');return runLLM7(messages,oo);}));
     return new Promise(function(res,rej){
       var left=runners.length,last=null;
       runners.forEach(function(p){
@@ -2580,7 +2609,7 @@ var INKAI=(function(){
     setLoading('Preguntando a la IA gratis más rápida…');
     return race(messages,o).catch(function(e1){
       if(Date.now()<l7Off)throw e1;
-      return runLLM7(messages,o).catch(function(e){l7Off=Date.now()+(e.kind==='rate'?90000:10*60000);throw e;});
+      return runLLM7(messages,o.rapido?Object.assign({},o,{timeout:20000}):o).catch(function(e){l7Off=Date.now()+(e.kind==='rate'?90000:10*60000);throw e;});
     }).catch(function(e){
       lastWarn=(lastWarn?lastWarn+' ':'')+'Las IAs rápidas gratis no respondieron ('+e.message+') · usando la IA abierta (más lenta).';
       return runPollinations(messages,o);
@@ -2710,7 +2739,7 @@ var IDEAS=(function(){
   // refill(key, promptFn, opts) → promesa con cuántas ideas nuevas llegaron
   function refill(key,promptFn,o){
     if(inflight[key])return inflight[key];
-    var p=INKAI.json(promptFn(),{maxTokens:(o&&o.maxTokens)||2000,temperature:.8,brain:o&&o.brain}).then(function(obj){
+    var p=INKAI.json(promptFn(),{maxTokens:(o&&o.maxTokens)||2000,temperature:.8,brain:o&&o.brain,rapido:!!(o&&o.rapido)}).then(function(obj){
       var arr=Array.isArray(obj&&obj.ideas)?obj.ideas:Array.isArray(obj&&obj.historias)?obj.historias:[];
       // Pares de versiones {tipo, v:[A,B]}: el par se guarda junto y se filtra por su versión A
       arr=arr.map(function(x){if(x&&Array.isArray(x.v)){x.v=x.v.filter(function(y){return y&&typeof y==='object'&&String(y.body||'').trim();});if(x.v.length)x.body=x.v[0].body;}return x;});
@@ -3119,7 +3148,7 @@ function refillDict(k0){
   var k=k0||dictKey(),type=dSelType;
   // Una llamada = 1 símbolo en 2 versiones (A/B)
   var tema=dTemaInp.value.trim();
-  if(tema){var sd=TEMA.seed(tema,'card');return IDEAS.refill(k,function(){return temaPrompt(tema,'card',sd,IDEAS.bodies(k));},{maxTokens:1400,brain:'estilo',deco:function(x){if(sd)x._sem=sd;}});}
+  if(tema){var sd=TEMA.seed(tema,'card');return IDEAS.refill(k,function(){return temaPrompt(tema,'card',sd,IDEAS.bodies(k));},{maxTokens:1400,brain:'estilo',rapido:!sd,deco:function(x){if(sd)x._sem=sd;}});}
   return IDEAS.refill(k,function(){return buildDictBatchPrompt(type,1,IDEAS.bodies(k));},{maxTokens:1400});
 }
 function dictPairAccept(x){

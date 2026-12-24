@@ -3,6 +3,22 @@
    Formato: 'Título corto|hecho' (máx. 235 caracteres, sin fuentes). Antes de agregar una, comprueba que sea verdad.
    kw = palabras que prueban que el texto sí trata del tema. */
 window.TEMA_SEMILLAS = {
+  japon: {
+    kw: 'japon|irezumi|samurai|kimono|yakuza|edo|oni\\b|hannya|koi|carpa|dragon|tebori|horimono|kuniyoshi|sakura|cerezo|geisha|budis|fudo',
+    s: [
+      'Bomberos con dragones|En el Japón de Edo, los bomberos se tatuaban dragones de agua en la espalda: creían que ese dragón los protegía del fuego cuando entraban a las casas en llamas.',
+      'Los 108 héroes|En 1827, Kuniyoshi dibujó a los héroes del Suikoden cubiertos de tatuajes. Fueron tan populares que la gente de Japón quiso llevar esos mismos dragones y guerreros en la piel.',
+      'Prohibido tatuarse|Japón prohibió el tatuaje en 1872 para verse moderno ante el mundo. Siguió prohibido hasta 1948, y mientras tanto los maestros tatuaron a escondidas.',
+      'El rey y su dragón|Antes de ser rey de Inglaterra, Jorge V viajó a Japón como joven marino en 1881 y se tatuó un dragón en el brazo.',
+      'Marca de ladrón|En el Japón antiguo a algunos criminales los marcaban con tatuajes en el brazo o en la frente. Muchos los taparon con diseños más grandes: así el castigo terminó convertido en adorno.',
+      'La franja vacía|El traje tatuado japonés suele dejar una franja de piel limpia al centro del pecho. Así, con el kimono entreabierto, nadie sabe que debajo hay un cuerpo entero tatuado.',
+      'Hannya no es demonio|La máscara hannya que tantos se tatúan no es un demonio cualquiera: es una mujer consumida por los celos. Vista de frente da miedo; inclinada, parece que llora.',
+      'A mano, sin máquina|El tebori es el tatuaje japonés hecho a mano: agujas atadas a un mango que el maestro empuja con ritmo. Un cuerpo completo puede tomar años de sesiones.',
+      'La carpa que sube|La carpa koi se tatúa por una leyenda: la que logra subir la cascada se convierte en dragón. Por eso la lleva quien está peleando contra corriente.',
+      'El oni que cuida|El oni es un demonio, pero tatuado cambia de bando: muchos lo llevan como guardián, con la idea de que su cara feroz espanta a los malos espíritus.',
+      'Flor de un rato|La flor de cerezo dura unos días y cae. En el tatuaje japonés acompaña a guerreros y calaveras para recordar lo mismo: la vida es hermosa porque se acaba.'
+    ]
+  },
   navidad: {
     kw: 'navid|nochebuen|belen|natividad|reyes magos|santa\\b|santa claus|krampus|reno|renos|ciervo|diciembre|invierno|frio|adviento|grinch|skellington|regal|juguete|posada|nacimiento|cuetlaxochitl|muerdago|sagrada familia|coronas',
     s: [
