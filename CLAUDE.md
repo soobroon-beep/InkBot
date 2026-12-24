@@ -30,7 +30,7 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 
 ## Contenido
 - Datos reales sobre tatuaje, que enganchen. Sin mostrar «Fuente» y sin inventar.
-- TODO va ligado al tatuaje y al tema elegido a la vez: historias, leyendas, artistas o costumbres reales donde se cruzan (Navidad → peregrinos que se tatúan en Belén, Santa tatuado…). Nunca un dato del tema con la palabra «tatuaje» pegada. Los hechos reales por fecha viven en `temas.js`; `TEMA.fits` descarta lo que no cumpla. Tema sin hechos en `temas.js`: la IA gratis no puede dar famosos, años ni cifras (los inventa); si un tema se usa mucho, agrega ahí hechos comprobados.
+- TODO va ligado al tatuaje y al tema elegido a la vez: historias, leyendas, artistas o costumbres reales donde se cruzan (Navidad → peregrinos que se tatúan en Belén, Santa tatuado…). Nunca un dato del tema con la palabra «tatuaje» pegada. Los hechos reales por fecha viven en `temas.js`; `TEMA.fits` descarta lo que no cumpla. Tema sin hechos en `temas.js`: la IA gratis no puede dar famosos, años ni cifras (los inventa); si un tema se usa mucho, agrega ahí hechos comprobados (`TEMA_SEMILLAS` por fecha o cultura, `TEMA_SIMBOLOS` por símbolo).
 - El contenido trata de verdad del tema pedido. Japonés solo si él lo pide; si no, temas variados. No repetir temas.
 - Historias: paso 1 Tema (escribirlo o elegirlo de la lista es lo mismo, siempre uno solo) y paso 2 Diseño. Diccionario: solo Tema.
 - Acciones del resultado: Me gusta, Repetida y Descargar (video; es el botón principal). Nunca descarga imágenes: no poner PNG. Botones con iconos SVG (`#ic-…`), sin emojis.

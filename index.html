@@ -1311,7 +1311,13 @@ var TEMA=(function(){
   var SEM=window.TEMA_SEMILLAS||{},USED='inkbot_semillas_v1';
   function words(t){return norm(t).split(' ').filter(function(w){return w.length>4&&!STOP[w];}).map(function(w){return w.slice(0,5);});}
   // Semillas (hechos reales tema×tatuaje) solo si pidió ese tema a secas; «Navidad en Japón» lo resuelve la IA
-  function seedSet(tema){var m=match(tema);return m.length===1&&SEM[m[0].id]&&norm(tema).split(' ').length<=4?m[0].id:'';}
+  // Los símbolos (dragón, lobo, rosa…) también: «tatuajes de lobos» = lobo
+  var SIM=window.TEMA_SIMBOLOS||{},simRe=Object.keys(SIM).map(function(k){SEM['s_'+k]={kw:'\\b('+SIM[k].re+')\\b',s:SIM[k].s};return ['s_'+k,new RegExp('^('+SIM[k].re+')$')];});
+  function seedSet(tema){
+    var t=norm(tema).replace(/[^a-z0-9ñ ]+/g,' ').replace(/^\s*(tatuajes? |disenos? |simbolos? )?(de(l)? )?(la |el |los |las |un |una )?/,'').trim();
+    for(var i=0;i<simRe.length;i++)if(simRe[i][1].test(t))return simRe[i][0];
+    var m=match(tema);return m.length===1&&SEM[m[0].id]&&norm(tema).split(' ').length<=4?m[0].id:'';
+  }
   // Da la semilla que lleva más tiempo sin salir; cuando ya salieron todas, a ratos deja que la IA proponga otra
   function seed(tema,kind){
     var id=seedSet(tema);if(!id)return null;
