@@ -31,6 +31,8 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 ## Contenido
 - Datos reales sobre tatuaje, que enganchen. Sin mostrar «Fuente» y sin inventar.
 - El contenido trata de verdad del tema pedido. Japonés solo si él lo pide; si no, temas variados. No repetir temas.
+- Historias: paso 1 Tema (escribirlo o elegirlo de la lista es lo mismo, siempre uno solo) y paso 2 Diseño. Diccionario: solo Tema.
+- Acciones del resultado: Me gusta, Repetida y Descargar (video; es el botón principal). Nunca descarga imágenes: no poner PNG. Botones con iconos SVG (`#ic-…`), sin emojis.
 - 2 versiones por tema, ni más ni menos. No se agregan fotos de sus tatuajes en Historias ni en Diccionario.
 - En público se usa @v.sobrontt. Nunca apodos familiares.
 
