@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v73';
+const CACHE = 'inkbot-v74';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './stencil-worker.js',
   './brain.js',
   './mis-llaves.js',
+  './temas.js',
   './ia-selector.js',
   './icons/marcas/claude.svg',
   './icons/marcas/openai.svg',

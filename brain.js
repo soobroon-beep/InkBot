@@ -128,8 +128,9 @@
   function logout() { return boot().then(function () { return m.Au.signOut(auth); }); }
 
   // Lo que la IA de InkBot recibe en cada pedido
-  function context() {
+  function context(soloEstilo) {
     if (st.off || !st.learned || !st.learned.text) return '';
+    if (soloEstilo) return '\n\nCÓMO LE GUSTA QUE ESCRIBAS (úsalo SOLO para el tono, el largo y el gancho; ignora los temas y símbolos que mencione, porque hoy pidió un tema concreto):\n' + clip(st.learned.text, 900);
     return '\n\nCEREBRO DE TATUAJE DEL USUARIO (lo que aprendió de sus gustos en InkBot y en Neural Brain; síguelo, sobre todo sus «Reglas para su próximo contenido» y evita lo que NO le gusta; nunca lo menciones):\n' + clip(st.learned.text, 2200);
   }
   function ago(t) { var s = (Date.now() - t) / 1000; if (s < 90) return 'hace un momento'; if (s < 3600) return 'hace ' + Math.round(s / 60) + ' min'; if (s < 86400) return 'hace ' + Math.round(s / 3600) + ' h'; return 'hace ' + Math.round(s / 86400) + ' días'; }

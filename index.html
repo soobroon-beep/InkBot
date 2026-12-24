@@ -470,6 +470,7 @@ transition:transform .15s;
 </style>
 <script src="brain.js"></script>
 <script src="mis-llaves.js"></script>
+<script src="temas.js"></script>
 </head>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ic-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/></symbol><symbol id="ic-like" viewBox="0 0 24 24"><path d="M12 20.3S3.6 15.4 3.6 9.3A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.4 2.6c0 6.1-8.4 11-8.4 11z"/></symbol><symbol id="ic-rep" viewBox="0 0 24 24"><path d="M4 9.5A5.5 5.5 0 0 1 9.5 4H19M16 1.2L19 4l-3 2.8M20 14.5A5.5 5.5 0 0 1 14.5 20H5M8 22.8L5 20l3-2.8"/></symbol><symbol id="ic-opt" viewBox="0 0 24 24"><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15.2" cy="7" r="2.3"/><circle cx="8.8" cy="17" r="2.3"/></symbol><symbol id="ic-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="ic-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 14H11l-1 7.5L19 10h-6.5z"/></symbol><symbol id="ic-new" viewBox="0 0 24 24"><path d="M20 11.5A8 8 0 1 0 17.7 17.6M20.5 5v6.5H14"/></symbol><symbol id="ic-story" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 17.5h4"/></symbol><symbol id="ic-week" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></symbol><symbol id="ic-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 7v5.2l3.3 2"/></symbol><symbol id="ic-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.2 4.3a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/></symbol><symbol id="ic-bank" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16.3 6.5 20.5z"/></symbol><symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6.5 6.5l1 14h9l1-14"/></symbol></svg>
@@ -1251,8 +1252,8 @@ var TEMA=(function(){
      mk:['manaia','koru','hei-tiki','moko','pe\'a','malu','honu','mango'],
      ideas:['El tā moko maorí','El koru, la espiral del helecho','Manaia, el guardián','Hei-tiki','El pe\'a samoano','El malu de las mujeres samoanas','Honu, la tortuga','Mangō, el tiburón','El capitán Cook y la palabra «tatau» (1769)']},
     {id:'navidad',re:/navid|christmas|nochebuen|yule|reyes magos/i,
-     mk:['krampus','yule','julbock','muerdago','acebo','nochebuena','befana','belen','reno'],
-     ideas:['Krampus, el demonio que castiga a los niños malos','Yule, el invierno nórdico','Julbock, la cabra de Yule','El muérdago de los druidas','La estrella de Belén y la estrella náutica','La flor de nochebuena (cuetlaxóchitl)','La Befana italiana','El acebo','Santa Lucía y la luz de invierno','Los reyes magos y los tres dones']},
+     mk:['krampus','belen','reno','grinch','skellington','nochebuena'],
+     ideas:['la estrella de Belén de los peregrinos','un reno en estilo tradicional','Krampus','la flor de nochebuena','el Grinch','Jack Skellington','una esfera con el nombre de un familiar','la letra de una tarjeta de Navidad','un copo de nieve','los tres Reyes Magos']},
     {id:'halloween',re:/hallow|samhain|bruj|terror|miedo/i,
      mk:['samhain','jack','banshee','vampiro','dracula','bruja','murcielago','cuervo','hombre lobo'],
      ideas:['Samhain, la noche celta en que se abre el velo','Stingy Jack y la calabaza','La banshee','Vlad III y Drácula','Las brujas y el gato negro','El cuervo de Poe','El hombre lobo y la luna llena','El memento mori','La araña y su tela','El murciélago']},
@@ -1306,13 +1307,87 @@ var TEMA=(function(){
     (texts||[]).forEach(function(t){var seen={};norm(t).split(' ').forEach(function(w){if(w.length<5||STOP[w]||tw[w]||seen[w]||/^\d+$/.test(w))return;seen[w]=1;cnt[w]=(cnt[w]||0)+1;});});
     return Object.keys(cnt).filter(function(w){return cnt[w]>=min;}).sort(function(a,b){return cnt[b]-cnt[a];}).slice(0,8);
   }
+  // ── TEMA + TATUAJE, siempre juntos ──
+  var SEM=window.TEMA_SEMILLAS||{},USED='inkbot_semillas_v1';
+  function words(t){return norm(t).split(' ').filter(function(w){return w.length>4&&!STOP[w];}).map(function(w){return w.slice(0,5);});}
+  // Semillas (hechos reales tema×tatuaje) solo si pidió ese tema a secas; «Navidad en Japón» lo resuelve la IA
+  function seedSet(tema){var m=match(tema);return m.length===1&&SEM[m[0].id]&&norm(tema).split(' ').length<=4?m[0].id:'';}
+  // Da la semilla que lleva más tiempo sin salir; cuando ya salieron todas, a ratos deja que la IA proponga otra
+  function seed(tema,kind){
+    var id=seedSet(tema);if(!id)return null;
+    var mem={};try{mem=JSON.parse(localStorage.getItem(USED)||'{}')||{};}catch(e){}
+    var k=kind+'|'+id,used=mem[k]||[],all=SEM[id].s,free=all.map(function(_,i){return i;}).filter(function(i){return used.indexOf(i)===-1;}),i;
+    if(free.length)i=free[Math.floor(Math.random()*free.length)];
+    else{if(Math.random()<.4)return null;i=used[0];}
+    mem[k]=used.filter(function(x){return x!==i;}).concat(i);try{localStorage.setItem(USED,JSON.stringify(mem));}catch(e){}
+    var p=all[i].split('|');return {t:p[0],h:p[1]};
+  }
+  // Ángulos para cualquier tema: en todos, el tatuaje es el centro
+  var ANG=['un diseño de {t} que la gente de verdad se tatúa: de dónde viene y qué significa llevarlo en la piel',
+    'una tradición o hecho histórico real donde {t} y el tatuaje se cruzan (quién se tatuaba, dónde y por qué)',
+    'una leyenda o creencia real de {t} que terminó convertida en tatuaje, y qué busca quien se la tatúa',
+    'por qué la gente se tatúa algo de {t}: el momento de su vida, la promesa, el recuerdo o la persona que hay detrás',
+    'un famoso, deportista, músico o personaje de película que de verdad lleva un tatuaje de {t} (solo si estás completamente seguro; si no, cuenta el significado de un diseño de {t})'];
+  var angI=Math.floor(Math.random()*ANG.length);
+  function angle(tema){return ANG[(angI++)%ANG.length].replace(/\{t\}/g,tema);}
+  // Reglas que comparten Historias y Diccionario cuando hay tema
+  function rules(tema){
+    return 'LO MÁS IMPORTANTE:\n'
+      +'1. Es sobre '+tema+' Y sobre tatuajes AL MISMO TIEMPO. El tatuaje es el centro de la historia: quién se lo hace, qué diseño es, por qué o qué significa en la piel. Si al quitar la palabra «tatuaje» el texto sigue igual, está MAL.\n'
+      +'2. PROHIBIDO contar una tradición o un dato de '+tema+' y al final pegarle «hoy se tatúa» o «se tatuaba como símbolo».\n'
+      +'3. Todo REAL. No inventes nombres, pueblos, siglos, fechas ni cifras. Si no estás seguro de un nombre o una fecha, no lo pongas: cuenta la idea sin ese dato.\n'
+      +'4. No digas de dónde salió la información: nada de fuentes, estudios, museos ni «según».\n'
+      +'5. Español de México, claro, correcto y con gancho. Frases completas que se entiendan a la primera.\n';
+  }
+  function ask(tema,kind,sd){
+    var otras=ideas(tema,8);
+    return sd?'CUENTA ESTE HECHO REAL (es verdad; no le agregues datos que no estén aquí ni lo cambies por otro):\n«'+sd.h+'»\n'
+      :'ESCRIBE SOBRE: '+angle(tema)+'.\n'+(otras.length?'Diseños reales de '+tema+' que sí se tatúan, por si te sirven (elige uno poco obvio): '+otras.join('; ')+'.\n':'');
+  }
+  // ¿El texto trata del tema Y del tatuaje? Lo que no pase aquí nunca se muestra
+  var TAT=/tatu(a|e|o|ó|ar|aj|ad)|tatú|\btinta|\baguja|en la piel/i;
+  function hasTattoo(c){return TAT.test([c.title1,c.title2,c.name1,c.name2,c.body].join(' '));}
+  // Tatuaje «pegado»: solo aparece en la última frase tipo «Hoy se tatúa como símbolo de…»
+  function glued(c){
+    if(/tat[uú]/i.test([c.title1,c.title2,c.name1,c.name2].join(' ')))return false;
+    var f=String(c.body||'').split(/[.!?…;]+\s+/).filter(Boolean),z=f[f.length-1]||'';
+    return f.length>1&&!f.slice(0,-1).some(function(x){return /tat[uú]|tinta|aguja/i.test(x);})&&/^(y )?(hoy|ahora|actualmente)\b|como s[ií]mbolo/i.test(z);
+  }
+  function fits(tema,c,x){
+    if(!/tat[uú]/i.test(String(c.body||'')+' '+[c.title1,c.title2,c.name1,c.name2].join(' ')))return false;
+    var txt=norm([c.eyebrow,c.title1,c.title2,c.name1,c.name2,c.body,c.cta].join(' '));
+    if(x&&x._sem){var b=words(txt).join(' ');var hit={};words(x._sem.t+' '+x._sem.h).forEach(function(w){if(b.indexOf(w)!==-1)hit[w]=1;});return Object.keys(hit).length>=3;}
+    if(glued(c))return false;
+    var own=words(tema);if(!own.length)own=norm(tema).split(' ').filter(function(w){return w.length>2;});
+    own=own.map(function(w){return w.replace(/e?s$/,'');}); // lobos = lobo
+    if(own.some(function(w){return txt.indexOf(w)!==-1;}))return true;
+    var m=match(tema);
+    if(m.length)return m.some(function(e){return (SEM[e.id]&&new RegExp(SEM[e.id].kw,'i').test(txt))||e.mk.some(function(k){return txt.indexOf(norm(k))!==-1;});});
+    return own.some(function(w){return norm(x&&x.enlace||'').indexOf(w)!==-1;});
+  }
+  // Si la IA falla o se sale del tema, se usa la semilla tal cual: siempre hay algo real y ligado al tema
+  function ready(tema,kind){
+    var sd=seed(tema,kind);if(!sd){var id=seedSet(tema);if(!id)return null;var p=SEM[id].s[Math.floor(Math.random()*SEM[id].s.length)].split('|');sd={t:p[0],h:p[1]};}
+    var w=sd.t.split(' '),n=Math.ceil(w.length/2),a=w.slice(0,n).join(' '),z=w.slice(n).join(' '),acc=w[w.length-1];
+    return kind==='card'?{tipo:'tema',eyebrow:tema.toUpperCase().slice(0,22),name1:a,name2:z,accent:acc,nameJp:'',body:sd.h,cta:''}
+      :{tipo:'historia',eyebrow:tema.toUpperCase().slice(0,22),title1:a,title2:z,accent:acc,body:sd.h,cta:'¿Te lo tatuarías?'};
+  }
+  // Pide a la IA sin hacerte esperar: con un tema del banco, si no contesta bien en 20 s salen 2 hechos reales del tema
+  // (lo que la IA mande después queda listo para la siguiente)
+  function orReady(tema,kind,run,tries){
+    if(!seedSet(tema))return run(tries,{});
+    var late={},t;
+    return Promise.race([run(1,late),new Promise(function(_,no){t=setTimeout(function(){late.on=true;no(new Error('lenta'));},20000);})])
+      .catch(function(){late.on=true;var a=ready(tema,kind),b=ready(tema,kind);return {tipo:a.tipo,v:a.body===b.body?[a]:[a,b]};})
+      .then(function(x){clearTimeout(t);return x;});
+  }
   // Bloque de reglas que va en el prompt cuando hay tema
   function block(tema,kind,usados){
     var hints=ideas(tema,10,usados);
     var known=match(tema).length>0;
     return '\n\n'+(kind==='card'?'TEMA DE LA CARD: ':'TEMA DE LA HISTORIA: ')+tema+'\n'
       +'REGLA TEMÁTICA ABSOLUTA (manda sobre todo lo demás):\n'
-      +'- El contenido debe TRATAR DE '+tema+': un símbolo, diseño, personaje, criatura, mito, leyenda, tradición o hecho histórico que PERTENEZCA de verdad a '+tema+' y se tatúe o tenga relación real con el tatuaje.\n'
+      +rules(tema)+'- El contenido debe TRATAR DE '+tema+': un símbolo, diseño, personaje, criatura, mito, leyenda, tradición o hecho histórico que PERTENEZCA de verdad a '+tema+' y se tatúe o tenga relación real con el tatuaje.\n'
       +'- PROHIBIDO tomar un símbolo de otra cultura y solo agregarle la palabra «'+tema+'». PROHIBIDO escribir frases como «aunque X no tiene que ver con '+tema+'» o «no tiene relación». Si no existe una conexión real, NO uses ese símbolo: elige otro que sí sea de '+tema+'.\n'
       +'- Todo el texto (título, nombre y cuerpo) se queda DENTRO de '+tema+'. '+(isCultural(tema)?'No mezcles culturas ajenas'+(isMexican(tema)?'':' (nada de quetzal, Quetzalcóatl, mexicas, mayas ni Catrina si el tema no es mexicano)')+'.':'Si usas una tradición de otra cultura, que esté ligada DE VERDAD a '+tema+'.')+'\n'
       +'- Cada pieza con un elemento DISTINTO de '+tema+'; no repitas el mismo símbolo ni el mismo personaje.\n'
@@ -1324,7 +1399,7 @@ var TEMA=(function(){
     if(cut>20)s=s.slice(0,cut);
     return s.replace(/[:\s]+$/,'').trim()+'. Aplícalo al tema pedido.';
   }
-  return {match:match,ideas:ideas,isMexican:isMexican,offTopic:offTopic,wrongCulture:wrongCulture,overused:overused,block:block,shortType:shortType};
+  return {match:match,ideas:ideas,isMexican:isMexican,offTopic:offTopic,wrongCulture:wrongCulture,overused:overused,block:block,shortType:shortType,seed:seed,seedSet:seedSet,rules:rules,ask:ask,fits:fits,hasTattoo:hasTattoo,ready:ready,orReady:orReady};
 })();
 window.TEMA=TEMA;
 
@@ -1807,10 +1882,11 @@ document.getElementById('btn-gen').addEventListener('click',genStory);
 // ── Banco de historias: una llamada = varias historias; «otra» sale al instante ──
 var STORY_BATCH=5;
 function storyKey(){return 'h|'+selType+'|'+(window._inkbotTema||'').trim().toLowerCase()+INKAI.bankTag();}
-function storyAccept(c){
+function storyAccept(c,x){
   var b=c&&c.body||'';if(!b)return false;
   var _t=(window._inkbotTema||'').trim();
   if(!c.factId&&(TEMA.offTopic(b)||(_t&&TEMA.wrongCulture(_t,c))))return false;
+  if(_t?!TEMA.fits(_t,c,x):!TEMA.hasTattoo(c))return false; // siempre ligado al tatuaje, y al tema si lo pediste
   if(isTooSimilarToAny(b,flattenDisliked(feedbackMem.dislikedBodies)))return false;
   if(isTooSimilarToAny(b,(feedbackMem.recentBodies||[]).slice(-20).map(function(x){return x.body;}),.55))return false;
   return true;
@@ -1822,11 +1898,13 @@ var MEZCLA={dato:['dato','sabias','curiosidad'],tribu:['tribu','region'],simbolo
 function refillStories(k0){
   var k=k0||storyKey(),mz=MEZCLA[selType],type=mz?mz[Math.floor(Math.random()*mz.length)]:selType;
   // Una llamada = 1 idea en 2 versiones (A/B). Corto = rápido.
+  var tema=(window._inkbotTema||'').trim();
+  if(tema){var sd=TEMA.seed(tema,'historia');return IDEAS.refill(k,function(){return temaPrompt(tema,'historia',sd,IDEAS.bodies(k));},{maxTokens:1100,brain:'estilo',deco:function(x){if(sd)x._sem=sd;}});}
   return IDEAS.refill(k,function(){return buildPrompt(type,'','',1,IDEAS.bodies(k),true);},{maxTokens:1100});
 }
 // Acepta un par: se queda con las versiones buenas (si una sale mal, se muestra solo la otra)
 function storyPairAccept(x){
-  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(y);});
+  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(y,x);});
   if(!vs.length)return false;
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
@@ -1848,15 +1926,16 @@ function genStory(){
   if(c){showStoryPair(c,handle);prefetchStories();return;}
   // Banco vacío: espera una tanda (solo esta vez)
   document.getElementById('btn-gen').disabled=true;setSt('st-gen','Creando 2 versiones…','ld');document.getElementById('sloader').style.display='flex';
-  function attempt(tries){
+  function attempt(tries,late){
     return refillStories(k).then(function(){
+      if(late.on)return null;
       var x=IDEAS.take(k,storyPairAccept);
-      if(!x&&tries>0)return attempt(tries-1);
-      if(!x)throw new Error('La IA repitió temas que ya rechazaste. Intenta de nuevo.');
+      if(!x&&tries>0)return attempt(tries-1,late);
+      if(!x)throw new Error('La IA no dio algo bien ligado al tema y al tatuaje. Toca Generar otra vez.');
       return x;
     });
   }
-  attempt(INKAI.isMine()?1:2).then(function(x){showStoryPair(x,handle);prefetchStories();})
+  TEMA.orReady((window._inkbotTema||'').trim(),'historia',attempt,INKAI.isMine()?1:2).then(function(x){showStoryPair(x,handle);prefetchStories();})
     .catch(function(e){setSt('st-gen','Error: '+(e.message||'Intenta'),'err');})
     .finally(function(){document.getElementById('sloader').style.display='none';document.getElementById('btn-gen').disabled=false;});
 }
@@ -1906,6 +1985,22 @@ function storyTypePool(){
 }
 // Con tema, la lista de ejemplos del tipo (Quetzalcóatl, samuráis, Ötzi…) jalaba a la IA fuera del tema
 function typeDesc(t){return (window._inkbotTema||'').trim()?TEMA.shortType(typeMap[t]):typeMap[t];}
+// Pedido cuando hay TEMA (Historias y Diccionario): corto y directo, para que la IA gratis no se distraiga
+function temaPrompt(tema,kind,sd,pend){
+  var card=kind==='card',ya=(card?(dFBget().recent||[]).slice(-6):(feedbackMem.recentBodies||[]).slice(-8).map(function(b){return b.body;})).concat((pend||[]).slice(-4)),
+      no=flattenDisliked(card?dFBget().disliked:feedbackMem.dislikedBodies).slice(-8);
+  function l(t,a){return a.length?'\n'+t+'\n'+a.map(function(b){return '- '+String(b).slice(0,150);}).join('\n')+'\n':'';}
+  return 'INKBOT_TEMA: '+tema+'\nEscribes para el Instagram de un tatuador profesional. Tema pedido: «'+tema+'».\n\n'+TEMA.ask(tema,kind,sd)+'\n'+TEMA.rules(tema)
+    +(card?'6. No menciones estilos de tatuaje (blackwork, fineline, realismo…).\n':'6. No hables del tatuador ni de su técnica: háblale a quien ama los tatuajes.\n')
+    +l('YA SALIERON (no repitas ninguno):',ya)+l('NO LE GUSTARON (evítalos):',no)
+    +'\nEscríbelo en 2 VERSIONES sobre EXACTAMENTE lo mismo: la A directa y contundente; la B más narrativa o intrigante. Mismos datos, distinto título, gancho y redacción.'+PICK.hint(card?'diccionario':'historia')
+    +'\n\nResponde SOLO con JSON válido sin markdown:\n{"ideas":[{"enlace":"en una frase: qué une a '+tema.replace(/"/g,'')+' con el tatuaje en este texto","tipo":"'+(card?'tema':'historia')+'","v":['
+    +(card?'{"eyebrow":"2-3 palabras MAYÚSCULAS","name1":"nombre del diseño o historia, 1-2 palabras","name2":"segunda línea 1-2 palabras (puede ir vacío)","accent":"UNA palabra del nombre","nameJp":"","body":"3 o 4 oraciones, entre 260 y 400 caracteres: la historia del tatuaje, de dónde viene y qué significa llevarlo","cta":"frase corta"}'
+      :'{"eyebrow":"2-3 palabras MAYÚSCULAS","title1":"primera línea 2-3 palabras","title2":"segunda línea 2-3 palabras","accent":"UNA palabra exacta del título","body":"2 oraciones, entre 130 y 230 caracteres: gancho y luego la historia o el dato, con el tatuaje como centro","cta":"pregunta o frase corta para el cliente"}')
+    +',{…versión B con las mismas claves…}]}]}';
+}
+window.temaPrompt=temaPrompt;
+function dFBget(){return window._dFB||{};}
 function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
   var requestedType=type;
   n=n||1;
@@ -1948,7 +2043,7 @@ function buildPrompt(type,handle,ctxTxt,n,pendingBodies,pairs){
     ?'REGLA ABSOLUTA DE VARIEDAD: Esta historia debe ser RADICALMENTE DIFERENTE a las anteriores, pero SIN salirte de '+_tema+'. Cambia el símbolo, el personaje, la época, el lugar y el enfoque emocional DENTRO de '+_tema+'. NUNCA repitas el mismo símbolo, nombre, fecha o dato.'
     :'REGLA ABSOLUTA DE VARIEDAD: Esta historia debe ser RADICALMENTE DIFERENTE a cualquier historia anterior. Cambia el ángulo, la cultura, el dato, el siglo, la geografía, el personaje y el enfoque emocional. Si la historia anterior habló de Japón, ahora habla de México o Egipto o Rusia. Si habló de muerte, ahora habla de amor o de dinero o de ciencia. NUNCA repitas el mismo símbolo, nombre, fecha, dato, cultura o ángulo. Si percibes que estás por escribir algo similar — DETENTE y elige el ángulo MÁS DIFERENTE POSIBLE.';
   var clientFocus='ENFOQUE: Contenido para personas interesadas en tatuajes como clientes/aficionados. No hables del tatuador ni de su técnica. Habla de lo que le interesa, emociona o educa al cliente.';
-  var rules='REGLAS DE ESCRITURA:\n- Texto directo, claro y apasionante\n- Nada de frases mamonas, ni autoexaltación, ni lugares comunes\n- Primera oración: gancho que detenga el scroll\n- Segunda oración: el dato, historia o idea con ESPECIFICIDAD (nombres, fechas, lugares, cifras)\n- Sin mencionar al tatuador\n- Body máximo 160 caracteres\n- Título corto e impactante (máx 5 palabras entre las dos líneas)\n- PROHIBIDO el cliché: "el tatuaje es arte", "el dolor vale la pena", "tu piel cuenta una historia". SIEMPRE datos concretos.\n- NO cites fuentes, estudios, museos ni quién lo dijo: cuenta la historia o el dato directo. Basta con que sea REAL (una historia, una leyenda, un dato curioso verdadero); nada inventado.\n- Elige lo más ASOMBROSO, raro y poco conocido; nada de datos aburridos o que todo el mundo ya sabe. Debe dar ganas de leerlo completo.';
+  var rules='REGLAS DE ESCRITURA:\n- Texto directo, claro y apasionante\n- Nada de frases mamonas, ni autoexaltación, ni lugares comunes\n- Primera oración: gancho que detenga el scroll\n- Segunda oración: el dato, historia o idea con ESPECIFICIDAD (nombres, fechas, lugares, cifras)\n- Sin mencionar al tatuador\n- El tatuaje es el CENTRO de la historia, no una palabra pegada al final\n- Si no estás seguro de un nombre, fecha o cifra, no lo pongas\n- Body máximo 200 caracteres\n- Título corto e impactante (máx 5 palabras entre las dos líneas)\n- PROHIBIDO el cliché: "el tatuaje es arte", "el dolor vale la pena", "tu piel cuenta una historia". SIEMPRE datos concretos.\n- NO cites fuentes, estudios, museos ni quién lo dijo: cuenta la historia o el dato directo. Basta con que sea REAL (una historia, una leyenda, un dato curioso verdadero); nada inventado.\n- Elige lo más ASOMBROSO, raro y poco conocido; nada de datos aburridos o que todo el mundo ya sabe. Debe dar ganas de leerlo completo.';
 
   // ── APRENDIZAJE POR FEEDBACK ──────────────────────────────────────────────
   var learnBlock='';
@@ -2515,7 +2610,7 @@ var INKAI=(function(){
   // chat(prompt,{maxTokens,temperature}) → texto. Siempre solo texto (las fotos se ignoran).
   function chat(prompt,o){
     o=o||{};
-    var messages=[{role:'system',content:SYSTEM+(window.BRAIN&&o.brain!==false?BRAIN.context():'')},{role:'user',content:String(prompt)}];
+    var messages=[{role:'system',content:SYSTEM+(window.BRAIN&&o.brain!==false?BRAIN.context(o.brain==='estilo'):'')},{role:'user',content:String(prompt)}];
     var p=active();lastWarn='';
     if(PROV[p].mine)setLoading('Escribiendo con '+PROV[p].label+'…');
     var run=(p==='auto'||p==='pollinations')?runProvider(p,prompt,messages,o):runProvider(p,prompt,messages,o).catch(function(e){
@@ -2598,9 +2693,9 @@ window.INKAI=INKAI;
 // así que cuando una no te gusta la siguiente sale AL INSTANTE, y el banco se rellena solo
 // en segundo plano. Las ideas que se parecen a lo que rechazaste se descartan antes de mostrarse.
 var IDEAS=(function(){
-  var LS='inkbot_ideas_v5',MAX=14,buf={},inflight={};
+  var LS='inkbot_ideas_v6',MAX=14,buf={},inflight={};
   // v2: se tiran las ideas guardadas con la versión anterior (las que mezclaban el quetzal en todo)
-  try{localStorage.removeItem('inkbot_ideas_v1');localStorage.removeItem('inkbot_ideas_v2');localStorage.removeItem('inkbot_ideas_verified_v3');localStorage.removeItem('inkbot_ideas_verified_v4');localStorage.removeItem('inkbot_verified_seen_v4_story');localStorage.removeItem('inkbot_verified_seen_v4_dict');}catch(e){}
+  try{localStorage.removeItem('inkbot_ideas_v1');localStorage.removeItem('inkbot_ideas_v5');localStorage.removeItem('inkbot_ideas_v2');localStorage.removeItem('inkbot_ideas_verified_v3');localStorage.removeItem('inkbot_ideas_verified_v4');localStorage.removeItem('inkbot_verified_seen_v4_story');localStorage.removeItem('inkbot_verified_seen_v4_dict');}catch(e){}
   try{buf=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){buf={};}
   function save(){try{localStorage.setItem(LS,JSON.stringify(buf));}catch(e){}}
   function list(key){return buf[key]||[];}
@@ -2609,12 +2704,13 @@ var IDEAS=(function(){
   // refill(key, promptFn, opts) → promesa con cuántas ideas nuevas llegaron
   function refill(key,promptFn,o){
     if(inflight[key])return inflight[key];
-    var p=INKAI.json(promptFn(),{maxTokens:(o&&o.maxTokens)||2000,temperature:.9}).then(function(obj){
+    var p=INKAI.json(promptFn(),{maxTokens:(o&&o.maxTokens)||2000,temperature:.8,brain:o&&o.brain}).then(function(obj){
       var arr=Array.isArray(obj&&obj.ideas)?obj.ideas:Array.isArray(obj&&obj.historias)?obj.historias:[];
       // Pares de versiones {tipo, v:[A,B]}: el par se guarda junto y se filtra por su versión A
       arr=arr.map(function(x){if(x&&Array.isArray(x.v)){x.v=x.v.filter(function(y){return y&&typeof y==='object'&&String(y.body||'').trim();});if(x.v.length)x.body=x.v[0].body;}return x;});
       arr=arr.filter(function(x){return x&&typeof x==='object'&&String(x.body||'').trim();});
       if(!arr.length&&obj&&obj.body)arr=[obj];
+      if(o&&o.deco)arr.forEach(o.deco);
       var have=bodies(key);
       arr=arr.filter(function(x){return !isTooSimilarToAny(x.body,have,.5);});
       buf[key]=list(key).concat(arr).slice(-MAX);save();
@@ -2816,7 +2912,7 @@ var dJpKeys=['koi','oni','hannya','sakura','peonia'];
 function dIsJpTema(t){return /jap[oó]n|nipon|irezumi|samur|geisha|yakuza|ukiyo|kitsune/i.test(t||'');}
 function dRandomKeys(tema){return Object.keys(dictTypeMap).filter(function(k){return k!=='random'&&(dIsJpTema(tema)||dJpKeys.indexOf(k)===-1);});}
 var dSelType='random',dCurrentCard=null,dPhotoB64=null,dCardPhotoB64=null;
-var dFB={liked:{},disliked:{},recent:[]};
+var dFB={liked:{},disliked:{},recent:[]};window._dFB=dFB;
 (function(){try{var s=JSON.parse(localStorage.getItem('inkbot_dict_fb')||'{}');if(s.liked)dFB.liked=s.liked;if(s.disliked)dFB.disliked=s.disliked;if(s.recent)dFB.recent=s.recent;if(s.recentTypes)dFB.recentTypes=s.recentTypes;if(s.recentNames)dFB.recentNames=s.recentNames;}catch(e){}})();
 function saveDFB(){try{localStorage.setItem('inkbot_dict_fb',JSON.stringify(dFB));}catch(e){}}
 
@@ -2938,7 +3034,7 @@ function buildDictPrompt(type){
 
   return 'INKBOT_CATEGORIA: '+type+'\nEres experto en simbología del tatuaje, antropología, historia del arte y comunicación para Instagram.\n\n'
     +'SÍMBOLO: '+dictTypeMap[type]+temaBloque+'\n\n'
-    +'REGLAS:\n- Dato, historia o leyenda REAL, específica y sorprendente que poca gente conozca, contada directo: NO cites fuentes, estudios ni instituciones; nada inventado\n- Debe enganchar: que quien lo vea en Instagram se detenga a leerlo completo. Nada de datos aburridos o que todo el mundo ya sabe\n- Profundiza en el SIGNIFICADO simbólico, mitológico, cultural o emocional del símbolo\n'
+    +'REGLAS:\n- Dato, historia o leyenda REAL, específica y sorprendente que poca gente conozca, contada directo: NO cites fuentes, estudios ni instituciones; nada inventado\n- Debe enganchar: que quien lo vea en Instagram se detenga a leerlo completo. Nada de datos aburridos o que todo el mundo ya sabe\n- Profundiza en el SIGNIFICADO simbólico, mitológico, cultural o emocional del símbolo\n- SIEMPRE ligado al tatuaje: cuenta quién se lo tatúa o se lo tatuaba, por qué, o qué dice de ti llevarlo en la piel. No basta con pegar la palabra al final\n'
     +(tema?'- Todo dentro de '+tema+': origen, leyenda y significado propios de '+tema+'\n':'- Sin tema: temas VARIADOS de culturas y épocas distintas (mesoamericana, egipcia, nórdica, celta, africana, polinesia, india, europea, marinera, mexicana…). NO uses Japón ni nada japonés a menos que el símbolo pedido sea japonés\n')
     +'- PROHIBIDO mencionar estilos de tatuaje (blackwork, fineline, realismo, irezumi, etc). El significado debe ser universal para poder tatuarse en CUALQUIER estilo\n- Body de 280 a 400 caracteres: rico, narrativo e interesante, no resumido\n- Nombre del símbolo corto e impactante\n'
     +anti
@@ -2975,13 +3071,14 @@ function callDictAPI(prompt){return callAI('free',prompt,null,900);}
 var DICT_BATCH=4;
 function dictKey(){return 'd|'+dSelType+'|'+(dTemaInp.value||'').trim().toLowerCase()+INKAI.bankTag();}
 function dCardName(c){return ((c&&c.name1||'')+' '+(c&&c.name2||'')).trim();}
-function dictAccept(c){
+function dictAccept(c,x){
   var b=c&&c.body||'';if(!b)return false;
   var tema=(dTemaInp.value||'').trim();
   if(isTooSimilarToAny(b,flattenDisliked(dFB.disliked)))return false;
   if(isTooSimilarToAny(b,(dFB.recent||[]).slice(-15),.55))return false;
   // Nada de «aunque X no tiene que ver con…» ni símbolos de otra cultura como protagonista
   if(!c.factId&&(TEMA.offTopic(b)||(tema&&TEMA.wrongCulture(tema,c))))return false;
+  if(tema?!TEMA.fits(tema,c,x):!TEMA.hasTattoo(c))return false; // siempre ligado al tatuaje, y al tema si lo pediste
   // No repetir el mismo símbolo (ej. quetzal) aunque cambie el texto
   var n=normalizeTxt(dCardName(c));
   if(!c.factId&&n&&dRecentNames().slice(-12).some(function(x){var nx=normalizeTxt(x);return nx===n||(nx.length>4&&(n.indexOf(nx)!==-1||nx.indexOf(n)!==-1));}))return false;
@@ -3015,10 +3112,12 @@ function buildDictBatchPrompt(type,n,pending){
 function refillDict(k0){
   var k=k0||dictKey(),type=dSelType;
   // Una llamada = 1 símbolo en 2 versiones (A/B)
+  var tema=dTemaInp.value.trim();
+  if(tema){var sd=TEMA.seed(tema,'card');return IDEAS.refill(k,function(){return temaPrompt(tema,'card',sd,IDEAS.bodies(k));},{maxTokens:1400,brain:'estilo',deco:function(x){if(sd)x._sem=sd;}});}
   return IDEAS.refill(k,function(){return buildDictBatchPrompt(type,1,IDEAS.bodies(k));},{maxTokens:1400});
 }
 function dictPairAccept(x){
-  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&dictAccept(y);});
+  var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&dictAccept(y,x);});
   if(!vs.length)return false;
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
@@ -3031,15 +3130,16 @@ function genDict(){
   if(ready){showDictPair(ready);prefetchDict();return;}
   document.getElementById('d-loader').classList.add('show');
   setDSt('Creando 2 versiones…','ld');
-  function attempt(tries){
+  function attempt(tries,late){
     return refillDict(k).then(function(){
+      if(late.on)return null;
       var x=IDEAS.take(k,dictPairAccept);
-      if(!x&&tries>0)return attempt(tries-1);
-      if(!x)throw new Error('La IA repitió datos que ya rechazaste. Intenta de nuevo.');
+      if(!x&&tries>0)return attempt(tries-1,late);
+      if(!x)throw new Error('La IA no dio algo bien ligado al tema y al tatuaje. Toca Generar otra vez.');
       return x;
     });
   }
-  attempt(INKAI.isMine()?1:2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
+  TEMA.orReady((dTemaInp.value||'').trim(),'card',attempt,INKAI.isMine()?1:2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
     document.getElementById('d-loader').classList.remove('show');
     setDSt('Error: '+(e.message||'Intenta'),'err');
   });
