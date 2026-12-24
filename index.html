@@ -1354,9 +1354,9 @@ var TEMA=(function(){
     return f.length>1&&!f.slice(0,-1).some(function(x){return /tat[uú]|tinta|aguja/i.test(x);})&&/^(y )?(hoy|ahora|actualmente)\b|como s[ií]mbolo/i.test(z);
   }
   function fits(tema,c,x){
-    if(!/tat[uú]/i.test(String(c.body||'')+' '+[c.title1,c.title2,c.name1,c.name2].join(' ')))return false;
+    if(!(x&&x._sem?TAT:/tat[uú]/i).test([c.title1,c.title2,c.name1,c.name2,c.body].join(' ')))return false;
     var txt=norm([c.eyebrow,c.title1,c.title2,c.name1,c.name2,c.body,c.cta].join(' '));
-    if(x&&x._sem){var b=words(txt).join(' ');var hit={};words(x._sem.t+' '+x._sem.h).forEach(function(w){if(b.indexOf(w)!==-1)hit[w]=1;});return Object.keys(hit).length>=3;}
+    if(x&&x._sem){var b=words(txt).join(' ');var hit={};words(x._sem.t+' '+x._sem.h).forEach(function(w){if(b.indexOf(w)!==-1)hit[w]=1;});return Object.keys(hit).length>=2;}
     if(glued(c))return false;
     var own=words(tema);if(!own.length)own=norm(tema).split(' ').filter(function(w){return w.length>2;});
     own=own.map(function(w){return w.replace(/e?s$/,'');}); // lobos = lobo
@@ -1368,10 +1368,15 @@ var TEMA=(function(){
   // Si la IA falla o se sale del tema, se usa la semilla tal cual: siempre hay algo real y ligado al tema
   function ready(tema,kind){
     var sd=seed(tema,kind);if(!sd){var id=seedSet(tema);if(!id)return null;var p=SEM[id].s[Math.floor(Math.random()*SEM[id].s.length)].split('|');sd={t:p[0],h:p[1]};}
+    return copy(tema,kind,sd);
+  }
+  function copy(tema,kind,sd){
     var w=sd.t.split(' '),n=Math.ceil(w.length/2),a=w.slice(0,n).join(' '),z=w.slice(n).join(' '),acc=w[w.length-1];
     return kind==='card'?{tipo:'tema',eyebrow:tema.toUpperCase().slice(0,22),name1:a,name2:z,accent:acc,nameJp:'',body:sd.h,cta:''}
       :{tipo:'historia',eyebrow:tema.toUpperCase().slice(0,22),title1:a,title2:z,accent:acc,body:sd.h,cta:'¿Te lo tatuarías?'};
   }
+  // Siempre 2 versiones: si la IA solo acertó una, la otra es el hecho real tal cual
+  function two(tema,kind,x,vs){if(vs.length===1&&x._sem&&tema)vs.push(copy(tema,kind,x._sem));return vs;}
   // Pide a la IA sin hacerte esperar: con un tema del banco, si no contesta bien en 20 s salen 2 hechos reales del tema
   // (lo que la IA mande después queda listo para la siguiente)
   function orReady(tema,kind,run,tries){
@@ -1399,7 +1404,7 @@ var TEMA=(function(){
     if(cut>20)s=s.slice(0,cut);
     return s.replace(/[:\s]+$/,'').trim()+'. Aplícalo al tema pedido.';
   }
-  return {match:match,ideas:ideas,isMexican:isMexican,offTopic:offTopic,wrongCulture:wrongCulture,overused:overused,block:block,shortType:shortType,seed:seed,seedSet:seedSet,rules:rules,ask:ask,fits:fits,hasTattoo:hasTattoo,ready:ready,orReady:orReady};
+  return {match:match,ideas:ideas,isMexican:isMexican,offTopic:offTopic,wrongCulture:wrongCulture,overused:overused,block:block,shortType:shortType,seed:seed,seedSet:seedSet,rules:rules,ask:ask,fits:fits,hasTattoo:hasTattoo,ready:ready,orReady:orReady,two:two};
 })();
 window.TEMA=TEMA;
 
@@ -1906,6 +1911,7 @@ function refillStories(k0){
 function storyPairAccept(x){
   var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&storyAccept(y,x);});
   if(!vs.length)return false;
+  TEMA.two((window._inkbotTema||'').trim(),'historia',x,vs);
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
 function storyBankLabel(){
@@ -3119,6 +3125,7 @@ function refillDict(k0){
 function dictPairAccept(x){
   var vs=(Array.isArray(x&&x.v)?x.v:[x]).filter(function(y){return y&&dictAccept(y,x);});
   if(!vs.length)return false;
+  TEMA.two((dTemaInp.value||'').trim(),'card',x,vs);
   vs.forEach(function(y){if(x.tipo&&!y.tipo)y.tipo=x.tipo;});x.v=vs;return true;
 }
 function prefetchDict(){if(INKAI.isMine())return;if(IDEAS.count(dictKey())<1&&!IDEAS.busy(dictKey()))refillDict().catch(function(){});}
