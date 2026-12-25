@@ -834,7 +834,7 @@ function visionSummary() {
    cada clip da varias tomas (abierta y acercamiento), las fotos se mueven y se ven también de cerca. */
 var STORY_TOOLS = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'rayos', 'particulas', 'contador', 'pregunta', 'titulo', 'velocidad'];
 var STORY_PICK = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'contador', 'pregunta', 'titulo']; // las que elige la IA (partículas y rayos distraen del tatuaje: solo si las pides)
-var MONTAJES = ['duo', 'lupa', 'marco', 'pasos']; // composiciones del Editor Pro
+var MONTAJES = ['duo', 'lupa', 'marco', 'pasos', 'triptico', 'ventana', 'comparar', 'mosaico']; // composiciones del Editor Pro
 var CLICHE = /te atrev|nadie (vio|esperaba|te cuenta)|mira c[oó]mo qued|as[ií] qued[oó]|espera (al|hasta el) final|no vas a creer|listo para/i;
 var RELLENO = /esencia|cada detalle cuenta|cobra(r)? vida|habla por s[ií] sol|transforma(ci[oó]n|r tu)|obra de arte|una sola obra|arte en (la|tu) piel|de otro nivel|incre[ií]ble|espectacular|(con|pura) pasi[oó]n|cada trazo|[uú]nic[oa] e irrepetible|pieza [uú]nica|resultado [uú]nico|poderos[oa]|simbolis?mo|simboliza|marca(n|ban) su historia|renac/i;
 var CELLS = []; // cuadros numerados del material: {n, ci, t, cv}
@@ -3266,6 +3266,38 @@ function targetSeconds(tpl, voiceWanted) {
   if (!S.clips.some(function (c) { return c.kind === 'video'; })) T = Math.min(T, 10 + 3 * S.clips.length);
   return Math.round(T);
 }
+/* ═══════════════ DIRECCIÓN DE EDICIÓN (Ciro, Remi y Dara, en el servidor) ═══════════════
+   Primero la idea y la receta; ya con las tomas cortadas, cómo entra cada una, cómo se mueve la cámara, qué composición y qué texto lleva
+   cada escena. Vive en `server/pro/direccion.js` del repo sala-de-agentes. Aprende de tus calificaciones (historial con `receta` y `gusto`). */
+function pideConcepto(tpl, plan, opts, T, voz) {
+  var fijo = {}; if (opts.style) fijo.look = opts.style; else if (opts.look && opts.look.style) fijo.look = opts.look.style; else if (S.style && S.style !== 'auto') fijo.look = S.style;
+  if (opts.beatStyle) fijo.musica = opts.beatStyle; else if (S.beatStyle && S.beatStyle !== 'auto') fijo.musica = S.beatStyle;
+  if (opts.hookMode) fijo.apertura = opts.hookMode === 'teaser' ? 'resultado' : 'proceso'; else if (LEARN.teaser != null) fijo.apertura = LEARN.teaser ? 'resultado' : 'proceso';
+  return window.__DIRECTOR({ fase: 'concepto', d: { desc: [S.desc, S.vision && S.vision.desc].filter(Boolean).join('. '), about: S.about || '', gancho: String(plan.hook || '').replace(/\*/g, ''), T: T, voz: voz, tpl: tpl.key,
+    clips: S.clips.map(function (c, i) { return { n: i + 1, tipo: c.kind === 'video' ? 'video' : 'foto', dur: c.dur || 0, tag: c.visTag || '', que: c.visSum || (c.vis && c.vis[0] && c.vis[0].que) || '' }; }),
+    escenas: (plan.scenes || []).map(function (s) { return { voz: s.voz, fin: !!s.fin }; }), fijo: fijo, notas: (LEARN.notes || []).slice(-5).join('; '), receta: opts.receta || null, idea: opts.idea || '', pedido: opts.pedido || '',
+    hist: history().filter(function (x) { return x.receta; }).slice(0, 40).map(function (x) { return { date: x.date, receta: x.receta, rating: x.rating || 0, gusto: x.gusto || null, views: +x.views || 0, skip: +x.skip || 0 }; }) } }).then(function (r) { if (!r || !r.receta) throw new Error((r && r.err) || 'sin dirección'); return r; });
+}
+// transiciones nuevas del Editor Pro → su equivalente en este motor (para los sonidos y por si toca terminar aquí)
+var TR_PRO = { brush: ['ink', .52], panel: ['slideL', .44], blinds: ['slideU', .46] };
+function aplicaMontaje(edl, plan, m) {
+  if (!m || !m.tomas) return; var slow = edl.sty && edl.sty.slow ? 1.2 : 1;
+  m.tomas.forEach(function (t) {
+    var x = edl.shots[t.i], p = edl.shots[t.i - 1]; if (!x) return; x.cam = t.cam;
+    if (t.tr == null || !p || p.teaser) return; x.trPro = '';
+    if (!t.tr) { x.tr = ''; x.trDur = x.trIn = x.trOut = 0; return; }
+    var pr = TR_PRO[t.tr], d = Math.min((pr ? pr[1] : TR_DUR[t.tr] || .34) * (x.role === 'reveal' ? 1.1 : 1) * slow, x.outDur * .45, p.outDur * .9), sale = !pr && TR_OUT.indexOf(t.tr) >= 0;
+    x.tr = pr ? pr[0] : t.tr; x.trPro = pr ? t.tr : ''; x.trDur = d; x.trOut = sale ? Math.min(d * .5, p.outDur * .33) : 0; x.trIn = sale ? d * .5 : d; x.flash = t.tr === 'flash';
+  });
+  (plan.scenes || []).forEach(function (s, i) {
+    var e = m.escenas && m.escenas[i]; if (!e) return; s.montaje = e.montaje || ''; if (e.texto === s.texto) return;
+    var S0 = edl.shots.filter(function (x) { return x.scene === i; }); if (!S0.length) return; var a = S0[0].outStart, b = S0[S0.length - 1].outEnd, o = edl.overlays.filter(function (x) { return x.type === 'label' && x.from >= a - .05 && x.from < b; })[0];
+    if (!e.texto) { if (o) edl.overlays.splice(edl.overlays.indexOf(o), 1); } else if (o) o.text = e.texto;
+    else { var ta = a + .15, tb = Math.min(b - .1, ta + 2.9, edl.T - 2.6), choca = edl.overlays.some(function (x) { return ['hook', 'title', 'big', 'question', 'comment', 'slider', 'circle'].indexOf(x.type) >= 0 && x.from < tb && x.to > ta; }); if (tb - ta > .9 && !choca) edl.overlays.push({ type: 'label', keep: true, text: e.texto, from: ta, to: tb, n: 1, of: 0, y: .185 }); }
+    s.texto = e.texto;
+  });
+  edl.impacts = (edl.impacts || []).filter(function (q) { return !edl.shots.some(function (x) { return Math.abs(x.outStart - q.t) < .02 && x.role === 'reveal' && SOFT_TR.indexOf(x.tr) >= 0 && q.a > .5; }); });
+}
 /* ═══════════════ EDITOR PRO (HyperFrames, en el servidor) ═══════════════
    Este motor decide QUÉ se ve (tomas, rampas, textos, voz, música y tiempos); HyperFrames lo dibuja en la nube con tus archivos originales.
    edlData() convierte la línea de tiempo en datos simples. Lo recibe `server/pro/` del repo sala-de-agentes: si cambias un campo aquí, cámbialo allá. */
@@ -3275,7 +3307,8 @@ function edlData(edl, plan) {
   }
   var shots = edl.shots.map(function (s) {
     var c = s.clip, r = c.el && !c.file ? refOf(c.el) : { file: c.name, t: null }, o = { kind: s.kind, file: r ? r.file : c.name, still: r ? r.t : null, w: c.w, h: c.h, fps: c.fps || 30, dur: c.dur || 0, tag: c.visTag || '', shaky: !!c.shaky };
-    ['role', 'scene', 'outStart', 'outEnd', 'outDur', 'srcStart', 'speed', 'cx', 'cy', 'zoomA', 'zoomB', 'tr', 'trIn', 'trOut', 'flash', 'hit', 'punch', 'jump', 'teaser', 'drift', 'rot', 'rampType'].forEach(function (k) { if (s[k] != null) o[k] = s[k]; });
+    if (s.kind === 'video' && c.vis && c.vis.length) { var q0 = (s.srcStart || 0) + s.outDur * (s.speed || 1) / 2, cv = c.vis.reduce(function (a, x) { return Math.abs(x.t - q0) < Math.abs(a.t - q0) ? x : a; }); o.que = cv.que || ''; if (cv.tag) o.tag = cv.tag; } else if (c.vis && c.vis[0]) o.que = c.vis[0].que || '';
+    ['role', 'scene', 'outStart', 'outEnd', 'outDur', 'srcStart', 'speed', 'cx', 'cy', 'zoomA', 'zoomB', 'tr', 'trIn', 'trOut', 'flash', 'hit', 'punch', 'jump', 'teaser', 'drift', 'rot', 'rampType', 'cam'].forEach(function (k) { if (s[k] != null) o[k] = s[k]; }); if (s.trPro) o.tr = s.trPro;
     if (s.ramp) { o.ramp = []; for (var i = 0; i <= 24; i++) o.ramp.push(+s.ramp[Math.round(i / 24 * RN)].toFixed(4)); }
     // por dónde anda la aguja o la mano: la cámara la sigue
     if (s.kind === 'video' && edl.track !== false && c.an && c.an.samples && c.an.samples.length > 2) { o.track = []; for (var k = 0; k <= 8; k++) { var t = s.outStart + s.outDur * k / 8, q = trackAt(s, t); if (q) o.track.push([+srcAt(s, t).toFixed(3), +q.x.toFixed(3), +q.y.toFixed(3)]); } }
@@ -3293,7 +3326,7 @@ function edlData(edl, plan) {
   var logo = ''; if (LOGO.img) { try { var L = LOGO.img, lw = 640, lc = mk(lw, Math.round(lw * (L.naturalHeight || L.height) / (L.naturalWidth || L.width))); lc.getContext('2d').drawImage(L, 0, 0, lc.width, lc.height); logo = lc.toDataURL('image/png'); } catch (e) {} }
   var d = { v: 1, T: edl.T, fps: edl.fps || 30, seed: edl.seed || 1, reveal: edl.reveal || 0, exact: !!edl.exact, loop: !!edl.loop, stab: edl.stab || 'auto', grade: edl.grade || 'base', shots: shots, overlays: overlays, sty: edl.sty, tools: edl.tools || [], logo: logo,
     cfg: { handle: CFG.showHandle ? CFG.handle : '', marca: !!CFG.marca, ciudad: CFG.ciudad || '', estilo: CFG.estilo || '' }, title: plan && plan.title || '', scenes: (plan && plan.scenes || []).map(function (s) { return { voz: s.voz, texto: s.texto, ritmo: s.ritmo, efecto: s.efecto, fin: !!s.fin, montaje: s.montaje || '' }; }) };
-  ['impacts', 'beats', 'downs', 'colorPop', 'heart', 'zoomDetail', 'rays', 'particles', 'speedAt'].forEach(function (k) { if (edl[k] != null) d[k] = edl[k]; });
+  ['impacts', 'beats', 'downs', 'colorPop', 'heart', 'zoomDetail', 'rays', 'particles', 'speedAt', 'receta'].forEach(function (k) { if (edl[k] != null) d[k] = edl[k]; });
   return JSON.parse(JSON.stringify(d));
 }
 async function proRender(edl, audioBuf, plan) {
@@ -3337,6 +3370,15 @@ async function createOne(tplKey, idx, step, opts) {
     while (tot0 < need) { var d0 = body[k0++ % body.length]; ext.push(d0); tot0 += d0; }
     ext.push(tpl.cuts[tpl.cuts.length - 1]); tpl = Object.assign({}, tpl, { cuts: ext, cloneDur: tot0 + tpl.cuts[tpl.cuts.length - 1] }); T = tpl.cloneDur;
   } else if (tpl.cuts) T = tpl.cloneDur;
+  // 🎬 el equipo de edición decide la idea y la receta (look, título, cámara, ritmo, transiciones, composiciones y cierre) antes de cortar
+  var DIR = null;
+  if (typeof window.__DIRECTOR === 'function' && typeof window.__HF_RENDER === 'function' && CFG.editor !== 'clasico' && !tpl.cuts) { try { DIR = await pideConcepto(tpl, plan, opts, T, !!voice); } catch (e) { console.warn('[direccion]', e); } }
+  if (DIR) {
+    var rc = DIR.receta; if (!opts.look && !opts.style) opts.style = rc.look; if (!opts.hookMode && LEARN.teaser == null) opts.hookMode = rc.apertura === 'resultado' ? 'teaser' : 'order';
+    if (!opts.beatStyle && (!S.beatStyle || S.beatStyle === 'auto')) opts.beatStyle = rc.musica;
+    if (DIR.ritmos && plan.scenes) plan.scenes.forEach(function (s, i) { if (DIR.ritmos[i]) s.ritmo = DIR.ritmos[i]; });
+    if (!opts.edit && DIR.edit) opts.editDir = { cuts: clamp((LEARN.cuts || 0) + (DIR.edit.cuts || 0), -2, 2), speed: clamp((LEARN.speed || 0) + (DIR.edit.speed || 0), -2, 2), trans: LEARN.trans, ramp: clamp((LEARN.ramp || 0) + (DIR.edit.ramp || 0), -2, 2) };
+  }
   // cada reel con su propio estilo de edición (lo eliges tú, la IA o la app según lo que te ha gustado)
   await loadFonts(); await loadLogo();
   var styleKey = resolveStyle(opts, tpl, plan, rr), look;
@@ -3374,7 +3416,7 @@ async function createOne(tplKey, idx, step, opts) {
     }
   }
   if (!grid) grid = gridFor(bpm, T, 0);
-  var edit = opts.edit || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
+  var edit = opts.edit || opts.editDir || { cuts: LEARN.cuts, speed: LEARN.speed, trans: LEARN.trans, ramp: LEARN.ramp };
   var dropAt = music && (S.audio === 'mine' || S.audio === 'tlib') && music.beats && music.beats.drop ? music.beats.drop - offset : 0;
   // calidad: 60 fps si TODOS tus clips son de 60 (más fluido); si no, 30. Se prueba antes que el celular lo pueda crear
   var fpsOut = 30, vids60 = S.clips.filter(function (c) { return c.kind === 'video'; });
@@ -3384,6 +3426,7 @@ async function createOne(tplKey, idx, step, opts) {
   if (tpl.series) { var pn = seriesPart(); plan.part = 'PARTE ' + pn; look.tools = cleanTools((look.tools || []).concat(['parte'])); }
   var edl = buildEDL({ tpl: tpl, T: T, grid: grid, plan: plan, words: voice ? voice.words : null, voiceStart: voiceStart, seed: Date.now() + idx * 977, clips: S.clips, look: look, edit: edit, musicSync: !!(music || S.audio === 'beat'), dropAt: dropAt });
   edl.fps = FPS; edl.loop = CFG.loop !== false; edl.track = CFG.track !== false; edl.stab = CFG.stab || 'auto';
+  if (DIR) { try { aplicaMontaje(edl, plan, await window.__DIRECTOR({ fase: 'montaje', id: DIR.id, edl: edlData(edl, plan) })); edl.receta = DIR.receta; } catch (e) { console.warn('[direccion]', e); } }
   if (S.audio === 'beat') beat = { style: opts.beatStyle || (S.beatStyle && S.beatStyle !== 'auto' ? S.beatStyle : (STYLES[styleKey] && rr() < .8 ? pick(STYLES[styleKey].music, rr) : beatStyleFor(tpl, rr()))), bpm: bpm, R: edl.reveal, hookEnd: edl.overlays[0] ? edl.overlays.filter(function (o) { return o.type === 'hook'; })[0].to : 2 };
   R._t.lastEDL = edl.shots.map(function (x) { return [x.role, x.clip.name, +x.outDur.toFixed(2), +(x.srcStart || 0).toFixed(2), +(x.speed || 1).toFixed(2), x.tr || '', x.rampType || '']; });
   step('audio', 'Mezclando audio…');
@@ -3452,11 +3495,11 @@ async function createOne(tplKey, idx, step, opts) {
   // en la nube y en el Taller de Éxito la edición final la hace HyperFrames (Editor Pro); si falla, este mismo motor la termina
   if (typeof window.__HF_RENDER === 'function' && CFG.editor !== 'clasico') { try { out = await proRender(edl, audio, plan); } catch (e) { console.warn('[editor pro]', e); out = null; } }
   if (!out) out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
-  var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', editor: out.editor || 'clasico', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
+  var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', editor: out.editor || 'clasico', receta: DIR ? DIR.receta : null, idea: DIR ? DIR.idea : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
     look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
   if (tpl.series && !opts.plan) { var sm = lsGet('reels-series-v1', {}), sk = (S.desc || 'serie').toLowerCase().trim(); sm[sk] = (sm[sk] || 0) + 1; lsSet('reels-series-v1', sm); }
-  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], trendId: res.trendId || '', hookType: plan.hookType || '', hook: res.hook, T: Math.round(T), rating: 0, views: 0 }); lsSet(LS.hist, h.slice(0, 80));
+  var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], trendId: res.trendId || '', hookType: plan.hookType || '', hook: res.hook, T: Math.round(T), rating: 0, views: 0, receta: res.receta || undefined, idea: res.idea || undefined }); lsSet(LS.hist, h.slice(0, 80));
   brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · herramientas: ' + ((look.tools || []).map(function (k) { return TOOLS[k].name; }).join(', ') || 'ninguna') + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
   return res;
 }
@@ -3526,6 +3569,7 @@ var CSS = '\
 .rv-card .l{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8a8a8a;margin-bottom:6px;white-space:normal}\
 .rv-card .l button{background:#1d1d1d;border:none;color:#ddd;border-radius:8px;padding:5px 10px;font:12px "DM Sans",sans-serif;cursor:pointer}\
 .rv-warn{font-size:12.5px;color:#d9a441;margin-top:10px;line-height:1.45}\
+.rv-cal{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:2px 0 14px;border-bottom:1px solid #1d1d1d;margin-bottom:10px;font-size:13px;color:#8a8a8a}.rv-cal span{width:100%}.rv-cal .w{margin-top:4px}.rv-cal small{width:100%;color:#6d6d6d;font-size:12px;line-height:1.4;margin-top:2px}.rv-cal button{border:1px solid #2b2b2b;background:#151515;color:#d8d8d8;border-radius:10px;font:500 13px "DM Sans",sans-serif;padding:10px 13px;min-height:40px;cursor:pointer}.rv-cal button.on{border-color:#3A8DDE;background:#12283d;color:#fff}.rv-cal button.q.on{border-color:#E0243A;background:#2c1015}\
 .rv-rate{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:#8a8a8a}.rv-rate button{border:1px solid #262626;background:#131313;border-radius:10px;font-size:17px;padding:6px 11px;cursor:pointer}.rv-rate button.on{border-color:#3A8DDE}\
 .rv-sheet{position:absolute;inset:0;background:#0b0b0b;z-index:5;display:none;flex-direction:column}.rv-sheet.on{display:flex}\
 .rv-sec{margin-bottom:26px}.rv-sec h3{font-size:16px;font-weight:500;margin:0 0 4px}\
@@ -4341,6 +4385,7 @@ function dictate(b) {
    En vez de armar el video en el celular, sube tus clips (y tus ajustes de este reel) a tu Google Drive y el servidor
    de la Sala de agentes lo arma con ESTE MISMO editor (Chrome invisible) mientras tú haces otra cosa. Cuando está listo
    te llega un aviso y lo descargas aquí. Usa la misma cuenta y carpeta de Drive que el Taller de Éxito. */
+var PARTES_ED = [['cambios', 'Transiciones'], ['camara', 'Cámara'], ['gancho', 'Título'], ['rotulo', 'Textos'], ['montajes', 'Composición'], ['ritmo', 'Ritmo'], ['look', 'Estilo'], ['cierre', 'Final'], ['musica', 'Música']];
 var NUBE = (function () {
   var X = null, warming = null, jobs = [], timer = null, up = null;
   function api() {
@@ -4371,6 +4416,14 @@ var NUBE = (function () {
     if (s.status === 'error') return '⚠ ' + (s.err || 'No se pudo armar');
     return '⏳ En fila: empieza en unos minutos (te aviso)';
   }
+  // «¿Te gustó la edición?»: es lo que más le enseña al equipo; si no te gustó, dices qué parte y solo eso baja
+  function califica(m, pre) {
+    var h = m.hid && history().filter(function (x) { return x.id === m.hid; })[0]; if (!h || !h.receta) return ''; var v = +h.rating || 0, g = h.gusto || {};
+    return '<div class="rv-cal"><span>' + pre + (v ? 'Anotado' : '¿Te gustó la edición?') + '</span>' + [[2, 'Me encantó'], [1, 'Bien'], [-1, 'No']].map(function (o) { return '<button data-nv="' + o[0] + '" data-nh="' + h.id + '"' + (v === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('')
+      + (v < 0 ? '<span class="w">¿Qué no te gustó?</span>' + PARTES_ED.map(function (o) { return '<button class="q' + (g[o[0]] < 0 ? ' on' : '') + '" data-np="' + o[0] + '" data-nh="' + h.id + '">' + o[1] + '</button>'; }).join('') : '') + (h.idea ? '<small>Idea: ' + esc(h.idea) + '</small>' : '') + '</div>';
+  }
+  function gustoDe(id, v) { rate(id, v); if (v > 0) { var h = history(); h.forEach(function (x) { if (x.id === id) delete x.gusto; }); lsSet(LS.hist, h); } toast(v > 0 ? 'Anotado: más como este' : 'Anotado. Dime qué parte y eso cambia'); }
+  function culpaDe(id, k) { var h = history(); h.forEach(function (x) { if (x.id !== id) return; x.gusto = x.gusto || {}; if (x.gusto[k]) delete x.gusto[k]; else x.gusto[k] = -1; }); lsSet(LS.hist, h); }
   function draw() {
     var html = '';
     if (up) html += '<div class="rv-nube"><h4>☁️ Subiendo a la nube</h4><div class="rv-p" style="margin:0" id="rv-nup-t">' + esc(up.msg || '') + '</div><div class="rv-nbar"><i id="rv-nup-b" style="width:' + Math.round((up.p || 0) * 100) + '%"></i></div>'
@@ -4380,12 +4433,15 @@ var NUBE = (function () {
       return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + (s.status === 'error' ? '⚠' : '☁️') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
         + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">⬇ ' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button>'; }).join('') : '')
         + (s.status === 'error' ? '<button data-nt="' + j.id + '">Reintentar</button>' : '')
-        + '<button class="g" data-nd="' + j.id + '">' + (s.status === 'listo' || s.status === 'error' ? 'Quitar' : 'Cancelar') + '</button></div></div>';
+        + '<button class="g" data-nd="' + j.id + '">' + (s.status === 'listo' || s.status === 'error' ? 'Quitar' : 'Cancelar') + '</button></div></div>'
+        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return califica(x, s.media.length > 1 ? 'V' + (i + 1) + ' · ' : ''); }).join('') : '');
     }).join('') + '</div>';
     ['#rv-nube1', '#rv-nube4'].forEach(function (sel) { var b = $(sel); if (b) b.innerHTML = (sel === '#rv-nube4' && S.results.length) ? '' : html; });
     $$('#rv-nube1 button, #rv-nube4 button').forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.nr) return list(true);
+        if (b.dataset.nv) { gustoDe(b.dataset.nh, +b.dataset.nv); return draw(); }
+        if (b.dataset.np) { culpaDe(b.dataset.nh, b.dataset.np); return draw(); }
         if (b.dataset.ng) return get(b.dataset.ng, +b.dataset.ni, b);
         if (b.dataset.nt) return X.cloudRetry(b.dataset.nt).then(function () { toast('🔁 Lo vuelvo a intentar en la siguiente vuelta'); list(true); });
         if (b.dataset.nd) { if (!confirm('¿Quitar este reel de la nube?')) return; X.cloudDel(b.dataset.nd).then(function () { list(true); }); }
