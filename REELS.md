@@ -2,6 +2,13 @@
 
 > El **Taller de Éxito** (Agentes del Éxito, en la Sala) edita con este mismo motor: cada mejora aquí sale también allá. Ahí la directora de arte **Dara** elige el look de cada reel y entiende los cambios de look que pidas en la caja de cambios.
 
+## 🎬 Editor Pro (HyperFrames)
+En la nube y en el Taller de Éxito, este motor escribe la historia, elige las tomas, hace la voz y la música y mide los tiempos; **HyperFrames** (open source, gratis) hace la edición final con tus clips. Tarda más que antes, pero no necesitas el celular prendido. Si algo falla, este motor termina el reel solo.
+- **Composiciones:** toma completa, **dúo** (dos tomas a la vez), **lupa** (agranda un detalle), **marco** (foto impresa) y **pasos** (resumen del proceso). Las pide la IA en el guion (`montaje`), 2 o 3 por reel como mucho.
+- **Textos** con la letra de cada look, subtítulos donde la palabra importante sale más grande, y cierre con tu tatuaje enmarcado, logo y usuario.
+- **Transiciones** de tinta, humo, brochazo, mosaico, barrido, empuje y rebobinado con cuadros reales. Color por look, estabilizador y rampas de velocidad.
+- Para volver al anterior: paso 3 › Más opciones › Editor en la nube › Clásico (Reels) o Ajustes › Editor profesional (Taller).
+
 Botón **«Reels Virales»** en el menú principal. Código en `reels.js`; la voz gratis está en `vendor/piper/`.
 
 ## Paso a paso

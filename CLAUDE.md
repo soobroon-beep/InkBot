@@ -44,7 +44,7 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 ## Reels
 - Los edita la IA: virales, fluidos, sin saturar de efectos, con un inicio que atrape y sin voz robótica.
 - Lo pesado va en la nube o en segundo plano: que no tenga que esperar con el celular desbloqueado.
-- `reels.js` es el único motor de video: también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). No crear otro ni romper esa entrada.
+- `reels.js` decide tomas, voz, música, textos y tiempos, y también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). En la nube la edición final la hace el Editor Pro con HyperFrames (`server/pro/` de ese repo), que recibe `edlData()`; «Crear aquí» y el respaldo usan el motor de `reels.js`. No agregar otro editor ni romper esas entradas; si cambias un campo de `edlData()`, cámbialo en los dos lados.
 
 ## Mapa
 - `index.html` (≈560 KB: Historias, Diccionario, Estudio, menú; solo grep) · `reels.js` (≈384 KB; guía en `REELS.md`) · `stencil.js` y `stencil-worker.js` · `exito-taller.js` (Taller de Éxito) · `ia-selector.js` (botón de IA y llaves en Ajustes) y `mis-llaves.js` (Claude, ChatGPT, Gemini, Grok…); `INKAI` en `index.html` decide cuál se usa · `temas.js` (hechos reales tema×tatuaje) · `brain.js` (conexión con Neural Brain) · `ESTUDIO.md`

@@ -261,7 +261,7 @@ async function analyzeClip(clip, onp) {
   // Cuadro fijo nítido de respaldo, por si el celular no deja reabrir el video al crear
   try {
     var best = samples.reduce(function (a, x) { return x.sharp > a.sharp ? x : a; }, samples[0]);
-    await seek(v, best.t);
+    await seek(v, best.t); clip.stillT = best.t;
     var sc = Math.min(1, 720 / Math.max(clip.w, clip.h)), st = document.createElement('canvas');
     st.width = Math.round(clip.w * sc); st.height = Math.round(clip.h * sc); st.getContext('2d').drawImage(v, 0, 0, st.width, st.height); clip.still = st;
   } catch (e) {}
@@ -834,6 +834,7 @@ function visionSummary() {
    cada clip da varias tomas (abierta y acercamiento), las fotos se mueven y se ven también de cerca. */
 var STORY_TOOLS = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'rayos', 'particulas', 'contador', 'pregunta', 'titulo', 'velocidad'];
 var STORY_PICK = ['ubicacion', 'emojis', 'rodear', 'zoomdetalle', 'contador', 'pregunta', 'titulo']; // las que elige la IA (partículas y rayos distraen del tatuaje: solo si las pides)
+var MONTAJES = ['duo', 'lupa', 'marco', 'pasos']; // composiciones del Editor Pro
 var CLICHE = /te atrev|nadie (vio|esperaba|te cuenta)|mira c[oó]mo qued|as[ií] qued[oó]|espera (al|hasta el) final|no vas a creer|listo para/i;
 var RELLENO = /esencia|cada detalle cuenta|cobra(r)? vida|habla por s[ií] sol|transforma(ci[oó]n|r tu)|obra de arte|una sola obra|arte en (la|tu) piel|de otro nivel|incre[ií]ble|espectacular|(con|pura) pasi[oó]n|cada trazo|[uú]nic[oa] e irrepetible|pieza [uú]nica|resultado [uú]nico|poderos[oa]|simbolis?mo|simboliza|marca(n|ban) su historia|renac/i;
 var CELLS = []; // cuadros numerados del material: {n, ci, t, cv}
@@ -860,7 +861,7 @@ function cleanStory(j) {
   var noApodo = function (t) { return String(t || '').replace(/\bpayi\b/gi, 'Víctor').replace(/\$\s?\d[\d,.]*/g, '').replace(/\s+/g, ' ').trim(); };
   var sc = (Array.isArray(j.escenas) ? j.escenas : []).map(function (x) {
     var voz = noApodo(x.voz).replace(/\*/g, ''); if (voz && !/[.!?…]$/.test(voz)) voz += '.';
-    return { voz: voz, cells: (Array.isArray(x.cuadros) ? x.cuadros : [x.cuadros]).map(Number).filter(function (n, i, a) { return ok[n] && a.indexOf(n) === i; }).slice(0, 5), texto: noApodo(x.texto).slice(0, 42), ritmo: /lent/i.test(x.ritmo) ? 'lento' : /r[aá]pid/i.test(x.ritmo) ? 'rapido' : 'normal', efecto: String(x.efecto || '').toLowerCase(), fin: x.resultado === true || x.parte === 'resultado' };
+    return { voz: voz, cells: (Array.isArray(x.cuadros) ? x.cuadros : [x.cuadros]).map(Number).filter(function (n, i, a) { return ok[n] && a.indexOf(n) === i; }).slice(0, 5), texto: noApodo(x.texto).slice(0, 42), ritmo: /lent/i.test(x.ritmo) ? 'lento' : /r[aá]pid/i.test(x.ritmo) ? 'rapido' : 'normal', efecto: String(x.efecto || '').toLowerCase(), montaje: MONTAJES.indexOf(x.montaje) >= 0 ? x.montaje : '', fin: x.resultado === true || x.parte === 'resultado' };
   }).filter(function (x) { return x.voz; }).slice(0, 14);
   if (sc.length < 3) throw new Error('El guion salió incompleto');
   // escenas sin cuadros: siguen el orden del material
@@ -943,17 +944,18 @@ async function storyPlan(tpl, secs, hook, ctx, step) {
   var p = 'Escribe la voz en off de UN Reel que cuenta una historia de tatuaje de principio a fin. El video ya está ordenado en ' + B.length + ' partes; tú escribes qué se dice en cada una.\n' + base + how
     + 'PARTES (respeta el orden, el propósito y las palabras de cada una; cuéntalas):\n' + list(B) + '\n'
     + '"texto" de cada parte: 2 a 4 palabras en pantalla que agreguen algo (no repitan la voz), o "".\n'
+    + '"montaje" de cada parte (cómo se ve): "" es lo normal, una toma a pantalla completa. Úsalo en 2 o 3 partes como mucho y solo si ayuda a entender: "duo" (dos tomas a la vez, para comparar o mostrar cerca y lejos), "lupa" (agranda un detalle del que hablas), "marco" (una foto enmarcada, para algo del pasado o el diseño), "pasos" (resumen rápido de todo el proceso, justo antes del resultado).\n'
     + 'TÍTULO en pantalla ("gancho"): máximo 7 palabras, sin punto final, frase completa que se entienda sola, con el conflicto de ESTA historia (que se note la tensión: lo que había contra lo que quería) y la palabra clave entre *asteriscos*. No es el nombre del trabajo.' + (hook ? ' USA ESTE TAL CUAL: «' + hook + '».' : ' Sin «¿te atreves…?», «mira cómo quedó», «nadie…», «espera al final».') + (recent.length ? ' No repitas: ' + recent.join(' | ') : '') + '\n'
     + 'CAPTION: la historia en 3 o 4 frases como se cuenta en persona + «Escríbeme [PALABRA CLAVE] por DM» + «📍 Tatuador en ' + (CFG.ciudad || '') + '». 12 a 16 hashtags.\nOrtografía perfecta.\n'
-    + 'Responde SOLO JSON: {"idea": "la historia en 1 frase: quién, qué problema, cómo se resolvió", "gancho": "…", "ganchos": ["3 opciones más"], "voces": [{"id": "gancho", "voz": "la frase completa que se dice", "texto": ""}, …una por cada parte], "cierre": "llamado final, máx 5 palabras", "caption": "…", "hashtags": ["#…"], "dia": "", "hora": "", "audio": "audio en tendencia que le queda", "estilo": "uno de: ' + STYLE_KEYS.join(', ') + '", "herramientas": ["1 o 2 de: ' + STORY_PICK.join(', ') + '"], "titulo": "nombre del diseño, máx 4 palabras", "horas": 0, "pregunta": ""}';
-  var note = '', voz = {}, txt = {};
+    + 'Responde SOLO JSON: {"idea": "la historia en 1 frase: quién, qué problema, cómo se resolvió", "gancho": "…", "ganchos": ["3 opciones más"], "voces": [{"id": "gancho", "voz": "la frase completa que se dice", "texto": "", "montaje": ""}, …una por cada parte], "cierre": "llamado final, máx 5 palabras", "caption": "…", "hashtags": ["#…"], "dia": "", "hora": "", "audio": "audio en tendencia que le queda", "estilo": "uno de: ' + STYLE_KEYS.join(', ') + '", "herramientas": ["1 o 2 de: ' + STORY_PICK.join(', ') + '"], "titulo": "nombre del diseño, máx 4 palabras", "horas": 0, "pregunta": ""}';
+  var note = '', voz = {}, txt = {}, mon = {};
   var isId = function (x) { x = String(x || '').trim().toLowerCase().replace(/[.:]$/, ''); return B.some(function (b) { return b.id === x; }) ? x : ''; };
   var take = function (j) {
     var L = Array.isArray(j.voces) ? j.voces : j.voces && typeof j.voces === 'object' ? Object.keys(j.voces).map(function (k) { var v = j.voces[k]; return typeof v === 'string' ? { id: k, voz: v } : Object.assign({ id: k }, v); }) : [];
     L.forEach(function (x) {
       if (!x) return; var id = isId(x.id) || isId(x.parte) || isId(x.voz), v = String(x.voz || '').trim(), t = String(x.texto || '').trim();
       if (isId(v) || (words_(v) < 4 && words_(t) > 5)) { v = t; t = ''; } // a veces la IA pone la frase en el campo equivocado
-      if (!id || words_(v) < 3) return; voz[id] = v; txt[id] = words_(t) <= 5 ? t : '';
+      if (!id || words_(v) < 3) return; voz[id] = v; txt[id] = words_(t) <= 5 ? t : ''; if (x.montaje != null) mon[id] = MONTAJES.indexOf(String(x.montaje).toLowerCase()) >= 0 ? String(x.montaje).toLowerCase() : '';
     });
   };
   var guion = function () { return B.map(function (b) { return b.id + ': ' + (voz[b.id] || '(falta)'); }).join('\n'); };
@@ -980,7 +982,7 @@ async function storyPlan(tpl, secs, hook, ctx, step) {
       try { var q = await withTimeout(storyJSON('Corrige este guion hablado de un Reel de tatuaje.\n' + base + how + 'GUION COMPLETO:\n' + guion() + '\nREESCRIBE SOLO ESTAS PARTES (que sigan conectando con las demás):\n' + bad.map(function (x) { return '- ' + x[0].id + ' (' + x[0].min + ' a ' + x[0].max + ' palabras): ' + x[1] + '. Propósito: ' + x[0].para + ' SE VE: ' + x[0].ve; }).join('\n') + (hk ? '\n- TÍTULO: «' + j.gancho + '» está gastado; escribe otro de máximo 7 palabras con el conflicto de esta historia.' : '') + '\nResponde SOLO JSON: {"gancho": "…", "voces": [{"id": "nombre de la parte", "voz": "la frase completa que se dice", "texto": "2 a 4 palabras o vacío"}]}', { temperature: .6 }), 260000, 'La corrección tardó'); take(q); if (!hook && q.gancho && !CLICHE.test(q.gancho) && words_(q.gancho) <= 8) j.gancho = q.gancho; } catch (e) { break; }
     }
     if (!hook && CLICHE.test(j.gancho)) j.gancho = [].concat(j.ganchos || []).map(String).filter(function (x) { return x && !CLICHE.test(x); })[0] || (S.desc ? S.desc.split(/\s+/).slice(0, 7).join(' ') : fb.hook);
-    var sc = cleanStory({ escenas: B.filter(function (b) { return voz[b.id]; }).map(function (b) { return { voz: voz[b.id], cuadros: b.cells, texto: b.id === 'gancho' ? '' : txt[b.id], ritmo: /^proceso/.test(b.id) ? 'rapido' : /revela|fijate|sentido/.test(b.id) ? 'lento' : 'normal', efecto: b.id === 'revela' ? 'destello' : b.id === 'fijate' ? 'acercar' : b.id === 'reto' || b.id === 'giro' ? 'golpe' : '', resultado: !!b.fin }; }) });
+    var sc = cleanStory({ escenas: B.filter(function (b) { return voz[b.id]; }).map(function (b) { return { voz: voz[b.id], cuadros: b.cells, texto: b.id === 'gancho' ? '' : txt[b.id], montaje: b.id === 'gancho' || b.id === 'revela' ? '' : mon[b.id], ritmo: /^proceso/.test(b.id) ? 'rapido' : /revela|fijate|sentido/.test(b.id) ? 'lento' : 'normal', efecto: b.id === 'revela' ? 'destello' : b.id === 'fijate' ? 'acercar' : b.id === 'reto' || b.id === 'giro' ? 'golpe' : '', resultado: !!b.fin }; }) });
     var tags = (Array.isArray(j.hashtags) ? j.hashtags : String(j.hashtags || '').split(/[\s,]+/)).map(function (x) { x = String(x).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return x ? (x[0] === '#' ? x : '#' + x) : ''; }).filter(Boolean).slice(0, 18);
     var clean = function (t) { return String(t || '').replace(/\bpayi\b/gi, 'Víctor').replace(/\$\s?\d[\d,.]*/g, '').trim(); };
     return { story: true, secs: secs, idea: clean(j.idea).slice(0, 220), review: note, scenes: sc, hook: hook || clean(j.gancho).replace(/\.$/, '') || fb.hook, lines: sc.map(function (s) { return s.texto; }).filter(Boolean), narration: sc.map(function (s) { return s.voz; }).join(' '), question: clean(j.pregunta) || fb.question, caption: clean(j.caption) || fb.caption, hashtags: tags.length ? tags : fb.hashtags,
@@ -3264,6 +3266,44 @@ function targetSeconds(tpl, voiceWanted) {
   if (!S.clips.some(function (c) { return c.kind === 'video'; })) T = Math.min(T, 10 + 3 * S.clips.length);
   return Math.round(T);
 }
+/* ═══════════════ EDITOR PRO (HyperFrames, en el servidor) ═══════════════
+   Este motor decide QUÉ se ve (tomas, rampas, textos, voz, música y tiempos); HyperFrames lo dibuja en la nube con tus archivos originales.
+   edlData() convierte la línea de tiempo en datos simples. Lo recibe `server/pro/` del repo sala-de-agentes: si cambias un campo aquí, cámbialo allá. */
+function edlData(edl, plan) {
+  function refOf(img) { // una foto o un cuadro fijo → de qué archivo sale
+    for (var i = 0; i < S.clips.length; i++) { var c = S.clips[i]; if (img && (c.el === img || c.still === img)) return { file: c.name, t: c.el === img ? null : (c.stillT || 0) }; } return null;
+  }
+  var shots = edl.shots.map(function (s) {
+    var c = s.clip, r = c.el && !c.file ? refOf(c.el) : { file: c.name, t: null }, o = { kind: s.kind, file: r ? r.file : c.name, still: r ? r.t : null, w: c.w, h: c.h, fps: c.fps || 30, dur: c.dur || 0, tag: c.visTag || '', shaky: !!c.shaky };
+    ['role', 'scene', 'outStart', 'outEnd', 'outDur', 'srcStart', 'speed', 'cx', 'cy', 'zoomA', 'zoomB', 'tr', 'trIn', 'trOut', 'flash', 'hit', 'punch', 'jump', 'teaser', 'drift', 'rot', 'rampType'].forEach(function (k) { if (s[k] != null) o[k] = s[k]; });
+    if (s.ramp) { o.ramp = []; for (var i = 0; i <= 24; i++) o.ramp.push(+s.ramp[Math.round(i / 24 * RN)].toFixed(4)); }
+    // por dónde anda la aguja o la mano: la cámara la sigue
+    if (s.kind === 'video' && edl.track !== false && c.an && c.an.samples && c.an.samples.length > 2) { o.track = []; for (var k = 0; k <= 8; k++) { var t = s.outStart + s.outDur * k / 8, q = trackAt(s, t); if (q) o.track.push([+srcAt(s, t).toFixed(3), +q.x.toFixed(3), +q.y.toFixed(3)]); } }
+    return o;
+  });
+  var overlays = edl.overlays.map(function (o) {
+    var x = {}; Object.keys(o).forEach(function (k) { if (['img', 'a', 'b', 'words', 'groups'].indexOf(k) < 0 || typeof o[k] === 'number') x[k] = o[k]; });
+    if (o.type === 'slider') x.src = refOf(o.img); if (o.type === 'split') { x.srcA = refOf(o.a); x.srcB = refOf(o.b); }
+    if (o.type === 'subs') {
+      var mode = o.mode || 'karaoke', g = mode === 'word' ? wordGroups(o.words) : subGroups(o.words, mode === 'clean' ? 5 : 3);
+      x.mode = mode; x.groups = g.map(function (w) { return w.map(function (z) { var e = o.emojis ? emojiFor(z.w) : ''; return { w: cleanW(z.w), a: +(o.offset + z.start).toFixed(3), b: +(o.offset + z.end).toFixed(3), key: !!(mode === 'word' ? isKey(z.w) : SUB_KEYS[keyNorm(z.w)]), e: e || undefined }; }); });
+    }
+    return x;
+  });
+  var logo = ''; if (LOGO.img) { try { var L = LOGO.img, lw = 640, lc = mk(lw, Math.round(lw * (L.naturalHeight || L.height) / (L.naturalWidth || L.width))); lc.getContext('2d').drawImage(L, 0, 0, lc.width, lc.height); logo = lc.toDataURL('image/png'); } catch (e) {} }
+  var d = { v: 1, T: edl.T, fps: edl.fps || 30, seed: edl.seed || 1, reveal: edl.reveal || 0, exact: !!edl.exact, loop: !!edl.loop, stab: edl.stab || 'auto', grade: edl.grade || 'base', shots: shots, overlays: overlays, sty: edl.sty, tools: edl.tools || [], logo: logo,
+    cfg: { handle: CFG.showHandle ? CFG.handle : '', marca: !!CFG.marca, ciudad: CFG.ciudad || '', estilo: CFG.estilo || '' }, title: plan && plan.title || '', scenes: (plan && plan.scenes || []).map(function (s) { return { voz: s.voz, texto: s.texto, ritmo: s.ritmo, efecto: s.efecto, fin: !!s.fin, montaje: s.montaje || '' }; }) };
+  ['impacts', 'beats', 'downs', 'colorPop', 'heart', 'zoomDetail', 'rays', 'particles', 'speedAt'].forEach(function (k) { if (edl[k] != null) d[k] = edl[k]; });
+  return JSON.parse(JSON.stringify(d));
+}
+async function proRender(edl, audioBuf, plan) {
+  var wav = null, t0 = performance.now();
+  if (audioBuf) { var u = new Uint8Array(toWav(audioBuf, 200)), b = ''; for (var i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); wav = btoa(b); }
+  var r = await window.__HF_RENDER({ edl: edlData(edl, plan), wav: wav });
+  if (!r || !r.url) { console.warn('[editor pro] ' + (r && r.err || 'sin video')); return null; }
+  var blob = await (await fetch(r.url)).blob(); if (blob.size < 50e3) return null;
+  return { blob: new Blob([blob], { type: 'video/mp4' }), warn: '', secs: (performance.now() - t0) / 1000, editor: 'pro' };
+}
 async function createOne(tplKey, idx, step, opts) {
   opts = opts || {};
   var tpl = getTpl(tplKey), voiceWanted = tpl.cuts && !opts.voiceOn ? false : opts.voiceOff ? false : opts.voiceOn ? true : CFG.voz === 'off' ? false : (tpl.voice || CFG.voz === 'siempre');
@@ -3408,9 +3448,11 @@ async function createOne(tplKey, idx, step, opts) {
   }
   var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music && !noSong ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx, ambient: ambient });
   step('render', 'Creando el video (deja la app abierta)…');
-  var prev = $('#rv-live');
-  var out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
-  var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
+  var prev = $('#rv-live'), out = null;
+  // en la nube y en el Taller de Éxito la edición final la hace HyperFrames (Editor Pro); si falla, este mismo motor la termina
+  if (typeof window.__HF_RENDER === 'function' && CFG.editor !== 'clasico') { try { out = await proRender(edl, audio, plan); } catch (e) { console.warn('[editor pro]', e); out = null; } }
+  if (!out) out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
+  var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', editor: out.editor || 'clasico', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
     look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
     warn: [out.warn, voiceErr, plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
   if (tpl.series && !opts.plan) { var sm = lsGet('reels-series-v1', {}), sk = (S.desc || 'serie').toLowerCase().trim(); sm[sk] = (sm[sk] || 0) + 1; lsSet('reels-series-v1', sm); }
@@ -3589,6 +3631,7 @@ function build() {
     + '<div class="rv-lb">Intensidad de efectos</div><div class="rv-seg" id="rv-fx"><button data-f="">Auto</button><button data-f="suave">Suave</button><button data-f="normal">Normal</button><button data-f="intenso">Intenso</button></div>'
     + '<div class="rv-lb">Herramientas de edición</div><div class="rv-chips" id="rv-tools"></div><div class="rv-hint">Si no eliges ninguna, la IA escoge las mejores para cada reel (y varía para que no se repitan).</div>'
     + '<div class="rv-lb">Sonido real de tus clips (la máquina)</div><div class="rv-seg" id="rv-amb"><button data-a="auto">Bajito</button><button data-a="alto">Alto</button><button data-a="no">No</button></div>'
+    + '<div class="rv-lb">Editor en la nube</div><div class="rv-seg" id="rv-editor"><button data-e="pro">Profesional</button><button data-e="clasico">Clásico</button></div>'
     + '<div class="rv-lb">Estabilizar clips movidos</div><div class="rv-seg" id="rv-stab"><button data-s="auto">Auto</button><button data-s="si">Siempre</button><button data-s="no">No</button></div>'
     + '<div class="rv-lb">Loop perfecto (el final se une con el inicio)</div><div class="rv-seg" id="rv-loop"><button data-l="1">Sí</button><button data-l="0">No</button></div>'
     + '<div class="rv-lb">Calidad</div><div class="rv-seg" id="rv-fps"><button data-f="auto">Auto</button><button data-f="60">60 fps</button><button data-f="30">30 fps</button></div><div class="rv-hint">Auto: 60 fps si todos tus clips son de 60 (más fluido, tarda más en crear).</div>'
@@ -3709,6 +3752,7 @@ function wire() {
   segWire('#rv-subs', 's', function (v) { CFG.subs = v; saveCfg(); }, function () { return CFG.subs || 'auto'; });
   segWire('#rv-fx', 'f', function (v) { CFG.fx = v; saveCfg(); }, function () { return CFG.fx || ''; });
   segWire('#rv-amb', 'a', function (v) { CFG.ambient = v; saveCfg(); }, function () { return CFG.ambient || 'auto'; });
+  segWire('#rv-editor', 'e', function (v) { CFG.editor = v; saveCfg(); }, function () { return CFG.editor === 'clasico' ? 'clasico' : 'pro'; });
   segWire('#rv-stab', 's', function (v) { CFG.stab = v; saveCfg(); }, function () { return CFG.stab || 'auto'; });
   segWire('#rv-loop', 'l', function (v) { CFG.loop = v === '1'; saveCfg(); }, function () { return CFG.loop === false ? '0' : '1'; });
   segWire('#rv-fps', 'f', function (v) { CFG.fps = v; saveCfg(); }, function () { return CFG.fps || 'auto'; });
