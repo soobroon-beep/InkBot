@@ -1296,7 +1296,7 @@ function buildEDL(o) {
     if (base === 'etapas') { var vl = bodyClips.map(function (bc) { return bc.visTag && MOMENTS[bc.visTag] ? MOMENTS[bc.visTag] : ''; }), lbs = stageLabels || (vl.filter(Boolean).length >= Math.ceil(bodyClips.length * .6) ? vl.map(function (x, k) { return x || defaultStages(bodyClips.length)[k]; }) : null) || defaultStages(bodyClips.length); overlays.push({ type: 'label', text: lbs[ci] || ('PASO ' + (ci + 1)), from: a, to: b, n: ci + 1, of: tpl.noDots ? 0 : bodyClips.length, keep: !!tpl.keepCase }); }
   });
   if (story) { story.shots.forEach(function (x) { shots.push(x); }); hookEnd = Math.min(2.8, story.bounds[1]);
-    plan.scenes.forEach(function (s, i) { if (!i || !s.texto) return; var ta = story.bounds[i] + .15, tb = Math.min(story.bounds[i + 1] - .1, ta + 2.9, T - endLen - .1); if (tb - ta > .9) overlays.push({ type: 'label', keep: true, text: s.texto, from: ta, to: tb, n: 1, of: 0, y: .185 }); }); }
+    plan.scenes.forEach(function (s, i) { if (!i || !s.texto) return; var ta = story.bounds[i] + .15, tb = Math.min(story.bounds[i + 1] - .1, ta + 2.9, T - endLen - .1); if (tb - ta > .9) overlays.push({ type: 'label', keep: true, esc: i, text: s.texto, from: ta, to: tb, n: 1, of: 0, y: .185 }); }); }
   if (!hookEnd) hookEnd = Math.min(2.6, R0 * .5);
 
   // ── Resultado: una toma larga y continua (o las fotos con movimiento suave) ──
@@ -3291,9 +3291,9 @@ function aplicaMontaje(edl, plan, m) {
   });
   (plan.scenes || []).forEach(function (s, i) {
     var e = m.escenas && m.escenas[i]; if (!e) return; s.montaje = e.montaje || ''; if (e.texto === s.texto) return;
-    var S0 = edl.shots.filter(function (x) { return x.scene === i; }); if (!S0.length) return; var a = S0[0].outStart, b = S0[S0.length - 1].outEnd, o = edl.overlays.filter(function (x) { return x.type === 'label' && x.from >= a - .05 && x.from < b; })[0];
+    var S0 = edl.shots.filter(function (x) { return x.scene === i; }); if (!S0.length) return; var a = S0[0].outStart, b = S0[S0.length - 1].outEnd, o = edl.overlays.filter(function (x) { return x.type === 'label' && (x.esc != null ? x.esc === i : x.from >= a - .05 && x.from < b); })[0];
     if (!e.texto) { if (o) edl.overlays.splice(edl.overlays.indexOf(o), 1); } else if (o) o.text = e.texto;
-    else { var ta = a + .15, tb = Math.min(b - .1, ta + 2.9, edl.T - 2.6), choca = edl.overlays.some(function (x) { return ['hook', 'title', 'big', 'question', 'comment', 'slider', 'circle'].indexOf(x.type) >= 0 && x.from < tb && x.to > ta; }); if (tb - ta > .9 && !choca) edl.overlays.push({ type: 'label', keep: true, text: e.texto, from: ta, to: tb, n: 1, of: 0, y: .185 }); }
+    else { var ta = a + .15, tb = Math.min(b - .1, ta + 2.9, edl.T - 2.6), choca = edl.overlays.some(function (x) { return ['hook', 'title', 'big', 'question', 'comment', 'slider', 'circle'].indexOf(x.type) >= 0 && x.from < tb && x.to > ta; }); if (tb - ta > .9 && !choca) edl.overlays.push({ type: 'label', keep: true, esc: i, text: e.texto, from: ta, to: tb, n: 1, of: 0, y: .185 }); }
     s.texto = e.texto;
   });
   edl.impacts = (edl.impacts || []).filter(function (q) { return !edl.shots.some(function (x) { return Math.abs(x.outStart - q.t) < .02 && x.role === 'reveal' && SOFT_TR.indexOf(x.tr) >= 0 && q.a > .5; }); });
