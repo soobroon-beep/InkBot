@@ -37,12 +37,12 @@ if ('serviceWorker' in navigator) {
       .then(function (r) { r.update(); })
       .catch(function (err) { console.warn('SW no registrado:', err); });
     // Cuando llega una versión nueva, recarga sola una vez para usarla
-    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+    var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false, tocado = false;
+    // En cuanto tocas o escribes algo ya NO se recarga sola (se perdía lo que ibas haciendo): la versión nueva entra la próxima vez que abras la app
+    ['pointerdown', 'keydown', 'input'].forEach(function (ev) { addEventListener(ev, function () { tocado = true; }, { capture: true, passive: true }); });
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (!hadCtrl || reloaded) return;
-      // no recargar a media subida (Taller de Éxito) ni a media creación de un Reel: espera a que termine
-      var busy = function () { try { return (window.SalaExito && SalaExito.busy && SalaExito.busy()) || (window.REELS && REELS._t && REELS._t.S && REELS._t.S.busy) || (window.STENCIL && STENCIL.busy()); } catch (e) { return false; } };
-      (function wait() { if (busy()) return setTimeout(wait, 5000); reloaded = true; location.reload(); })();
+      if (!hadCtrl || reloaded || tocado) return;
+      reloaded = true; location.reload();
     });
   });
 }

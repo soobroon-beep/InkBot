@@ -10,7 +10,7 @@
 
 var R = window.REELS = {};
 var W = 1080, H = 1920, FPS = 30, SR = 48000;
-var LS = { cfg: 'reels-cfg-v1', hist: 'reels-hist-v1', tpl: 'reels-tpl-v1' };
+var LS = { cfg: 'reels-cfg-v1', borr: 'reels-borrador-v1', hist: 'reels-hist-v1', tpl: 'reels-tpl-v1' };
 var GOLD = '#E8B64A', RED = '#CC0000', JADE = '#00A86B';
 
 /* ───────────────────────── utilidades ───────────────────────── */
@@ -3748,9 +3748,11 @@ function wire() {
   $('#rv-gear').onclick = function () { fillSettings(); $('#rv-sheet').classList.add('on'); };
   $('#rv-sheet-x').onclick = function () { $('#rv-sheet').classList.remove('on'); };
   $('#rv-file').onchange = $('#rv-file-p').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
-  $('#rv-desc').oninput = function (e) { S.desc = e.target.value.trim(); };
+  // lo que escribes o dictas se guarda al momento: si la app se cierra o se recarga, al volver sigue ahí (se borra al mandar el reel o con «Nuevo tatuaje»)
+  $('#rv-desc').oninput = function (e) { S.desc = e.target.value.trim(); guardaBorr(); };
   $$('.rv-mic', root).forEach(function (b) { b.onclick = function () { dictate(b); }; });
-  $('#rv-about').oninput = function (e) { S.about = e.target.value.trim(); };
+  $('#rv-about').oninput = function (e) { S.about = e.target.value.trim(); guardaBorr(); };
+  var bo = lsGet(LS.borr, null); if (bo && !S.desc && !S.about) { $('#rv-desc').value = S.desc = bo.desc || ''; $('#rv-about').value = S.about = bo.about || ''; }
   // clonar viral
   $('#rv-dd-h').onclick = function () { $('#rv-dd').classList.toggle('open'); };
   segWire('#rv-dur', 'd', function (v) { S.dur = v; }, function () { return S.dur || 'auto'; });
@@ -3963,10 +3965,11 @@ function renderAudio() {
   $$('.rv-it', $('#rv-audio')).forEach(function (o) { o.classList.toggle('on', o.dataset.a === S.audio); });
   var bs = $('#rv-bstyle'); if (bs) { bs.style.display = S.audio === 'beat' ? 'flex' : 'none'; $$('button', bs).forEach(function (b) { b.classList.toggle('on', b.dataset.b === (S.beatStyle || 'auto')); }); }
 }
+function guardaBorr() { var d = $('#rv-desc').value.trim(), a = $('#rv-about').value.trim(); if (d || a) lsSet(LS.borr, { desc: d, about: a, at: Date.now() }); else try { localStorage.removeItem(LS.borr); } catch (e) {} }
 function resetAll() {
   S.clips.forEach(function (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} });
   S.results.forEach(function (r) { try { URL.revokeObjectURL(r.url); } catch (e) {} });
-  S.clips = []; S.results = []; S.vision = null; S.hookModel = ''; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; $('#rv-results').innerHTML = ''; renderClips();
+  S.clips = []; S.results = []; S.vision = null; S.hookModel = ''; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; guardaBorr(); $('#rv-results').innerHTML = ''; renderClips();
 }
 // Progreso con lista de pasos
 function progress() {
@@ -4043,6 +4046,7 @@ async function createAll() {
       S.results.push(r); renderResults(); await saveReel(r);
     }
     step('done', '', 1);
+    try { localStorage.removeItem(LS.borr); } catch (e) {} // el reel ya quedó: el borrador no debe salir en el siguiente tatuaje
     $('#rv-making').style.display = 'none';
     if (document.hidden) notify('🎬 Tu reel está listo', 'Toca para verlo, compartirlo o descargarlo.');
   } catch (e) {
@@ -4352,7 +4356,7 @@ function dictate(b) {
   var base = inp.value ? inp.value + ' ' : '', finals = '', interim = '';
   rec = { active: true, r: null };
   b.classList.add('on'); inp.placeholder = 'Te escucho… toca 🎤 otra vez para terminar';
-  function show() { inp.value = base + finals + interim; }
+  function show() { inp.value = base + finals + interim; guardaBorr(); }
   function start() {
     var r = new SRx(); rec.r = r; r.lang = 'es-MX'; r.interimResults = true; r.continuous = true;
     r.onresult = function (e) {
