@@ -62,14 +62,15 @@ var NUBE = ST.nube = {
 
 /* ── interfaz ── */
 function build() {
-  if (root) return; root = document.createElement('div'); root.id = 'stencil-app'; root.setAttribute('aria-label', 'Generador de stencil');
-  root.innerHTML = '<header class="st-top"><button class="st-ib" data-a="back" aria-label="Volver">' + ic('back') + '</button><h1>Stencil</h1><button class="st-ib" data-a="inicio" data-k="pick" aria-label="Mis stencils y subir otro">' + ic('pic') + '</button><button class="st-dl" data-a="sheet" data-k="dl">' + ic('dl') + 'Descargar</button></header>' +
+  if (root) return; root = document.createElement('div'); root.id = 'stencil-app'; root.className = 's-stencil'; root.setAttribute('aria-label', 'Generador de stencil');
+  root.innerHTML = '<header class="st-top"><button class="st-ib" data-a="back" aria-label="Volver">' + ic('back') + '</button><h1>Stencil</h1><button class="st-ib" data-a="inicio" data-k="pick" aria-label="Mis stencils y subir otro">' + ic('pic') + '</button><button class="st-dl" data-a="sheet" data-k="dl">' + ic('dl') + 'Descargar</button></header><div data-k="pf"></div>' +
     '<div class="st-home" data-k="home"></div>' +
     '<div class="st-work" data-k="work" hidden><div class="st-stage" data-k="stage"><canvas data-k="cv"></canvas><div class="st-prog" data-k="prog" role="status" hidden><span></span><i></i></div><button class="st-fit" data-a="fit" data-k="fit" hidden>Ver completo</button></div>' +
     '<div class="st-bar" data-k="bar" hidden></div><div class="st-panel" data-k="panel"></div><nav class="st-nav" data-k="nav">' + [['foto', 'Foto', 'foto'], ['stencil', 'Stencil', 'sten'], ['tonos', 'Tonos', 'ton'], ['sesion', 'Sesión', 'cmp']].map(function (n) { return '<button data-a="view" data-v="' + n[0] + '">' + ic(n[2]) + n[1] + '</button>'; }).join('') + '</nav></div>' +
     '<div class="st-ov" data-a="close" data-k="ov" hidden></div><div class="st-sheet" data-k="sheet" role="dialog" aria-label="Descargar stencil" hidden></div><div class="st-toast" data-k="toast" role="status" hidden></div><input type="file" accept="image/*" data-k="file" hidden><input type="file" accept="image/*" multiple data-k="reff" hidden>';
   document.body.appendChild(root); root.querySelectorAll('[data-k]').forEach(function (e) { $[e.dataset.k] = e; });
   root.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset.v, b); });
+  $.pf.addEventListener('click', function (e) { var b = e.target.closest('.ok[data-paso]'); if (!b || pasoVe > 4) return; if (+b.dataset.paso === 1) homeScreen(); else ACT.atras(); });
   root.addEventListener('input', onInput); root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.o && e.target.dataset.s) { q.lines.fast = false; ask('lines'); } }); root.addEventListener('change', function (e) { if (e.target === $.reff) { addRefs(Array.from($.reff.files)); $.reff.value = ''; return; } if (e.target === $.file) { var f = $.file.files[0]; $.file.value = ''; if (f) load(f); } });
   root.addEventListener('dragover', function (e) { e.preventDefault(); }); root.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f && /^image\//.test(f.type)) load(f); });
   addEventListener('paste', function (e) { if (!shown()) return; var f = e.clipboardData && e.clipboardData.files[0]; if (f && /^image\//.test(f.type)) load(f); });
@@ -87,7 +88,15 @@ function atras() { // un paso atrás: hoja de descarga → sesión → elegir es
 }
 function leave() { if (typeof window.goSplash === 'function') window.goSplash(); else { ST.hide(); var b = document.getElementById('btn-back'); if (b) b.click(); } }
 function toast(t) { $.toast.textContent = t; $.toast.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { $.toast.hidden = true; }, 3600); }
+// los cuatro pasos, siempre a la vista hasta que el stencil está listo; tocar uno terminado regresa a él
+var pasoVe = 0, pfT = 0;
+function pasosVe(n) {
+  if (!window.INKUI) return; clearTimeout(pfT); if (n === pasoVe && $.pf.firstChild) return; var de = pasoVe; pasoVe = n;
+  if (n === 5) { if (!de || de > 4) { $.pf.innerHTML = ''; return; } $.pf.innerHTML = INKUI.fila(['Diseño', 'Luz', 'Estilo', 'Listo'], 5, de); INKUI.toque(); pfT = setTimeout(function () { var f = $.pf.firstChild; if (f) f.classList.add('fuera'); setTimeout(function () { size(); fit(); }, 620); }, 1300); return; }
+  $.pf.innerHTML = INKUI.fila(['Diseño', 'Luz', 'Estilo', 'Listo'], n, n > de ? de : 0); if (n > de && de) INKUI.toque();
+}
 function homeScreen(err) {
+  pasosVe(1);
   $.home.hidden = false; $.work.hidden = true; $.dl.hidden = $.pick.hidden = true;
   $.home.innerHTML = '<button class="st-drop" data-a="pick"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC.pic + '</svg><b>Sube tu diseño</b><span>Primero lo dejas a tu gusto. Mientras, el stencil se va dibujando solo.</span></button>' + (err ? '<div class="st-err" role="alert">' + err + '</div>' : '') + '<div class="st-mis" data-k2="mis"></div>';
   var box = $.home.querySelector('[data-k2=mis]'), ver = function (o) { return new Date(o.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (o.tms > 6e4 ? ' · ' + Math.round(o.tms / 6e4) + ' min de sesión' : ''); };
@@ -107,11 +116,11 @@ function sl(k, l, min, max, obj) { var v = obj === 'S' ? ajs()[k] : (obj || A)[k
 function chips(a, list, on, cls) { return '<div class="' + (cls || 'st-ch') + '">' + list.map(function (x) { return '<button data-a="' + a + '" data-v="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '" aria-pressed="' + (x[0] === on) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
 function tgl(k, l, o) { return '<label class="st-row"><span>' + l + '</span><span class="tgl"><input type="checkbox" data-c="' + k + '"' + (o ? ' data-o="1"' : '') + ((o ? ajs() : A)[k] ? ' checked' : '') + '><span></span></span></label>'; }
 function panel() {
-  var h = '';
+  var h = ''; pasosVe(paso === 2 ? 3 : paso ? 2 : 5);
   root.querySelectorAll('.st-nav button').forEach(function (b) { var on = b.dataset.v === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   root.classList.toggle('paso', !!paso);
   var fon = vec && vec.sujeto ? tgl('fon', 'Quitar el fondo') : NV > 1 && A.tipo === 'foto' ? '<div class="st-row"><span class="st-hint">Modo ligero activo.</span><button class="st-ghost" data-a="reintenta">Usar modo completo</button></div>' : '';
-  if (view === 'foto' && paso === 2) h = '<div class="st-pt">¿Cómo quieres el stencil?</div><div class="st-pick2"><button data-a="est" data-v="lineas"><b>Línea</b><span>Solo las líneas, limpias y continuas, listas para calcar.</span></button><button data-a="est" data-v="puntos"><b>Sombra</b><span>Líneas finas y la sombra marcada con puntos.</span></button></div><button class="st-ghost st-back2" data-a="atras">← Volver a la foto</button>';
+  if (view === 'foto' && paso === 2) h = '<div class="st-pt">¿Cómo quieres el stencil?</div><div class="st-pick2"><button data-a="est" data-v="lineas"><b>Línea</b><span>Solo las líneas, limpias y continuas, listas para calcar.</span></button><button data-a="est" data-v="puntos"><b>Sombra</b><span>Líneas finas y la sombra marcada con puntos.</span></button></div><button class="st-ghost st-back2" data-a="atras">Volver a la foto</button>';
   else if (view === 'foto') h = (paso ? '<div class="st-pt">Deja la foto como la quieres</div>' : '') + sl('luz', 'Luz', -100, 100, adj) + sl('con', 'Contraste', -50, 100, adj) + sl('def', 'Definición', 0, 100, adj) + '<div class="st-row st-fa"><button class="st-ghost" data-a="auto">Automático</button><button class="st-ghost" data-a="cero">Original</button>' + (vec && vec.caja && vec.caja[2] * vec.caja[3] < .72 ? '<button class="st-ghost" data-a="acerca">Acercar al personaje</button>' : '') + '</div>' + chips('tipo', [['foto', 'Es una foto'], ['dibujo', 'Es un dibujo']], A.tipo, 'st-seg st-tipo') + (paso ? '<div class="st-big"><button class="pri" data-a="sigue">Siguiente</button></div>' : '');
   else if (view === 'stencil') {
     if (!A.est) A.est = 'lineas'; var pt = A.est === 'puntos', S = ajs();
@@ -153,7 +162,7 @@ function vista() { // hoja «Vista»: qué ver, cómo ver la referencia y sus aj
 }
 function herr() { // hoja «Herramientas»
   var b = function (a, i, l, on) { return '<button data-a="' + a + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + !!on + '">' + ic(i) + '<small>' + l + '</small></button>'; };
-  return '<div class="st-hgrid">' + b('rot', 'rot', 'Girar') + b('grid', 'grid', A.grid ? 'Cuadros: ' + A.grid : 'Cuadrícula', A.grid) + b('flip', 'flip', 'Espejo', A.flip) + b('avance', 'av', A.avance ? 'Marcando avance' : 'Marcar avance', A.avance) + b('limpia', 'trash', 'Borrar avance') + b('gota', 'gota', A.gota ? 'Tono: toca' : 'Cuentagotas', A.gota) + b('desc', 'reloj', A.desc ? 'Descanso ' + A.desc + ' min' : 'Descanso', A.desc) + b('libres', 'mic', VOZ.cont ? 'Manos libres ✓' : 'Manos libres', VOZ.cont) + b('fit', 'mas', 'Ver completo') + b('ayudav', 'mic', 'Qué le digo') + '</div><p class="st-hint">Avance: pinta con un dedo lo que ya tatuaste. Cuentagotas: toca un punto y ves qué tono es y toda su zona. Descanso: te avisa para estirarte e hidratar al cliente. Manos libres: te escucha todo el tiempo; si no, toca el micrófono y di una orden.</p>';
+  return '<div class="st-hgrid">' + b('rot', 'rot', 'Girar') + b('grid', 'grid', A.grid ? 'Cuadros: ' + A.grid : 'Cuadrícula', A.grid) + b('flip', 'flip', 'Espejo', A.flip) + b('avance', 'av', A.avance ? 'Marcando avance' : 'Marcar avance', A.avance) + b('limpia', 'trash', 'Borrar avance') + b('gota', 'gota', A.gota ? 'Tono: toca' : 'Cuentagotas', A.gota) + b('desc', 'reloj', A.desc ? 'Descanso ' + A.desc + ' min' : 'Descanso', A.desc) + b('libres', 'mic', VOZ.cont ? 'Manos libres: sí' : 'Manos libres', VOZ.cont) + b('fit', 'mas', 'Ver completo') + b('ayudav', 'mic', 'Qué le digo') + '</div><p class="st-hint">Avance: pinta con un dedo lo que ya tatuaste. Cuentagotas: toca un punto y ves qué tono es y toda su zona. Descanso: te avisa para estirarte e hidratar al cliente. Manos libres: te escucha todo el tiempo; si no, toca el micrófono y di una orden.</p>';
 }
 function bar() {
   $.bar.hidden = !full; $.bar.classList.toggle('lk', lock); if (!full) { $.bar.innerHTML = ''; return; }
@@ -411,8 +420,8 @@ var ORD = [ // [palabras, acción, respuesta]
 ];
 function orden(al) {
   for (var a = 0; a < al.length; a++) { var t = al[a].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*(oye |ok |inkbot,? |ink bot,? )/, '').trim();
-    for (var i = 0; i < ORD.length; i++) { var m = t.match(ORD[i][0]); if (m) { ORD[i][1](m); toast('🎙 «' + al[a].trim() + '»' + (ORD[i][2] ? ' → ' + ORD[i][2] : '')); return; } } }
-  toast('🎙 «' + (al[0] || '').trim() + '»: no entendí. Di «ayuda».');
+    for (var i = 0; i < ORD.length; i++) { var m = t.match(ORD[i][0]); if (m) { ORD[i][1](m); toast('«' + al[a].trim() + '»' + (ORD[i][2] ? ': ' + ORD[i][2] : '')); return; } } }
+  toast('«' + (al[0] || '').trim() + '»: no entendí. Di «ayuda».');
 }
 function ayudaVoz() { toast('Di por ejemplo: solo stencil · las dos · encima · siguiente referencia · grises · tonos · negros · más tonos · acerca · aleja · completo · gira · espejo · cuadrícula · bloquear · pausa · cuánto llevo · descanso cada 45 · línea roja'); di('Puedes decir: solo stencil, las dos, encima, siguiente referencia, grises, tonos, negros, acerca, aleja, gira, espejo, cuadrícula, bloquear, pausa, o cuánto llevo.'); }
 function baseCv() { // la referencia en la vista elegida

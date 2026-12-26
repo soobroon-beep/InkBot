@@ -3505,168 +3505,66 @@ async function createOne(tplKey, idx, step, opts) {
 }
 
 /* ═══════════════════════ 9 · INTERFAZ (asistente paso a paso) ═══════════════════════ */
-var CSS = '\
-#reels-app{position:fixed;inset:0;z-index:99990;background:#0b0b0b;color:#f2f2f2;display:none;flex-direction:column;font-family:"DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}\
-#reels-app.show{display:flex}\
-#reels-app *{box-sizing:border-box}\
-.rv-top{flex:none;display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #1b1b1b}\
-.rv-ib{width:40px;height:40px;border-radius:12px;border:1px solid #232323;background:#131313;color:#ddd;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}\
-.rv-tt{flex:1;text-align:center;font-size:15px;font-weight:500;letter-spacing:.3px}\
-.rv-steps{flex:none;display:flex;gap:6px;padding:12px 18px 4px;max-width:560px;width:100%;margin:0 auto}\
-.rv-steps div{flex:1;text-align:center;font-size:11px;color:#666}\
-.rv-steps div i{display:block;height:3px;border-radius:3px;background:#222;margin-bottom:6px}\
-.rv-steps div.on{color:#3A8DDE}.rv-steps div.on i,.rv-steps div.ok i{background:#3A8DDE}.rv-steps div.ok{color:#aaa}\
-.rv-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}\
-.rv-page{max-width:560px;margin:0 auto;padding:18px 18px 28px;display:none}.rv-page.on{display:block}\
-.rv-h1{font-size:24px;font-weight:500;margin:6px 0 6px;letter-spacing:-.2px}\
-.rv-p{font-size:14px;color:#8d8d8d;line-height:1.5;margin:0 0 18px}\
-.rv-up{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1.5px dashed #333;border-radius:18px;padding:28px 12px;cursor:pointer;color:#bbb;text-align:center}\
-.rv-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rv-two .rv-up{padding:22px 8px}\
-.rv-up b{font-size:16px;font-weight:500;color:#f2f2f2}.rv-up span{font-size:12.5px;color:#777}.rv-up .pl{width:46px;height:46px;border-radius:50%;background:#3A8DDE;color:#000;font-size:26px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}\
-.rv-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}\
-.rv-th{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#151515}\
-.rv-th img{width:100%;height:100%;object-fit:cover;display:block}\
-.rv-th .n{position:absolute;left:6px;top:6px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);font-size:11px;display:flex;align-items:center;justify-content:center}\
-.rv-th .k{position:absolute;left:6px;bottom:6px;font-size:10.5px;background:rgba(0,0,0,.65);padding:2px 6px;border-radius:6px}\
-.rv-th .x{position:absolute;right:5px;top:5px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;font-size:12px;cursor:pointer}\
-.rv-th .mv{position:absolute;right:5px;bottom:5px;display:flex;gap:3px}.rv-th .mv button{width:22px;height:22px;border-radius:6px;border:none;background:rgba(0,0,0,.65);color:#fff;font-size:11px;cursor:pointer;padding:0}\
-.rv-th.load{display:flex;align-items:center;justify-content:center;color:#555;font-size:12px}\
-.rv-lb{font-size:12.5px;color:#8d8d8d;margin:22px 0 8px}\
-.rv-in{width:100%;background:#131313;border:1px solid #242424;border-radius:12px;color:#f2f2f2;padding:13px 14px;font:15px "DM Sans",sans-serif;outline:none}.rv-in:focus{border-color:#3A8DDE}\
-.rv-row{display:flex;gap:8px;align-items:center}\
-.rv-list{display:flex;flex-direction:column;gap:8px}\
-.rv-it{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid #222;border-radius:14px;background:#121212;cursor:pointer;position:relative}\
-.rv-it.on{border-color:#3A8DDE;background:#17140c}\
-.rv-it .e{font-size:22px;width:30px;text-align:center;flex:none}\
-.rv-it .t{flex:1;min-width:0}.rv-it .t b{display:block;font-size:15px;font-weight:500}.rv-it .t span{display:block;font-size:12.5px;color:#868686;line-height:1.4;margin-top:2px}\
-.rv-it .r{width:20px;height:20px;border-radius:50%;border:1.5px solid #444;flex:none}.rv-it.on .r{border:6px solid #3A8DDE}\
-.rv-it .del{position:absolute;right:42px;top:50%;transform:translateY(-50%);border:none;background:none;color:#666;font-size:14px;cursor:pointer}\
-.rv-tag{display:inline-block;font-style:normal;font-size:10px;color:#000;background:#3A8DDE;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;font-weight:600}\
-.rv-more{margin-top:14px;border:1px solid #222;border-radius:14px;background:#101010}\
-.rv-more>summary{list-style:none;cursor:pointer;padding:14px;font-size:14px;color:#cfcfcf;display:flex;justify-content:space-between}.rv-more>summary::-webkit-details-marker{display:none}.rv-more>summary:after{content:"+";color:#777}.rv-more[open]>summary:after{content:"–"}\
-.rv-more .in{padding:0 14px 16px}\
-.rv-seg{display:flex;background:#131313;border:1px solid #232323;border-radius:12px;padding:3px;gap:3px}.rv-seg button{flex:1;border:none;background:none;color:#999;padding:10px 4px;border-radius:9px;font:13.5px "DM Sans",sans-serif;cursor:pointer}.rv-seg button.on{background:#3A8DDE;color:#000;font-weight:600}\
-.rv-chips{display:flex;flex-wrap:wrap;gap:6px}.rv-chip{border:1px solid #262626;background:#131313;color:#ccc;border-radius:20px;padding:8px 12px;font:13px "DM Sans",sans-serif;cursor:pointer;text-align:left}.rv-chip.on{border-color:#3A8DDE;color:#fff}.rv-chip em{color:#3A8DDE;font-style:normal}\
-.rv-link{background:none;border:none;color:#3A8DDE;font:13.5px "DM Sans",sans-serif;padding:8px 0;cursor:pointer}\
-.rv-foot{flex:none;border-top:1px solid #1b1b1b;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;max-width:560px;width:100%;margin:0 auto}\
-.rv-nube{border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin:0 0 14px;background:#111}.rv-nube h4{margin:0 0 8px;font:700 14px "DM Sans",sans-serif;display:flex;justify-content:space-between;align-items:center}.rv-nube h4 button{background:none;border:none;color:#888;font-size:13px;cursor:pointer}.rv-nj{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1e1e1e}.rv-nj:first-of-type{border-top:none}.rv-nj img,.rv-nj .ph{width:44px;height:78px;object-fit:cover;border-radius:8px;background:#1b1b1b;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}.rv-nj .t{flex:1;min-width:0;font-size:13px;line-height:1.35}.rv-nj .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-nj .t small{color:#999}.rv-nj .a{display:flex;flex-direction:column;gap:6px}.rv-nj .a button{border:none;border-radius:10px;padding:8px 10px;font:600 13px "DM Sans",sans-serif;cursor:pointer;background:#3A8DDE;color:#000}.rv-nj .a button.g{background:#222;color:#ddd}.rv-nbar{height:6px;border-radius:6px;background:#222;overflow:hidden;margin-top:8px}.rv-nbar i{display:block;height:100%;width:0;background:#3A8DDE;transition:width .3s}\
-.rv-b{flex:1;border:none;border-radius:14px;padding:15px;font:600 15.5px "DM Sans",sans-serif;cursor:pointer;background:#3A8DDE;color:#000}\
-.rv-b:disabled{opacity:.35;cursor:default}.rv-b.g{background:#1a1a1a;color:#ddd;flex:0 0 auto;padding:15px 20px}\
-.rv-b.full{width:100%;flex:none}\
-.rv-mic{width:48px;height:48px;border-radius:12px;border:1px solid #242424;background:#131313;color:#3A8DDE;font-size:18px;cursor:pointer;flex:none}.rv-mic.on{background:#CC0000;color:#fff}\
-.rv-make{text-align:center}\
-.rv-live{width:180px;height:320px;border-radius:16px;background:#000;display:block;margin:8px auto 18px;border:1px solid #222}\
-.rv-bar{height:4px;background:#1f1f1f;border-radius:4px;overflow:hidden;margin:0 auto;max-width:320px}.rv-bar i{display:block;height:100%;width:0;background:#3A8DDE;transition:width .3s}\
-.rv-chk{list-style:none;padding:0;margin:18px auto 0;max-width:320px;text-align:left}.rv-chk li{font-size:14px;color:#555;padding:6px 0;display:flex;gap:10px;align-items:center}.rv-chk li:before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px solid #333;flex:none}\
-.rv-chk li.now{color:#f2f2f2}.rv-chk li.now:before{border-color:#3A8DDE;border-top-color:transparent;animation:rvspin .8s linear infinite}.rv-chk li.ok{color:#9a9a9a}.rv-chk li.ok:before{content:"✓";border:none;background:#3A8DDE;color:#000;font-size:11px;display:flex;align-items:center;justify-content:center}\
-@keyframes rvspin{to{transform:rotate(360deg)}}\
-.rv-msg{font-size:12.5px;color:#8a8a8a;margin-top:10px;min-height:18px}\
-.rv-err{background:#1c1010;border:1px solid #3a1d1d;color:#f0b0a0;border-radius:14px;padding:14px;font-size:14px;line-height:1.5;margin:10px 0;text-align:left}\
-.rv-res video{width:100%;max-height:62vh;border-radius:16px;background:#000;display:block}\
-.rv-res+.rv-res{margin-top:28px;padding-top:22px;border-top:1px solid #1d1d1d}\
-.rv-acts{display:flex;gap:8px;margin-top:12px}\
-.rv-card{background:#121212;border:1px solid #1f1f1f;border-radius:14px;padding:13px 14px;margin-top:10px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}\
-.rv-card .l{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8a8a8a;margin-bottom:6px;white-space:normal}\
-.rv-card .l button{background:#1d1d1d;border:none;color:#ddd;border-radius:8px;padding:5px 10px;font:12px "DM Sans",sans-serif;cursor:pointer}\
-.rv-warn{font-size:12.5px;color:#d9a441;margin-top:10px;line-height:1.45}\
-.rv-cal{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:2px 0 14px;border-bottom:1px solid #1d1d1d;margin-bottom:10px;font-size:13px;color:#8a8a8a}.rv-cal span{width:100%}.rv-cal .w{margin-top:4px}.rv-cal small{width:100%;color:#6d6d6d;font-size:12px;line-height:1.4;margin-top:2px}.rv-cal button{border:1px solid #2b2b2b;background:#151515;color:#d8d8d8;border-radius:10px;font:500 13px "DM Sans",sans-serif;padding:10px 13px;min-height:40px;cursor:pointer}.rv-cal button.on{border-color:#3A8DDE;background:#12283d;color:#fff}.rv-cal button.q.on{border-color:#E0243A;background:#2c1015}\
-.rv-rate{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:#8a8a8a}.rv-rate button{border:1px solid #262626;background:#131313;border-radius:10px;font-size:17px;padding:6px 11px;cursor:pointer}.rv-rate button.on{border-color:#3A8DDE}\
-.rv-sheet{position:absolute;inset:0;background:#0b0b0b;z-index:5;display:none;flex-direction:column}.rv-sheet.on{display:flex}\
-.rv-sec{margin-bottom:26px}.rv-sec h3{font-size:16px;font-weight:500;margin:0 0 4px}\
-.rv-hi{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1a1a1a;font-size:13px}.rv-hi .hk{flex:1;min-width:0}.rv-hi .hk small{display:block;color:#666;font-size:11.5px;margin-top:2px}.rv-hi input{width:86px;background:#131313;border:1px solid #242424;border-radius:8px;color:#eee;padding:7px;font-size:12.5px}\
-.rv-a{color:#3A8DDE;font-size:13.5px;line-height:1.9;text-decoration:none;display:block}\
-.rv-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d1d1d;color:#eee;padding:11px 16px;border-radius:12px;font-size:13.5px;z-index:99999;max-width:88%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5)}\
-.rv-clone{margin-top:10px;padding:14px;border:1px solid #2a2414;background:#14110a;border-radius:14px;display:none}.rv-clone.on{display:block}\
-.rv-vcard{margin-top:12px;padding:14px;border:1px solid #2a2414;background:#14110a;border-radius:14px;font-size:13px;line-height:1.5;color:#bdbdbd}.rv-vcard b{display:block;color:#f2f2f2;font-size:14.5px;font-weight:500;margin-bottom:2px}.rv-vcard ol{margin:8px 0 10px;padding-left:18px}.rv-vcard a{color:#3A8DDE}.rv-vcard small{display:block;color:#7a7a7a;margin-top:8px;font-size:11.5px}\
-.rv-ok{margin-top:10px;font-size:13px;color:#7fd39b}\
-.rv-hint{font-size:12px;color:#777;line-height:1.45;margin-top:10px}\
-.rv-th .pin{position:absolute;left:5px;bottom:28px;width:26px;height:26px;border-radius:50%;border:none;background:rgba(0,0,0,.6);font-size:12px;cursor:pointer;opacity:.55;padding:0}.rv-th .pin.on{background:#3A8DDE;opacity:1}\
-.rv-dd{border:1px solid #2a2a2a;border-radius:14px;background:#121212;overflow:hidden}\
-.rv-dd-h{width:100%;display:flex;align-items:center;gap:12px;padding:14px;background:none;border:none;color:#f2f2f2;text-align:left;cursor:pointer;font-family:inherit}\
-.rv-dd-h .e,.rv-row-it .e{font-size:22px;width:30px;text-align:center;flex:none}.rv-dd-h .t,.rv-row-it .t{flex:1;min-width:0}.rv-dd-h b,.rv-row-it b{display:block;font-size:15px;font-weight:500}.rv-dd-h small,.rv-row-it small{display:block;font-size:12px;color:#868686;line-height:1.35;margin-top:2px}\
-.rv-dd-h .ar{color:#3A8DDE;font-size:16px;transition:transform .2s}.rv-dd.open .rv-dd-h .ar{transform:rotate(180deg)}\
-.rv-dd-l{display:none;border-top:1px solid #222;max-height:56vh;overflow-y:auto}.rv-dd.open .rv-dd-l{display:block}\
-.rv-grp{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#3A8DDE;padding:12px 14px 4px}\
-.rv-row-it{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;position:relative}.rv-row-it.on{background:#17140c}.rv-row-it.on b{color:#3A8DDE}.rv-row-it .del{border:none;background:none;color:#666;font-size:14px;cursor:pointer}\
-.rv-edit{margin-top:14px;padding:14px;border:1px solid #2a2414;background:#14110a;border-radius:14px}.rv-edit .l{font-size:14px;font-weight:500;margin-bottom:10px}\
-.rv-clone ol{margin:0 0 12px;padding-left:18px;color:#b9b9b9;font-size:13px;line-height:1.6}\
-.rv-looks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:520px){.rv-looks{grid-template-columns:repeat(3,1fr)}}\
-.rv-look{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 8px 10px;border:1px solid #232323;border-radius:14px;background:#121212;color:#f2f2f2;text-align:left;cursor:pointer;font-family:inherit}\
-.rv-look.on{border-color:#3A8DDE;background:#0f1722}.rv-look.on:after{content:"✓";position:absolute;right:8px;top:8px;width:20px;height:20px;border-radius:50%;background:#3A8DDE;color:#000;font-size:12px;display:flex;align-items:center;justify-content:center}\
-.rv-look .sw{height:64px;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}\
-.rv-look .sw i{font-style:normal;font-size:26px;line-height:1;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6)}\
-.rv-look b{font-size:13.5px;font-weight:600}.rv-look small{font-size:11.5px;color:#868686;line-height:1.35}\
-.rv-look .sw.viral i{font-family:Anton,Impact,sans-serif;font-size:24px;letter-spacing:.5px}.rv-look .sw.viral i u{text-decoration:none;background:#E8B64A;color:#111;padding:0 4px;border-radius:4px}\
-.rv-look .sw.cine{box-shadow:inset 0 12px 0 #000,inset 0 -12px 0 #000}.rv-look .sw.cine i{font-family:Cinzel,Georgia,serif;font-size:19px;letter-spacing:3px;color:#f3e2bf}\
-.rv-look .sw.japones i{font-family:"Noto Serif JP",serif;font-weight:900;background:#C8102E;color:#fff3e6;width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:24px;transform:rotate(-8deg)}\
-.rv-look .sw.oscuro i{font-family:Anton,Impact,sans-serif;font-size:24px;color:#fff;text-shadow:-3px 0 #ff003c,3px 0 #00f0ff}\
-.rv-look .sw.minimal i{font-family:Montserrat,sans-serif;font-weight:600;font-size:18px;color:#111;text-shadow:none;border-bottom:2px solid #E8B64A}\
-.rv-look .sw.neon i{font-family:Anton,Impact,sans-serif;font-size:24px;color:#fff;text-shadow:0 0 8px #3BE3A6,0 0 18px #3BE3A6,0 0 30px #ff2d75}\
-.rv-look .sw.auto{background:linear-gradient(135deg,#1d1d1d,#2b2b2b)}\
-.rv-look .sw.manga i{font-family:"Permanent Marker",cursive;font-size:24px;color:#111;background:#fff;border:3px solid #111;border-radius:16px;padding:2px 10px;text-shadow:none;transform:rotate(-4deg)}\
-.rv-look .sw.lujo i{font-family:Cinzel,Georgia,serif;font-size:20px;letter-spacing:4px;color:#fff3c4;text-shadow:0 0 12px #E8B64A}\
-.rv-chip.lk{border-color:#2a3a4d}\
-.rv-hi2{padding:10px 0;border-bottom:1px solid #1a1a1a;font-size:13px}.rv-hi2 .top{display:flex;align-items:center;gap:10px}.rv-hi2 .hk{flex:1;min-width:0}.rv-hi2 .hk small{display:block;color:#666;font-size:11.5px;margin-top:2px}\
-.rv-hi2 .mx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.rv-hi2 .mx label{font-size:10.5px;color:#777;display:flex;flex-direction:column;gap:3px}.rv-hi2 .mx input{width:100%;background:#131313;border:1px solid #242424;border-radius:8px;color:#eee;padding:7px;font-size:12.5px}\
-.rv-res .st{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#9ab;background:#101820;border:1px solid #1f3346;border-radius:20px;padding:4px 10px;margin-top:10px}\
-';
-var STEPS = ['Material', 'Estilo', 'Audio'];
-function toast(m) { var t = document.createElement('div'); t.className = 'rv-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 3200); }
+// el estilo de esta pantalla vive en ui-modulos.css
+var ic = function (n, c) { return window.INKUI ? window.INKUI.ic(n, c) : ''; };
+var IC_TPL = { auto: 'chispa', revelacion: 'boom', pov: 'cel', etapas: 'escaleras', narrado: 'mic', significado: 'pergamino', encuesta: 'pregunta', asmr: 'gota', marca: 'estrella', antesdespues: 'antes', timelapse: 'rapido', diseno: 'lapiz', sanado: 'venda', cuidados: 'escudo', cliente: 'chat', local: 'pin', tendencia: 'tendencia', mitos: 'lupa', promo: 'cal', historia: 'diccionario', respuesta: 'chat', dia: 'sol', fotos: 'imagenes', eleccion: 'eleccion', serie: 'serie' };
+var IC_TOOL = { colorpop: 'paleta', contador: 'reloj', ubicacion: 'pin', comentario: 'chat', pregunta: 'pregunta', emojis: 'emoji', rodear: 'circulo', deslizador: 'desliza', zoomdetalle: 'lupa', rayos: 'sol', particulas: 'petalo', velocidad: 'viento', latido: 'latido', cuenta: 'cuenta', parte: 'serie', titulo: 'etiqueta' };
+function limpio(t) { return String(t == null ? '' : t).replace(/^(?:[\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])\uFE0F?\s*/, ''); }
+var PASOS = null;
+function toast(m) { var t = document.createElement('div'); t.className = 'rv-toast'; t.textContent = limpio(m); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 3200); }
 function hookHTML(s) { return esc(String(s)).replace(/\*([^*]+)\*/g, '<em>$1</em>'); }
 
 function build() {
   if (root) return;
-  var st = document.createElement('style'); st.id = 'reels-css'; st.textContent = CSS; document.head.appendChild(st);
   if (!document.querySelector('link[data-reels-font]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap'; l.setAttribute('data-reels-font', '1'); document.head.appendChild(l); }
-  root = document.createElement('div'); root.id = 'reels-app';
+  root = document.createElement('div'); root.id = 'reels-app'; root.className = 's-reels';
   root.innerHTML = ''
-    + '<div class="rv-top"><button class="rv-ib" id="rv-back" aria-label="Atrás">←</button><div class="rv-tt" id="rv-tt">Crear reel</div><button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button><button class="rv-ib" id="rv-gear" aria-label="Ajustes">⚙</button></div>'
-    + '<div class="rv-steps" id="rv-steps">' + STEPS.map(function (x) { return '<div><i></i>' + x + '</div>'; }).join('') + '</div>'
+    + '<div class="rv-top"><button class="rv-ib" id="rv-back" aria-label="Atrás">' + ic('atras', 'l') + '</button><div class="rv-tt" id="rv-tt">Reels Virales</div><button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button><button class="rv-ib" id="rv-gear" aria-label="Ajustes y tus reels">' + ic('ajustes') + '</button></div>'
     + '<div class="rv-body" id="rv-body">'
     // PASO 1
-    + '<div class="rv-page" data-p="1"><div id="rv-nube1"></div><div class="rv-h1">Sube tu tatuaje</div><p class="rv-p">Súbelos en el orden en que quieres que salgan: el primero abre el video y el último es el resultado. Puedes moverlos con ‹ ›.</p>'
-    + '<div class="rv-two"><label class="rv-up" for="rv-file"><b>🎬 Videos</b><span>Puedes elegir varios</span></label><label class="rv-up" for="rv-file-p"><b>📷 Fotos</b><span>Puedes elegir varias</span></label></div><input type="file" id="rv-file" accept="video/*" multiple hidden><input type="file" id="rv-file-p" accept="image/*" multiple hidden>'
-    + '<div class="rv-thumbs" id="rv-clips"></div><div class="rv-hint" id="rv-city-hint">📍 Toca el pin en los clips que son de tu ciudad: el video empezará hablándole a la gente de ahí.</div>'
-    + '<div class="rv-lb">¿Qué tatuaje es? (opcional)</div><div class="rv-row"><input class="rv-in" id="rv-desc" placeholder="Ej. carpa koi con flor de cerezo"><button class="rv-mic" data-for="rv-desc" aria-label="Dictar">🎤</button></div>'
-    + '<div class="rv-lb">¿Cuál es la historia? <b style="color:#f2f2f2;font-weight:500">(entre más cuentes, mejor queda)</b></div><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-about" rows="4" style="resize:none" placeholder="¿Quién es el cliente, por qué se lo hizo y cuál fue el reto? Ej. llevaba años haciéndose tatuajes chiquitos y por fin se animó a una pieza grande: vamos a cubrirlos todos con una catrina"></textarea><button class="rv-mic" data-for="rv-about" aria-label="Dictar">🎤</button></div></div>'
+    + '<div id="rv-nube1"></div><div class="pasos" id="rv-pasos"><section class="rv-paso paso" data-p="1" data-t="Sube tu tatuaje"><div class="paso-pad"><p class="rv-p">En el orden en que quieres que salgan. El último es el resultado.</p>'
+    + '<div class="rv-two"><label class="rv-up" for="rv-file">' + ic('video', 'l') + '<b>Videos</b><span>Elige varios</span></label><label class="rv-up" for="rv-file-p">' + ic('foto', 'l') + '<b>Fotos</b><span>Elige varias</span></label></div><input type="file" id="rv-file" accept="video/*" multiple hidden><input type="file" id="rv-file-p" accept="image/*" multiple hidden>'
+    + '<div class="rv-thumbs" id="rv-clips"></div><div class="rv-hint" id="rv-city-hint">' + ic('pin', 's') + '<span>Toca el pin en los clips de tu ciudad y el video empieza hablándole a la gente de ahí.</span></div>'
+    + '<div class="rv-lb">¿Qué tatuaje es? (opcional)</div><div class="rv-row"><input class="rv-in" id="rv-desc" placeholder="Ej. carpa koi con flor de cerezo"><button class="rv-mic" data-for="rv-desc" aria-label="Dictar">' + ic('mic') + '</button></div>'
+    + '<div class="rv-lb">¿Cuál es la historia? Entre más cuentes, mejor queda</div><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-about" rows="4" style="resize:none" placeholder="¿Quién es el cliente, por qué se lo hizo y cuál fue el reto? Ej. llevaba años haciéndose tatuajes chiquitos y por fin se animó a una pieza grande: vamos a cubrirlos todos con una catrina"></textarea><button class="rv-mic" data-for="rv-about" aria-label="Dictar">' + ic('mic') + '</button></div></div></section>'
     // PASO 2
-    + '<div class="rv-page" data-p="2"><div class="rv-h1">Elige el estilo</div><p class="rv-p">Si no sabes, deja todo en «Automático»: la IA elige según tu tatuaje y lo que te ha gustado.</p>'
+    + '<section class="rv-paso paso" data-p="2" data-t="Elige el estilo"><div class="paso-pad"><p class="rv-p">Si no sabes, déjalo en «Automático»: la IA elige por ti.</p>'
     + '<div class="rv-lb" style="margin-top:0">Formato del video</div><div class="rv-dd" id="rv-dd"><button class="rv-dd-h" id="rv-dd-h"></button><div class="rv-dd-l" id="rv-tpls"></div></div>'
     + '<div class="rv-lb">Look de la edición</div><div class="rv-looks" id="rv-looks"></div>'
     + '<div class="rv-lb">Duración del reel</div><div class="rv-seg" id="rv-dur"><button data-d="auto">Auto</button><button data-d="15">15 s</button><button data-d="30">30 s</button><button data-d="60">1 min</button><button data-d="120">2 min</button></div>'
     + '<div class="rv-hint">En «Auto» se ajusta a tu material: pocos clips → reel corto, muchos clips → 1 o 2 minutos.</div>'
-    + '<button class="rv-link" id="rv-cl-toggle">🔁 Copiar un video viral que te gustó</button>'
+    + '<button class="rv-link" id="rv-cl-toggle">' + ic('copiar', 's') + 'Copiar un video viral que te gustó</button>'
     + '<div class="rv-clone" id="rv-clone"><ol><li>Guarda el video en tu celular (TikTok: Compartir → Guardar video. Instagram: grabación de pantalla).</li><li>Súbelo aquí. La app copia sus cortes, su ritmo y su audio.</li></ol>'
     + '<label class="rv-up" for="rv-cl-file" style="padding:16px"><b id="rv-cl-fname">Subir el video viral</b><span>Máximo 90 segundos</span></label><input type="file" id="rv-cl-file" accept="video/*" hidden>'
     + '<div class="rv-lb">Link (opcional)</div><input class="rv-in" id="rv-cl-link" placeholder="Pega el link si quieres guardarlo">'
     + '<div class="rv-lb">¿Qué pasa en el video? (opcional, ayuda a los textos)</div><input class="rv-in" id="rv-cl-what" placeholder="Ej. texto POV y al final gira el brazo">'
-    + '<button class="rv-b full" id="rv-cl-go" style="margin-top:14px">Copiar este viral</button><div class="rv-msg" id="rv-cl-st"></div></div></div>'
+    + '<button class="rv-b full" id="rv-cl-go" style="margin-top:14px">Copiar este viral</button><div class="rv-msg" id="rv-cl-st"></div></div></div></section>'
     // PASO 3
-    + '<div class="rv-page" data-p="3"><div class="rv-h1">Música y voz</div><p class="rv-p">Los cortes siempre van al ritmo.</p>'
+    + '<section class="rv-paso paso" data-p="3" data-t="Música y voz"><div class="paso-pad"><p class="rv-p">Los cortes siempre van al ritmo.</p>'
     + '<div class="rv-list" id="rv-audio">'
-    + '<div class="rv-it" data-a="tlib"><div class="e">📈</div><div class="t"><b>Audio en tendencia (al ritmo exacto)<i class="rv-tag">MEJOR</i></b><span>Guarda los audios que están pegando: corto el reel al ritmo exacto de ese audio y el resultado cae en el golpe. Luego le pones el audio oficial al publicar.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="tlib"><div class="e">' + ic('tendencia') + '</div><div class="t"><b>Audio en tendencia (al ritmo exacto)<i class="rv-tag">El mejor</i></b><span>Guarda los audios que están pegando: corto el reel al ritmo exacto de ese audio y el resultado cae en el golpe. Luego le pones el audio oficial al publicar.</span></div><div class="r"></div></div>'
     + '<div class="rv-clone" id="rv-tl"><div class="rv-lb" style="margin-top:0">Tus audios en tendencia</div><div id="rv-tl-list"></div>'
-    + '<details class="rv-more" style="margin-top:10px"><summary>＋ Agregar un audio en tendencia</summary><div class="in"><ol><li>Busca qué está pegando: <a class="rv-a" style="display:inline" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">canciones en tendencia de TikTok ↗</a> o en Reels los audios con la flechita ↗.</li><li>Guarda un video que use ese audio (TikTok: Compartir → Guardar video; Instagram: grabación de pantalla) o sube la canción.</li><li>Súbelo aquí: leo su ritmo y su golpe fuerte.</li></ol>'
+    + '<details class="rv-more" style="margin-top:10px"><summary>Agregar un audio en tendencia</summary><div class="in"><ol><li>Busca qué está pegando: <a class="rv-a" style="display:inline" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">canciones en tendencia de TikTok</a> o en Reels los audios con la flechita.</li><li>Guarda un video que use ese audio (TikTok: Compartir → Guardar video; Instagram: grabación de pantalla) o sube la canción.</li><li>Súbelo aquí: leo su ritmo y su golpe fuerte.</li></ol>'
     + '<input class="rv-in" id="rv-tl-name" placeholder="Nombre del audio (como aparece en IG/TikTok)"><div style="height:8px"></div><input class="rv-in" id="rv-tl-link" placeholder="Link (opcional)">'
     + '<button class="rv-b full" id="rv-tl-up" style="margin-top:10px">Subir el video o el audio</button><input type="file" id="rv-tl-file" accept="audio/*,video/*" hidden><div class="rv-msg" id="rv-tl-st"></div></div></details>'
     + '<div class="rv-lb">¿Cómo lo publicas?</div><div class="rv-seg" id="rv-tl-ns"><button data-n="1">Sin la canción (recomendado)</button><button data-n="0">Con la canción</button></div>'
     + '<div class="rv-hint">«Sin la canción»: le pones el audio oficial en Instagram/TikTok y cuenta como audio en tendencia. Te digo en qué segundo empezarlo para que todo cuadre.</div></div>'
-    + '<div class="rv-it" data-a="trend"><div class="e">🔥</div><div class="t"><b>Le pongo un audio al publicar</b><span>Sin música: al subirlo a Instagram o TikTok le pones el audio que quieras.</span></div><div class="r"></div></div>'
-    + '<div class="rv-it" data-a="clone" id="rv-a-clone" style="display:none"><div class="e">🔁</div><div class="t"><b>Audio del viral</b><span>El mismo audio del video que copiaste.</span></div><div class="r"></div></div>'
-    + '<div class="rv-it" data-a="mine"><div class="e">🎵</div><div class="t"><b>Audio de un TikTok o mi canción</b><span id="rv-music-st">Usa el audio de cualquier video o canción; los cortes caen en cada golpe.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="trend"><div class="e">' + ic('fuego') + '</div><div class="t"><b>Le pongo un audio al publicar</b><span>Sin música: al subirlo a Instagram o TikTok le pones el audio que quieras.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="clone" id="rv-a-clone" style="display:none"><div class="e">' + ic('copiar') + '</div><div class="t"><b>Audio del viral</b><span>El mismo audio del video que copiaste.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="mine"><div class="e">' + ic('musica') + '</div><div class="t"><b>Audio de un TikTok o mi canción</b><span id="rv-music-st">Usa el audio de cualquier video o canción; los cortes caen en cada golpe.</span></div><div class="r"></div></div>'
     + '<div class="rv-clone" id="rv-tk"><ol><li>Pega el link y ábrelo, o búscalo en TikTok.</li><li>En TikTok: Compartir → <b>Guardar video</b> (en Instagram: grabación de pantalla).</li><li>Súbelo aquí: tomo su audio completo y su ritmo.</li></ol>'
-    + '<div class="rv-row"><input class="rv-in" id="rv-tk-link" placeholder="Link del TikTok (opcional)"><button class="rv-b g" id="rv-tk-open" style="flex:0 0 auto;padding:13px 16px">Abrir ↗</button></div>'
+    + '<div class="rv-row"><input class="rv-in" id="rv-tk-link" placeholder="Link del TikTok (opcional)"><button class="rv-b g" id="rv-tk-open" style="flex:0 0 auto;padding:13px 16px">Abrir</button></div>'
     + '<button class="rv-b full" id="rv-tk-up" style="margin-top:10px">Subir el video o el audio</button>'
     + '<div class="rv-hint">Con solo el link no se puede: TikTok no deja que una app web descargue sus videos.</div></div>'
-    + '<div class="rv-it" data-a="beat"><div class="e">🥁</div><div class="t"><b>Música INKBOT</b><span>Libre de derechos, al ritmo de los cortes y con golpe en el resultado.</span></div><div class="r"></div></div>'
+    + '<div class="rv-it" data-a="beat"><div class="e">' + ic('tambor') + '</div><div class="t"><b>Música INKBOT</b><span>Libre de derechos, al ritmo de los cortes y con golpe en el resultado.</span></div><div class="r"></div></div>'
     + '<div class="rv-seg" id="rv-bstyle" style="display:none;flex-wrap:wrap;margin:8px 0 4px"><button data-b="auto">Automático</button><button data-b="taiko">Taiko japonés</button><button data-b="phonk">Phonk</button><button data-b="trap">Trap japonés</button><button data-b="lofi">Lo-fi</button><button data-b="drill">Drill</button><button data-b="dembow">Dembow</button><button data-b="epico">Épico</button></div>'
     + '</div><input type="file" id="rv-music" accept="audio/*,video/mp4" hidden>'
     + '<div class="rv-lb">Voz narrando</div><div class="rv-seg" id="rv-voz"><button data-v="auto">Automático</button><button data-v="siempre">Sí</button><button data-v="off">No</button></div>'
-    + '<div class="rv-lb">Tipo de voz</div><div class="rv-row"><div class="rv-seg" id="rv-gen" style="flex:1"><button data-g="hombre">Hombre</button><button data-g="mujer">Mujer</button></div><button class="rv-b g" id="rv-listen" style="padding:12px 16px">▶ Escuchar</button></div>'
+    + '<div class="rv-lb">Tipo de voz</div><div class="rv-row"><div class="rv-seg" id="rv-gen" style="flex:1"><button data-g="hombre">Hombre</button><button data-g="mujer">Mujer</button></div><button class="rv-b g" id="rv-listen" style="padding:12px 16px">' + ic('play', 's') + 'Escuchar</button></div>'
     + '<div class="rv-vnat" id="rv-vnat"></div>'
     + '<details class="rv-more"><summary>Más opciones</summary><div class="in">'
     + '<div class="rv-lb" style="margin-top:4px">Texto del primer segundo</div><div class="rv-chips" id="rv-hooks"></div>'
-    + '<button class="rv-link" id="rv-hooks-ai">✨ Proponer textos con IA</button>'
+    + '<button class="rv-link" id="rv-hooks-ai">' + ic('chispa', 's') + 'Proponer textos con IA</button>'
     + '<input class="rv-in" id="rv-hook-own" placeholder="O escribe el tuyo (*palabra* = resaltada)">'
     + '<div class="rv-lb">¿Cuántas versiones?</div><div class="rv-seg" id="rv-ver"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>'
     + '<div class="rv-lb">Mostrar mi usuario (<span id="rv-hname"></span>)</div><div class="rv-seg" id="rv-showh"><button data-h="1">Sí</button><button data-h="0">No</button></div>'
@@ -3681,50 +3579,57 @@ function build() {
     + '<div class="rv-lb">Calidad</div><div class="rv-seg" id="rv-fps"><button data-f="auto">Auto</button><button data-f="60">60 fps</button><button data-f="30">30 fps</button></div><div class="rv-hint">Auto: 60 fps si todos tus clips son de 60 (más fluido, tarda más en crear).</div>'
     + '<div class="rv-lb">Tu logo en el video</div><div class="rv-seg" id="rv-logo"><button data-l="final">Al final</button><button data-l="siempre">Siempre</button><button data-l="no">No</button></div>'
     + '<div class="rv-hint">Usa el logo que tienes en INKBOT (gato samurái por defecto). Se cambia en el menú principal → Diseño.</div>'
-    + '</div></details></div>'
+    + '</div></details></div></section></div>'
     // PASO 4 · crear / resultado
-    + '<div class="rv-page rv-make" data-p="4"><div id="rv-making"><div class="rv-h1" id="rv-mk-t">Creando tu reel</div><p class="rv-p" style="margin-bottom:6px">La pantalla se queda encendida. Si minimizas la app, se pausa y sigue sola cuando regreses. Al terminar se guarda en ⚙ Tus reels.</p>'
+    + '<div class="rv-page rv-make" data-p="4"><div id="rv-making"><div class="rv-h1" id="rv-mk-t">Creando tu reel</div><p class="rv-p" style="margin-bottom:6px">La pantalla se queda encendida. Si minimizas la app, se pausa y sigue sola cuando regreses. Al terminar se guarda en Ajustes, «Tus reels».</p>'
     + '<canvas class="rv-live" id="rv-live" width="180" height="320"></canvas><div class="rv-bar"><i id="rv-bar"></i></div>'
-    + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">Buscando los mejores momentos</li><li data-k="plan">Viendo tus clips y escribiendo el guion</li><li data-k="voz">Grabando la voz</li><li data-k="arma">Armando los cortes al ritmo</li><li data-k="render">Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
+    + '<ul class="rv-chk" id="rv-chk"><li data-k="analiza">' + (window.INKUI ? INKUI.sello('') : '') + 'Buscando los mejores momentos</li><li data-k="plan">' + (window.INKUI ? INKUI.sello('') : '') + 'Viendo tus clips y escribiendo el guion</li><li data-k="voz">' + (window.INKUI ? INKUI.sello('') : '') + 'Grabando la voz</li><li data-k="arma">' + (window.INKUI ? INKUI.sello('') : '') + 'Armando los cortes al ritmo</li><li data-k="render">' + (window.INKUI ? INKUI.sello('') : '') + 'Creando el video</li></ul><div class="rv-msg" id="rv-msg"></div></div>'
     + '<div id="rv-results" style="text-align:left"></div><div id="rv-nube4" style="text-align:left"></div></div>'
     + '</div>'
     + '<div class="rv-foot" id="rv-foot"><button class="rv-b g" id="rv-prev">Atrás</button><button class="rv-b g" id="rv-cloud" style="display:none">Crear aquí</button><button class="rv-b" id="rv-next">Siguiente</button></div>'
     // HOJA DE AJUSTES
-    + '<div class="rv-sheet" id="rv-sheet"><div class="rv-top"><span style="width:40px"></span><div class="rv-tt">Ajustes</div><button class="rv-ib" id="rv-sheet-x">✕</button></div><div class="rv-body"><div class="rv-page on">'
-    + '<div class="rv-sec"><h3>🎯 Ganchos que funcionan</h3><div id="rv-hooklab"></div></div>'
-    + '<div class="rv-sec"><h3>Tus reels</h3><p class="rv-p">Los últimos 8 quedan guardados en tu celular (⬇). Pon las vistas cuando los publiques: la app aprende qué te funciona.</p><div id="rv-hist"></div></div>'
+    + '<div class="rv-sheet" id="rv-sheet"><div class="rv-top"><span style="width:40px"></span><div class="rv-tt">Ajustes</div><button class="rv-ib" id="rv-sheet-x" aria-label="Cerrar">' + ic('x') + '</button></div><div class="rv-body"><div class="rv-page on">'
+    + '<div class="rv-sec"><h3>Ganchos que funcionan</h3><div id="rv-hooklab"></div></div>'
+    + '<div class="rv-sec"><h3>Tus reels</h3><p class="rv-p">Los últimos 8 quedan guardados en tu celular. Pon las vistas cuando los publiques: la app aprende qué te funciona.</p><div id="rv-hist"></div></div>'
     + '<div class="rv-sec"><h3>Tu marca</h3>'
     + '<div class="rv-lb">Usuario</div><input class="rv-in" id="rv-c-handle"><div class="rv-lb">Ciudad</div><input class="rv-in" id="rv-c-ciudad"><div class="rv-lb">Estilo</div><input class="rv-in" id="rv-c-estilo"><div class="rv-lb">Texto final</div><input class="rv-in" id="rv-c-cta">'
     + '<div class="rv-lb">Texto final («Agenda por DM»)</div><div class="rv-seg" id="rv-c-marca"><button data-m="1">Sí</button><button data-m="0">No</button></div></div>'
     + '<div class="rv-sec"><h3>Voz</h3><p class="rv-p">La voz natural ya es gratis y sin llaves. Opcional: con una llave gratis de Google AI Studio se usa la voz premium de Google.</p><input class="rv-in" id="rv-c-gem" type="password" placeholder="Llave gratis de Gemini (AIza…)"><div style="height:8px"></div><input class="rv-in" id="rv-c-eleven" type="password" placeholder="Llave de ElevenLabs (opcional)"><div style="height:8px"></div><input class="rv-in" id="rv-c-evoice" placeholder="ID de TU voz clonada en ElevenLabs (opcional)"><div class="rv-hint">Tu propia voz conecta más con tus clientes. En elevenlabs.io → Voices → «Instant Voice Clone» graba 1–2 minutos hablando normal y copia aquí su «Voice ID». Si está puesta, todos tus reels narran con tu voz.</div></div>'
-    + '<div class="rv-sec"><h3>🧠 Tu cerebro de tatuaje</h3><div class="rv-p" id="rv-brain" style="white-space:pre-wrap;max-height:260px;overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="rv-b g" id="rv-brain-go" style="padding:10px 14px">Aprender ahora</button><a class="rv-b g" href="../Neural-Brain-Claude/" target="_blank" rel="noopener" style="padding:10px 14px;text-decoration:none">Abrir Neural Brain</a></div></div>'
+    + '<div class="rv-sec"><h3>Tu cerebro de tatuaje</h3><div class="rv-p" id="rv-brain" style="white-space:pre-wrap;max-height:260px;overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="rv-b g" id="rv-brain-go" style="padding:10px 14px">Aprender ahora</button><a class="rv-b g" href="../Neural-Brain-Claude/" target="_blank" rel="noopener" style="padding:10px 14px;text-decoration:none">Abrir Neural Brain</a></div></div>'
     + '<div class="rv-sec"><h3>Lo que la app aprendió de ti</h3><div class="rv-p" id="rv-learn" style="white-space:pre-wrap"></div><button class="rv-b g" id="rv-learn-reset" style="padding:10px 14px">Olvidar mis gustos</button></div>'
-    + '<div class="rv-sec"><h3>👁 La IA ve tus clips</h3><p class="rv-p">Antes de editar, la IA mira cuadros de tus clips: encuentra la reacción del cliente, el mejor momento del resultado, cada etapa y lo que de verdad se ve, para cortar y escribir mejor. Usa tu llave de Gemini o Groq (o la IA gratis). Solo se mandan cuadros pequeños, no el video.</p><div class="rv-seg" id="rv-c-vis"><button data-o="1">Sí</button><button data-o="0">No</button></div></div>'
+    + '<div class="rv-sec"><h3>La IA ve tus clips</h3><p class="rv-p">Antes de editar, la IA mira cuadros de tus clips: encuentra la reacción del cliente, el mejor momento del resultado, cada etapa y lo que de verdad se ve, para cortar y escribir mejor. Usa tu llave de Gemini o Groq (o la IA gratis). Solo se mandan cuadros pequeños, no el video.</p><div class="rv-seg" id="rv-c-vis"><button data-o="1">Sí</button><button data-o="0">No</button></div></div>'
     + '<div class="rv-sec"><h3>IA de textos</h3><p class="rv-p" id="rv-ai-info"></p></div>'
-    + '<div class="rv-sec"><h3>¿Qué está pegando?</h3><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">Canciones en tendencia de TikTok ↗</a><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/es">Hashtags en tendencia de TikTok ↗</a><p class="rv-p" style="margin-top:6px">En Instagram, los audios con la flechita ↗ son los que están en tendencia.</p></div>'
+    + '<div class="rv-sec"><h3>¿Qué está pegando?</h3><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/music/pc/es">Canciones en tendencia de TikTok</a><a class="rv-a" target="_blank" rel="noopener" href="https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/es">Hashtags en tendencia de TikTok</a><p class="rv-p" style="margin-top:6px">En Instagram, los audios con la flechita son los que están en tendencia.</p></div>'
     + '<button class="rv-b full" id="rv-c-save">Guardar</button></div></div></div>';
   document.body.appendChild(root);
-  wire(); loadFonts(); loadLogo();
+  if (window.INKUI) PASOS = INKUI.pasos(root.querySelectorAll('.rv-paso'), { libre: true, puede: function (n) { return n === 1 || S.clips.length > 0; }, al: function (n) { if (UI.step !== n && UI.step < 4) go(n); } });
+  wire(); loadFonts(); loadLogo(); go(1);
+}
+// lo que se lee en cada paso ya terminado
+function resumen() {
+  if (!PASOS) return; var v = S.clips.filter(function (c) { return c.kind === 'video'; }).length, f = S.clips.length - v, m = [];
+  if (v) m.push(v + (v === 1 ? ' video' : ' videos')); if (f) m.push(f + (f === 1 ? ' foto' : ' fotos')); PASOS.res(1, m.join(' y ') + (S.desc ? (m.length ? ': ' : '') + S.desc : ''));
+  var st = STYLES[S.style]; PASOS.res(2, tplItem(S.tpl).name + (st ? ', ' + st.name.toLowerCase() : '') + (S.dur && S.dur !== 'auto' ? ', ' + (S.dur < 60 ? S.dur + ' s' : S.dur / 60 + ' min') : ''));
+  var a = $('.rv-it[data-a="' + S.audio + '"] .t b'); PASOS.res(3, a ? a.firstChild.textContent : '');
 }
 
 var UI = { step: 1 };
 function go(n) {
-  UI.step = n;
-  $$('.rv-page[data-p]', root).forEach(function (p) { p.classList.toggle('on', +p.dataset.p === n); });
-  $$('#rv-steps div', root).forEach(function (d, i) { d.classList.toggle('on', i + 1 === n); d.classList.toggle('ok', i + 1 < n || n === 4); });
-  $('#rv-steps').style.display = n === 4 ? 'none' : 'flex';
-  $('#rv-tt').textContent = n === 4 ? (S.busy ? 'Creando…' : 'Tu reel') : 'Crear reel';
-  footer(); $('#rv-body').scrollTop = 0;
+  var de = UI.step; UI.step = n; $('#rv-body').classList.toggle('fin', n === 4); resumen();
+  $('.rv-page[data-p="4"]').classList.toggle('on', n === 4);
+  if (n < 4 && PASOS) { if (de === 4) { PASOS.n = 0; PASOS.ir(n, true); $('#rv-body').scrollTop = 0; } else PASOS.ir(n, PASOS.n === 0); }
+  $('#rv-tt').textContent = n === 4 ? (S.busy ? 'Creando tu reel' : 'Tu reel') : 'Reels Virales';
+  footer(); if (n === 4) $('#rv-body').scrollTop = 0;
   if (n === 1 || n === 4) NUBE.list();
 }
 function footer() {
   var prev = $('#rv-prev'), next = $('#rv-next'), n = UI.step;
   $('#rv-foot').style.display = n === 4 && S.busy ? 'none' : 'flex';
-  prev.style.display = n === 1 ? 'none' : 'block';
+  prev.style.display = n === 1 || n === 3 ? 'none' : ''; // en el 3 se regresa tocando los pasos ya sellados
   var cb = $('#rv-cloud'); var enNube = n === 3 && !NUBE.busy; if (cb) cb.style.display = enNube ? 'block' : 'none'; // la nube es lo normal; en el celular, solo si lo eliges
-  if (n === 1) { next.textContent = 'Siguiente'; next.disabled = !S.clips.length; }
-  else if (n === 2) { next.textContent = 'Siguiente'; next.disabled = false; prev.textContent = 'Atrás'; }
-  else if (n === 3) { next.textContent = enNube ? '☁️ Crear en la nube' : S.versions > 1 ? 'Crear ' + S.versions + ' aquí' : 'Crear aquí'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
+  if (n === 1) { next.textContent = 'Continuar'; next.disabled = !S.clips.length; resumen(); }
+  else if (n === 2) { next.textContent = 'Continuar'; next.disabled = false; prev.textContent = 'Atrás'; }
+  else if (n === 3) { next.innerHTML = enNube ? ic('nube') + 'Crear en la nube' : S.versions > 1 ? 'Crear ' + S.versions + ' aquí' : 'Crear aquí'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
   else { prev.textContent = 'Nuevo tatuaje'; next.textContent = 'Otra versión'; next.disabled = false; }
 }
 function wire() {
@@ -3757,7 +3662,7 @@ function wire() {
   $('#rv-dd-h').onclick = function () { $('#rv-dd').classList.toggle('open'); };
   segWire('#rv-dur', 'd', function (v) { S.dur = v; }, function () { return S.dur || 'auto'; });
   $('#rv-cl-toggle').onclick = function () { $('#rv-clone').classList.toggle('on'); };
-  $('#rv-cl-file').onchange = function (e) { var f = e.target.files[0]; if (!f) return; S.cloneFile = f; $('#rv-cl-fname').textContent = '✓ ' + f.name; e.target.value = ''; };
+  $('#rv-cl-file').onchange = function (e) { var f = e.target.files[0]; if (!f) return; S.cloneFile = f; $('#rv-cl-fname').textContent = f.name; e.target.value = ''; };
   $('#rv-cl-go').onclick = function () {
     var what = $('#rv-cl-what').value.trim(), link = $('#rv-cl-link').value.trim(), b = this, file = S.cloneFile, st = $('#rv-cl-st');
     if (!file) return toast('Primero sube el video viral');
@@ -3766,9 +3671,9 @@ function wire() {
       var c = customTpls(); c.unshift(t); lsSet(LS.tpl, c.slice(0, 30));
       S.tpl = t.id; if (t.hasAudio) S.audio = 'clone'; S.cloneFile = null;
       $('#rv-cl-fname').textContent = 'Subir el video viral'; $('#rv-cl-what').value = ''; $('#rv-cl-link').value = '';
-      st.textContent = '✓ Copiado: ' + t.cuts.length + ' cortes' + (t.hasAudio ? ' y el audio' : '') + '. Ya está seleccionado arriba.';
+      st.textContent = 'Copiado: ' + t.cuts.length + ' cortes' + (t.hasAudio ? ' y el audio' : '') + '. Ya está seleccionado arriba.';
       renderTpls(); renderAudio(); renderHooks();
-    }).catch(function (e) { st.textContent = '⚠ ' + e.message; }).then(function () { b.disabled = false; b.textContent = 'Copiar este viral'; });
+    }).catch(function (e) { st.textContent = e.message; }).then(function () { b.disabled = false; b.textContent = 'Copiar este viral'; });
   };
   // audio
   $$('.rv-it', $('#rv-audio')).forEach(function (o) {
@@ -3780,15 +3685,15 @@ function wire() {
   $('#rv-tl-up').onclick = function () { $('#rv-tl-file').click(); };
   $('#rv-tl-file').onchange = function (e) {
     var f = e.target.files[0]; e.target.value = ''; if (!f) return; var st = $('#rv-tl-st'); st.textContent = 'Leyendo el ritmo del audio…';
-    addTrend(f, $('#rv-tl-name').value.trim(), $('#rv-tl-link').value.trim()).then(function (t) { st.textContent = '✓ Guardado: ' + t.name + ' · ' + t.bpm + ' BPM · golpe fuerte en ' + mmss(t.drop); $('#rv-tl-name').value = ''; $('#rv-tl-link').value = ''; renderTrends(); })
-      .catch(function (er) { st.textContent = '⚠ No pude leer ese audio (' + er.message + '). Prueba con otro video o un MP3.'; });
+    addTrend(f, $('#rv-tl-name').value.trim(), $('#rv-tl-link').value.trim()).then(function (t) { st.textContent = 'Guardado: ' + t.name + ' · ' + t.bpm + ' BPM · golpe fuerte en ' + mmss(t.drop); $('#rv-tl-name').value = ''; $('#rv-tl-link').value = ''; renderTrends(); })
+      .catch(function (er) { st.textContent = 'No pude leer ese audio (' + er.message + '). Prueba con otro video o un MP3.'; });
   };
   segWire('#rv-tl-ns', 'n', function (v) { S.noSong = v === '1'; }, function () { return S.noSong === false ? '0' : '1'; });
   $('#rv-tk-open').onclick = function () { var u = $('#rv-tk-link').value.trim(); if (/^https?:\/\//.test(u)) window.open(u, '_blank', 'noopener'); else window.open('https://www.tiktok.com/', '_blank', 'noopener'); };
   $('#rv-music').onchange = function (e) {
     var f = e.target.files[0]; if (!f) return; S.musicFile = f; S.music = null; $('#rv-music-st').textContent = 'Leyendo el ritmo…';
-    prepareMusic().then(function (m) { $('#rv-music-st').textContent = '✓ Audio listo: ' + f.name + ' · ' + Math.round(m.buffer.duration) + ' s · ' + Math.round(m.beats.bpm) + ' BPM'; })
-      .catch(function () { S.musicFile = null; $('#rv-music-st').textContent = '⚠ No se pudo leer ese audio. Prueba con un MP3.'; });
+    prepareMusic().then(function (m) { $('#rv-music-st').textContent = 'Audio listo: ' + f.name + ' · ' + Math.round(m.buffer.duration) + ' s · ' + Math.round(m.beats.bpm) + ' BPM'; })
+      .catch(function () { S.musicFile = null; $('#rv-music-st').textContent = 'No se pudo leer ese audio. Prueba con un MP3.'; });
   };
   segWire('#rv-voz', 'v', function (v) { CFG.voz = v; saveCfg(); }, function () { return ['auto', 'siempre', 'off'].indexOf(CFG.voz) >= 0 ? CFG.voz : 'auto'; });
   segWire('#rv-ver', 'n', function (v) { S.versions = +v; footer(); }, function () { return String(S.versions); });
@@ -3808,15 +3713,15 @@ function wire() {
     var b = this; if (b.disabled) return; b.disabled = true; b.textContent = '…';
     narrate('Hola, así quedó este tatuaje. ¿Qué te parece? Agenda tu cita por mensaje.', function (m) { $('#rv-vnat').innerHTML = '<div class="rv-ok" style="color:#E8B64A">' + esc(m) + '</div>'; })
       .then(function (r) { renderVoice(); var a = new Audio(URL.createObjectURL(new Blob([toWav(r.buffer, 15)], { type: 'audio/wav' }))); a.play(); toast(r.engine); })
-      .catch(function (e) { renderVoice(); toast('No se pudo: ' + e.message); }).then(function () { b.disabled = false; b.textContent = '▶ Escuchar'; });
+      .catch(function (e) { renderVoice(); toast('No se pudo: ' + e.message); }).then(function () { b.disabled = false; b.innerHTML = ic('play', 's') + 'Escuchar'; });
   };
   renderVoice();
   segWire('#rv-c-vis', 'o', function (v) { CFG.vision = v === '1'; saveCfg(); }, function () { return CFG.vision === false ? '0' : '1'; });
   segWire('#rv-c-marca', 'm', function (v) { CFG.marca = v === '1'; saveCfg(); }, function () { return CFG.marca ? '1' : '0'; });
   $('#rv-hooks-ai').onclick = function () {
-    var b = this; b.disabled = true; b.textContent = '✨ Escribiendo… (la IA gratis puede tardar ~1 min)';
+    var b = this; b.disabled = true; b.textContent = 'Escribiendo… (la IA gratis puede tardar ~1 min)';
     aiHooks().then(function (g) { S.hooksAI = g; S.hook = ''; renderHooks(); }).catch(function (e) { toast('IA: ' + e.message); })
-      .then(function () { b.disabled = false; b.textContent = '✨ Proponer textos con IA'; });
+      .then(function () { b.disabled = false; b.innerHTML = ic('chispa', 's') + 'Proponer textos con IA'; });
   };
   $('#rv-hook-own').oninput = function (e) { S.hook = e.target.value.trim(); $$('.rv-chip', $('#rv-hooks')).forEach(function (c) { c.classList.toggle('on', !S.hook && c.dataset.h === ''); }); };
   $('#rv-c-save').onclick = function () {
@@ -3830,7 +3735,7 @@ function setGemKey(k) {
 }
 function renderVoice() {
   var box = $('#rv-vnat'); if (!box) return;
-  box.innerHTML = geminiKey() ? '<div class="rv-ok">✓ Voz premium de Google activada</div>'
+  box.innerHTML = geminiKey() ? '<div class="rv-ok">Voz premium de Google activada</div>'
     : '<div class="rv-ok" style="color:#9a9a9a">Voz natural gratis: la primera vez se descarga (~140 MB, mejor con wifi) y queda guardada en tu celular.</div>';
 }
 function learnText() {
@@ -3848,8 +3753,8 @@ function fillSettings() {
     var el = $('#rv-brain'), go = $('#rv-brain-go'); if (!el) return;
     var B = window.BRAIN, st = B ? B.status() : null, l = B && B.learned();
     if (!B) { el.textContent = 'No disponible.'; go.style.display = 'none'; return; }
-    if (!st.user) { el.textContent = 'Sin conectar. Conéctalo desde el menú principal (🧠 Cerebro de tatuaje) con tu cuenta de Neural Brain: guarda lo que te gusta y lo que no, aprende solo cada día y lo usa en todos tus reels, historias y diccionario.'; go.textContent = 'Conectar'; go.onclick = function () { B.login().then(paintBrain).catch(function (e) { toast(e.message); }); }; return; }
-    el.textContent = l && l.text ? 'Aprendió ' + st.ago + ':\n\n' + String(l.text).replace(/^#+\s*/gm, '').replace(/\*\*/g, '') : 'Conectado. Todavía no aprende: califica tus reels (🔥👍👎), pon sus vistas y pide cambios; aprende solo cada día.';
+    if (!st.user) { el.textContent = 'Sin conectar. Conéctalo desde el menú principal (Cerebro de tatuaje) con tu cuenta de Neural Brain: guarda lo que te gusta y lo que no, aprende solo cada día y lo usa en todos tus reels, historias y diccionario.'; go.textContent = 'Conectar'; go.onclick = function () { B.login().then(paintBrain).catch(function (e) { toast(e.message); }); }; return; }
+    el.textContent = l && l.text ? 'Aprendió ' + st.ago + ':\n\n' + String(l.text).replace(/^#+\s*/gm, '').replace(/\*\*/g, '') : 'Conectado. Todavía no aprende: califica tus reels, pon sus vistas y pide cambios; aprende solo cada día.';
     go.textContent = st.learning ? 'Aprendiendo…' : 'Aprender ahora';
     go.onclick = function () { if (st.learning) return; go.textContent = 'Aprendiendo…'; B.learnNow().then(function () { toast('Aprendido'); paintBrain(); }).catch(function (e) { toast(e.message || 'La IA no respondió'); paintBrain(); }); };
   })();
@@ -3888,17 +3793,17 @@ function addFiles(list) {
 function renderClips() {
   var box = $('#rv-clips'); if (!box) return;
   box.innerHTML = S.clips.map(function (c, i) {
-    var inner = !c.thumb ? '<div class="rv-th load">…</div>' : null;
+    var inner = !c.thumb ? '<div class="rv-th load"><span class="spin"></span></div>' : null;
     if (inner) return inner;
-    return '<div class="rv-th">' + (c.thumb === 'x' ? '<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:24px">🎬</div>' : '<img src="' + c.thumb + '" alt="">')
+    return '<div class="rv-th">' + (c.thumb === 'x' ? '<div class="nop">' + ic('video') + '</div>' : '<img src="' + c.thumb + '" alt="">')
       + '<span class="n">' + (i + 1) + '</span><span class="k">' + (c.kind === 'video' ? (c.dur ? Math.round(c.dur) + ' s' : 'video') : 'foto') + '</span>'
-      + '<button class="x" data-act="x" data-i="' + i + '">✕</button><button class="pin' + (c.city ? ' on' : '') + '" data-act="c" data-i="' + i + '" aria-label="Clip de mi ciudad">📍</button><div class="mv"><button data-act="u" data-i="' + i + '">‹</button><button data-act="d" data-i="' + i + '">›</button></div></div>';
+      + '<button class="x" data-act="x" data-i="' + i + '" aria-label="Quitar">' + ic('x', 's') + '</button><button class="pin' + (c.city ? ' on' : '') + '" data-act="c" data-i="' + i + '" aria-label="Clip de mi ciudad">' + ic('pin', 's') + '</button><div class="mv"><button data-act="u" data-i="' + i + '" aria-label="Mover antes">' + ic('atras', 's') + '</button><button data-act="d" data-i="' + i + '" aria-label="Mover después">' + ic('sig', 's') + '</button></div></div>';
   }).join('');
   $$('button', box).forEach(function (b) {
     b.onclick = function () {
       var i = +b.dataset.i, a = b.dataset.act;
       if (a === 'x') { URL.revokeObjectURL(S.clips[i].url); S.clips.splice(i, 1); }
-      if (a === 'c') { S.clips[i].city = !S.clips[i].city; if (S.clips[i].city) toast('📍 Clip de ' + (CFG.ciudad || '').split(',')[0] + ': el video abrirá hablándole a la gente de ahí'); }
+      if (a === 'c') { S.clips[i].city = !S.clips[i].city; if (S.clips[i].city) toast('Clip de ' + (CFG.ciudad || '').split(',')[0] + ': el video abrirá hablándole a la gente de ahí'); }
       if (a === 'u' && i > 0) S.clips.splice(i - 1, 0, S.clips.splice(i, 1)[0]);
       if (a === 'd' && i < S.clips.length - 1) S.clips.splice(i + 1, 0, S.clips.splice(i, 1)[0]);
       renderClips();
@@ -3907,18 +3812,18 @@ function renderClips() {
   if (UI.step === 1) footer();
   var ch = $('#rv-city-hint'); if (ch) ch.style.display = S.clips.length ? 'block' : 'none';
 }
-function tplItem(k) { if (k === 'auto') return { key: 'auto', emoji: '✨', name: 'Automático', desc: 'La app elige el mejor formato para tu material.', tag: 'RECOMENDADO' }; var t = getTpl(k); return { key: k, emoji: t.custom ? (t.cuts ? '🔁' : '⭐') : t.emoji, name: t.name, desc: t.desc, custom: !!t.custom }; }
+function tplItem(k) { if (k === 'auto') return { key: 'auto', emoji: '✨', name: 'Automático', desc: 'La app elige el mejor formato para tu material.', tag: 'Recomendado' }; var t = getTpl(k); return { key: k, emoji: t.custom ? (t.cuts ? '🔁' : '⭐') : t.emoji, name: t.name, desc: t.desc, custom: !!t.custom }; }
 function renderTpls() {
   var box = $('#rv-tpls'), cs = customTpls(), cur = tplItem(TPL[S.tpl] || S.tpl === 'auto' || cs.some(function (c) { return c.id === S.tpl; }) ? S.tpl : 'auto');
-  $('#rv-dd-h').innerHTML = '<span class="e">' + cur.emoji + '</span><span class="t"><b>' + esc(cur.name) + '</b><small>' + esc(cur.desc) + '</small></span><span class="ar">▾</span>';
-  function row(k) { var t = tplItem(k); return '<div class="rv-row-it' + (S.tpl === k ? ' on' : '') + '" data-k="' + k + '"><span class="e">' + t.emoji + '</span><span class="t"><b>' + esc(t.name) + (t.tag ? '<i class="rv-tag">' + t.tag + '</i>' : '') + '</b><small>' + esc(t.desc) + '</small></span>' + (t.custom ? '<button class="del" data-del="' + k + '" aria-label="Borrar">✕</button>' : '') + '</div>'; }
+  $('#rv-dd-h').innerHTML = '<span class="e">' + ic(cur.custom ? 'estrella' : IC_TPL[cur.key] || 'video') + '</span><span class="t"><b>' + esc(cur.name) + '</b><small>' + esc(cur.desc) + '</small></span><span class="ar">' + ic('abajo') + '</span>';
+  function row(k) { var t = tplItem(k); return '<div class="rv-row-it' + (S.tpl === k ? ' on' : '') + '" data-k="' + k + '"><span class="e">' + ic(t.custom ? 'estrella' : IC_TPL[k] || 'video') + '</span><span class="t"><b>' + esc(t.name) + (t.tag ? '<i class="rv-tag">' + t.tag + '</i>' : '') + '</b><small>' + esc(t.desc) + '</small></span>' + (t.custom ? '<button class="del" data-del="' + k + '" aria-label="Borrar">' + ic('borrar', 's') + '</button>' : '') + '</div>'; }
   var html = row('auto');
   if (cs.length) html += '<div class="rv-grp">Copiados de virales</div>' + cs.map(function (c) { return row(c.id); }).join('');
   GROUPS.forEach(function (g) { html += '<div class="rv-grp">' + g[0] + '</div>' + g[1].map(row).join(''); });
   box.innerHTML = html;
   $$('.rv-row-it', box).forEach(function (el) {
     el.onclick = function (e) {
-      if (e.target.dataset.del) { IDB.del(e.target.dataset.del); lsSet(LS.tpl, customTpls().filter(function (c) { return c.id !== e.target.dataset.del; })); if (S.tpl === e.target.dataset.del) S.tpl = 'auto'; if (S.audio === 'clone') S.audio = 'trend'; renderTpls(); renderAudio(); return; }
+      var db_ = e.target.closest('[data-del]'); if (db_) { var dk = db_.dataset.del; IDB.del(dk); lsSet(LS.tpl, customTpls().filter(function (c) { return c.id !== dk; })); if (S.tpl === dk) S.tpl = 'auto'; if (S.audio === 'clone') S.audio = 'trend'; renderTpls(); renderAudio(); return; }
       S.tpl = el.dataset.k; S.hooksAI = []; S.hook = ''; var tt = S.tpl !== 'auto' && getTpl(S.tpl);
       if (tt && tt.hasAudio) S.audio = 'clone'; else if (S.audio === 'clone') S.audio = 'trend';
       $('#rv-dd').classList.remove('open'); renderTpls(); renderHooks(); renderAudio();
@@ -3930,13 +3835,13 @@ function renderLooks() {
   var box = $('#rv-looks'); if (!box) return;
   var items = [{ k: 'auto', name: 'Automático', desc: 'La IA elige el look que mejor le queda a tu tatuaje.', sw: '', em: '✨' }].concat(STYLE_KEYS.map(function (k) { var st = STYLES[k]; return { k: k, name: st.name, desc: st.desc, sw: st.sw }; }));
   box.innerHTML = items.map(function (it) {
-    return '<button class="rv-look' + ((S.style || 'auto') === it.k ? ' on' : '') + '" data-s="' + it.k + '"><span class="sw ' + it.k + '"' + (it.sw ? ' style="background:' + it.sw + '"' : '') + '>' + (it.k === 'auto' ? '<i>✨</i>' : LOOK_SAMPLE[it.k]) + '</span><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></button>';
+    return '<button class="rv-look' + ((S.style || 'auto') === it.k ? ' on' : '') + '" data-s="' + it.k + '"><span class="sw ' + it.k + '"' + (it.sw ? ' style="background:' + it.sw + '"' : '') + '>' + (it.k === 'auto' ? ic('chispa', 'l') : LOOK_SAMPLE[it.k]) + '</span><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></button>';
   }).join('');
   $$('.rv-look', box).forEach(function (b) { b.onclick = function () { S.style = b.dataset.s; renderLooks(); }; });
 }
 function renderTools() {
   var box = $('#rv-tools'); if (!box) return; var on = S.tools || [];
-  box.innerHTML = '<button class="rv-chip' + (!on.length ? ' on' : '') + '" data-t="">✨ Automático</button>' + TOOL_KEYS.map(function (k) { return '<button class="rv-chip' + (on.indexOf(k) >= 0 ? ' on' : '') + '" data-t="' + k + '" title="' + esc(TOOLS[k].desc) + '">' + TOOLS[k].emoji + ' ' + esc(TOOLS[k].name) + '</button>'; }).join('');
+  box.innerHTML = '<button class="rv-chip' + (!on.length ? ' on' : '') + '" data-t="">Automático</button>' + TOOL_KEYS.map(function (k) { return '<button class="rv-chip' + (on.indexOf(k) >= 0 ? ' on' : '') + '" data-t="' + k + '" title="' + esc(TOOLS[k].desc) + '">' + ic(IC_TOOL[k] || 'herr', 's') + esc(TOOLS[k].name) + '</button>'; }).join('');
   $$('.rv-chip', box).forEach(function (b) { b.onclick = function () { var k = b.dataset.t; if (!k) S.tools = []; else { S.tools = (S.tools || []).slice(); var i = S.tools.indexOf(k); if (i >= 0) S.tools.splice(i, 1); else S.tools.push(k); } renderTools(); }; });
 }
 function renderHooks() {
@@ -3944,7 +3849,7 @@ function renderHooks() {
   var list = S.hooksAI.length ? S.hooksAI : (S.tpl === 'auto' ? [] : getTpl(S.tpl).hooks.map(function (x) { return fillVars(x); }));
   var own = $('#rv-hook-own'); if (own) own.value = '';
   var proven = topHooks(4);
-  box.innerHTML = '<button class="rv-chip' + (!S.hook && !S.hookModel ? ' on' : '') + '" data-h="">Automático</button>' + proven.map(function (x) { return '<button class="rv-chip' + (S.hookModel === x.hook ? ' on' : '') + '" data-m="' + esc(x.hook) + '">🏆 ' + hookHTML(x.hook) + '</button>'; }).join('') + list.map(function (h) { return '<button class="rv-chip' + (S.hook === h ? ' on' : '') + '" data-h="' + esc(h) + '">' + hookHTML(h) + '</button>'; }).join('');
+  box.innerHTML = '<button class="rv-chip' + (!S.hook && !S.hookModel ? ' on' : '') + '" data-h="">Automático</button>' + proven.map(function (x) { return '<button class="rv-chip' + (S.hookModel === x.hook ? ' on' : '') + '" data-m="' + esc(x.hook) + '">' + ic('trofeo', 's') + '<span>' + hookHTML(x.hook) + '</span></button>'; }).join('') + list.map(function (h) { return '<button class="rv-chip' + (S.hook === h ? ' on' : '') + '" data-h="' + esc(h) + '">' + hookHTML(h) + '</button>'; }).join('');
   $$('.rv-chip', box).forEach(function (c) { c.onclick = function () { if (c.dataset.m != null) { S.hookModel = c.dataset.m; S.hook = ''; } else { S.hook = c.dataset.h; S.hookModel = ''; } $$('.rv-chip', box).forEach(function (x) { x.classList.toggle('on', x === c); }); }; });
 }
 function renderTrends() {
@@ -3952,10 +3857,10 @@ function renderTrends() {
   if (!S.trendId && a[0]) S.trendId = a[0].id;
   box.innerHTML = a.length ? a.map(function (t) {
     var days = Math.floor((Date.now() - t.date) / 864e5), avg = trendStats(t.id);
-    return '<div class="rv-row-it' + (S.trendId === t.id ? ' on' : '') + '" data-id="' + t.id + '" style="border:1px solid #222;border-radius:12px;margin-bottom:6px"><span class="e">🎵</span><span class="t"><b>' + esc(t.name) + '</b><small>' + t.bpm + ' BPM · ' + Math.round(t.dur) + ' s · golpe en ' + mmss(t.drop) + ' · ' + (days ? 'hace ' + days + ' día' + (days > 1 ? 's' : '') : 'hoy') + (t.uses ? ' · ' + t.uses + ' reel' + (t.uses > 1 ? 's' : '') : '') + (avg ? ' · ' + avg + ' vistas prom.' : '') + (days >= 21 ? ' · ⚠ puede que ya no esté en tendencia' : '') + '</small></span><button class="del" data-del="' + t.id + '" aria-label="Borrar">✕</button></div>';
-  }).join('') : '<p class="rv-p" style="margin:0">Aún no guardas audios. Agrega uno abajo 👇</p>';
+    return '<div class="rv-row-it' + (S.trendId === t.id ? ' on' : '') + '" data-id="' + t.id + '" style="border:1px solid #222;border-radius:12px;margin-bottom:6px"><span class="e">' + ic('musica') + '</span><span class="t"><b>' + esc(t.name) + '</b><small>' + t.bpm + ' BPM · ' + Math.round(t.dur) + ' s · golpe en ' + mmss(t.drop) + ' · ' + (days ? 'hace ' + days + ' día' + (days > 1 ? 's' : '') : 'hoy') + (t.uses ? ' · ' + t.uses + ' reel' + (t.uses > 1 ? 's' : '') : '') + (avg ? ' · ' + avg + ' vistas prom.' : '') + (days >= 21 ? ' · puede que ya no esté en tendencia' : '') + '</small></span><button class="del" data-del="' + t.id + '" aria-label="Borrar">' + ic('borrar', 's') + '</button></div>';
+  }).join('') : '<p class="rv-p" style="margin:0">Aún no guardas audios. Agrega uno aquí abajo.</p>';
   $$('.rv-row-it', box).forEach(function (el) { el.onclick = function (e) {
-    if (e.target.dataset.del) { var id = e.target.dataset.del; IDB.del(id); saveTrendList(trendList().filter(function (x) { return x.id !== id; })); if (S.trendId === id) S.trendId = ''; renderTrends(); return; }
+    var db_ = e.target.closest('[data-del]'); if (db_) { var id = db_.dataset.del; IDB.del(id); saveTrendList(trendList().filter(function (x) { return x.id !== id; })); if (S.trendId === id) S.trendId = ''; renderTrends(); return; }
     S.trendId = el.dataset.id; renderTrends(); }; });
 }
 function renderAudio() {
@@ -3969,7 +3874,7 @@ function guardaBorr() { var d = $('#rv-desc').value.trim(), a = $('#rv-about').v
 function resetAll() {
   S.clips.forEach(function (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} });
   S.results.forEach(function (r) { try { URL.revokeObjectURL(r.url); } catch (e) {} });
-  S.clips = []; S.results = []; S.vision = null; S.hookModel = ''; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; guardaBorr(); $('#rv-results').innerHTML = ''; renderClips();
+  S.clips = []; S.results = []; S.vision = null; S.hookModel = ''; S.desc = ''; S.about = ''; $('#rv-desc').value = ''; $('#rv-about').value = ''; guardaBorr(); $('#rv-results').innerHTML = ''; renderClips(); if (PASOS) { PASOS.max = 1; }
 }
 // Progreso con lista de pasos
 function progress() {
@@ -4048,11 +3953,11 @@ async function createAll() {
     step('done', '', 1);
     try { localStorage.removeItem(LS.borr); } catch (e) {} // el reel ya quedó: el borrador no debe salir en el siguiente tatuaje
     $('#rv-making').style.display = 'none';
-    if (document.hidden) notify('🎬 Tu reel está listo', 'Toca para verlo, compartirlo o descargarlo.');
+    if (document.hidden) notify('Tu reel está listo', 'Toca para verlo, compartirlo o descargarlo.');
   } catch (e) {
     console.error(e);
     $('#rv-making').style.display = 'none';
-    $('#rv-results').innerHTML = (S.results.length ? $('#rv-results').innerHTML : '') + '<div class="rv-err">⚠ ' + esc(e && e.message ? e.message : e) + '</div>';
+    $('#rv-results').innerHTML = (S.results.length ? $('#rv-results').innerHTML : '') + '<div class="rv-err">' + esc(e && e.message ? e.message : e) + '</div>';
     if (S.results.length) renderResults();
   } finally { S.busy = false; keepAwake(false); go(4); renderHistory(); }
 }
@@ -4061,25 +3966,25 @@ function renderResults() {
   box.innerHTML = S.results.map(function (r, i) {
     var p = r.plan;
     return '<div class="rv-res" data-i="' + i + '">'
-      + (S.results.length > 1 ? '<div class="rv-lb" style="margin-top:0">' + r.emoji + ' ' + esc(r.tplName) + '</div>' : '')
+      + (S.results.length > 1 ? '<div class="rv-lb" style="margin-top:0">' + esc(r.tplName) + '</div>' : '')
       + '<video src="' + r.url + '" controls playsinline preload="metadata"></video>'
-      + (r.styleName ? '<div class="st">' + r.styleEmoji + ' ' + esc(r.styleName) + (r.look && r.look.subs && r.voice ? ' · subtítulos ' + esc((SUBS_STYLES[r.look.subs] || '').toLowerCase()) : '') + (r.look && r.look.fx && r.look.fx !== 'normal' ? ' · efectos ' + r.look.fx : '') + '</div>' : '')
-      + (r.tools && r.tools.length ? '<div class="st" style="margin-left:6px">🧰 ' + r.tools.map(function (k) { return TOOLS[k] ? TOOLS[k].emoji + ' ' + esc(TOOLS[k].name) : ''; }).join(' · ') + '</div>' : '')
-      + '<div class="rv-acts"><button class="rv-b" data-act="share">Compartir a Instagram / TikTok</button><button class="rv-b g" data-act="dl" aria-label="Descargar">⬇</button></div>'
+      + (r.styleName ? '<div class="chip">' + ic('paleta', 's') + esc(r.styleName) + (r.look && r.look.subs && r.voice ? ' · subtítulos ' + esc((SUBS_STYLES[r.look.subs] || '').toLowerCase()) : '') + (r.look && r.look.fx && r.look.fx !== 'normal' ? ' · efectos ' + r.look.fx : '') + '</div>' : '')
+      + (r.tools && r.tools.length ? '<div class="chip">' + ic('herr', 's') + r.tools.map(function (k) { return TOOLS[k] ? esc(TOOLS[k].name) : ''; }).join(', ') + '</div>' : '')
+      + '<div class="rv-acts"><button class="rv-b" data-act="share">' + ic('compartir') + 'Compartir</button><button class="rv-b g" data-act="dl">' + ic('bajar') + 'Descargar</button></div>'
       + (r.okMsg ? '<div class="rv-ok">' + esc(r.okMsg) + '</div>' : '')
-      + (r.seen ? '<div class="rv-card"><div class="l">👁 Lo que vio la IA en tus clips' + (r.seenBy ? ' · ' + esc(r.seenBy) : '') + '</div>' + esc(r.seen) + (r.seenWarn && r.seenWarn.length ? '\n⚠ ' + esc(r.seenWarn.join(' · ')) : '') + '</div>' : (r.visionErr ? '<div class="rv-warn">👁 La IA no pudo ver tus clips (' + esc(r.visionErr.slice(0, 90)) + '). Se editó con el análisis normal. Con tu llave gratis de Gemini o Groq la ve siempre.</div>' : ''))
-      + (r.warn ? '<div class="rv-warn">⚠ ' + esc(r.warn) + '</div>' : '')
+      + (r.seen ? '<div class="rv-card"><div class="l">Lo que vio la IA en tus clips' + (r.seenBy ? ' · ' + esc(r.seenBy) : '') + '</div>' + esc(r.seen) + (r.seenWarn && r.seenWarn.length ? '\n' + esc(r.seenWarn.join(' · ')) : '') + '</div>' : (r.visionErr ? '<div class="rv-warn">La IA no pudo ver tus clips (' + esc(r.visionErr.slice(0, 90)) + '). Se editó con el análisis normal. Con tu llave gratis de Gemini o Groq la ve siempre.</div>' : ''))
+      + (r.warn ? '<div class="rv-warn">' + esc(r.warn) + '</div>' : '')
       + '<div class="rv-card"><div class="l">Caption<button data-cp="1">Copiar</button></div>' + esc(p.caption + '\n\n' + p.hashtags.join(' ')) + '</div>'
       + '<div class="rv-card"><div class="l">Cuándo publicarlo</div>' + esc(cap(p.day) + ' · ' + p.time) + '</div>'
-      + (r.trendTip ? '<div class="rv-card"><div class="l">📈 Cómo ponerle el audio en tendencia<button data-cpt="1">Copiar</button></div>' + esc(r.trendTip) + '</div>' : '')
+      + (r.trendTip ? '<div class="rv-card"><div class="l">Cómo ponerle el audio en tendencia<button data-cpt="1">Copiar</button></div>' + esc(r.trendTip) + '</div>' : '')
       + (r.audioMode === 'trend' ? '<div class="rv-card"><div class="l">Qué audio ponerle en IG / TikTok</div>' + esc(p.audioTip) + (r.voice ? '\nBaja ese audio a ~20 % para que se escuche la voz.' : '') + '</div>' : '')
-      + '<div class="rv-edit"><div class="l">✏️ ¿Qué le cambio?</div>'
+      + '<div class="rv-edit"><div class="l">¿Qué le cambio?</div>'
       + '<div class="rv-chips">' + ['Menos cortes', 'Más dinámico', 'Más cámara lenta', 'Empieza con el resultado', 'No muestres el final al inicio', 'Más corto', 'Más largo', 'Otro gancho', 'Voz de mujer', 'Voz de hombre'].map(function (q) { return '<button class="rv-chip" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
       + '<div class="rv-lb" style="margin:12px 0 6px">Look</div><div class="rv-chips">' + ['Otro estilo', 'Más cinematográfico', 'Estilo japonés', 'Estilo manga', 'Lujo dorado', 'Más oscuro', 'Ponle contador de horas', 'Blanco y negro al inicio', 'Con pétalos de sakura', 'Rodea el detalle', 'Antes y después deslizable', 'Emojis', 'Quita los stickers', 'Más efectos', 'Menos efectos', 'Otra letra', 'Subtítulos grandes', 'Blanco y negro', 'Más color', 'Sin barras de cine', 'Logo siempre'].filter(function (q) { return !(q === 'Sin barras de cine' && !(r.look && r.look.bars)) && !(q === 'Subtítulos grandes' && !r.voice); }).map(function (q) { return '<button class="rv-chip lk" data-q="' + q + '">' + q + '</button>'; }).join('') + '</div>'
-      + '<div class="rv-row" style="align-items:flex-start;margin-top:10px"><textarea class="rv-in" id="rv-ed-' + i + '" rows="2" style="resize:none" placeholder="Escríbelo o díctalo: «menos cortes y que el final dure más»"></textarea><button class="rv-mic" data-for="rv-ed-' + i + '" aria-label="Dictar">🎤</button></div>'
+      + '<div class="rv-row" style="align-items:flex-start;margin-top:10px"><textarea class="rv-in" id="rv-ed-' + i + '" rows="2" style="resize:none" placeholder="Escríbelo o díctalo: «menos cortes y que el final dure más»"></textarea><button class="rv-mic" data-for="rv-ed-' + i + '" aria-label="Dictar">' + ic('mic') + '</button></div>'
       + '<button class="rv-b full" data-act="edit" style="margin-top:10px">Aplicar cambios</button><div class="rv-msg" id="rv-ed-st-' + i + '"></div></div>'
-      + (r.ab ? '<div class="rv-card"><div class="l">🧪 Prueba A/B · esta es la versión ' + r.ab.v + '</div>Publica A como reel normal y B como «Reel de prueba» de Instagram (solo lo ven quienes no te siguen), o publícalas con 2 o 3 días de diferencia a la misma hora. Luego pon sus vistas y su tasa de omisión en ⚙ › Tus reels: te digo cuál ganó y aprendo qué tipo de gancho te funciona.</div>' : '<button class="rv-b g full" data-act="ab" style="margin-top:12px">🧪 Probar otro gancho (A/B)</button>')
-      + '<div class="rv-rate">¿Te gustó? <button data-rate="2">🔥</button><button data-rate="1">👍</button><button data-rate="-1">👎</button></div></div>';
+      + (r.ab ? '<div class="rv-card"><div class="l">Prueba A/B: esta es la versión ' + r.ab.v + '</div>Publica A como reel normal y B como «Reel de prueba» de Instagram (solo lo ven quienes no te siguen), o publícalas con 2 o 3 días de diferencia a la misma hora. Luego pon sus vistas y su tasa de omisión en Ajustes, «Tus reels»: te digo cuál ganó y aprendo qué tipo de gancho te funciona.</div>' : '<button class="rv-b g full" data-act="ab" style="margin-top:12px">' + ic('prueba') + 'Probar otro gancho (A/B)</button>')
+      + '<div class="rv-rate">¿Te gustó? <button data-rate="2">Me encantó</button><button data-rate="1">Bien</button><button data-rate="-1">No</button></div></div>';
   }).join('');
   $$('.rv-res', box).forEach(function (el) {
     var r = S.results[+el.dataset.i];
@@ -4233,9 +4138,9 @@ async function applyEdit(i, text) {
   var step = progress(); keepAwake(true);
   try {
     var nr = await createOne(r.tpl, r.idx || 0, step, opts);
-    nr.okMsg = c.resumen ? '✓ ' + c.resumen : '✓ Listo con tus cambios. Ya lo tomé en cuenta para tus próximos reels.';
+    nr.okMsg = c.resumen ? c.resumen : 'Listo con tus cambios. Ya lo tomé en cuenta para tus próximos reels.';
     S.results[i] = nr; step('done', '', 1); $('#rv-making').style.display = 'none'; renderResults(); await saveReel(nr);
-    if (document.hidden) notify('🎬 Tu reel con cambios está listo', 'Toca para verlo.');
+    if (document.hidden) notify('Tu reel con cambios está listo', 'Toca para verlo.');
   } catch (e) {
     $('#rv-making').style.display = 'none'; renderResults(); toast('No se pudo: ' + e.message);
   } finally { S.busy = false; keepAwake(false); go(4); }
@@ -4260,11 +4165,11 @@ function brain(act, type, title, text) { try { if (window.BRAIN) window.BRAIN.se
 function renderHistory() {
   var box = $('#rv-hist'); if (!box) return; var h = history();
   if (!h.length) { box.innerHTML = '<p class="rv-p" style="margin:0">Aún no has creado reels.</p>'; renderHookLab(); return; }
-  box.innerHTML = '<div class="rv-hint" style="margin:0 0 8px">En Instagram abre el reel → <b>Ver estadísticas</b>: copia <b>Reproducciones</b>, <b>Tasa de omisión</b> (% que lo saltó al inicio: entre menos, mejor gancho), <b>Compartidos</b> y <b>Guardados</b>. Con eso aprendo qué ganchos retienen.</div>'
+  box.innerHTML = '<div class="rv-hint" style="margin:0 0 8px">En Instagram abre el reel, <b>Ver estadísticas</b>: copia <b>Reproducciones</b>, <b>Tasa de omisión</b> (% que lo saltó al inicio: entre menos, mejor gancho), <b>Compartidos</b> y <b>Guardados</b>. Con eso aprendo qué ganchos retienen.</div>'
     + h.slice(0, 15).map(function (x) {
-    var t = TPL[x.tpl] ? TPL[x.tpl].emoji : '⭐', ab = x.ab ? ' · 🧪 ' + x.ab.v : '';
+    var t = ic(IC_TPL[x.tpl] || 'estrella'), ab = x.ab ? ' · versión ' + x.ab.v : '';
     function inp(f, ph) { return '<label>' + ph + '<input type="number" min="0" inputmode="numeric" value="' + (x[f] != null && x[f] !== '' ? x[f] : '') + '" data-id="' + x.id + '" data-f="' + f + '"></label>'; }
-    return '<div class="rv-hi2"><div class="top"><span>' + t + '</span><div class="hk">' + hookHTML(x.hook) + '<small>' + new Date(x.date).toLocaleDateString('es-MX') + ' · ' + esc(x.tplName || '') + (x.style && STYLES[x.style] ? ' · ' + STYLES[x.style].emoji : '') + (x.hookType ? ' · gancho: ' + esc(x.hookType) : '') + ab + (x.rating ? ' · ' + (x.rating > 1 ? '🔥' : x.rating > 0 ? '👍' : '👎') : '') + '</small></div>' + (x.saved ? '<button class="rv-ib" data-get="' + x.id + '" aria-label="Compartir">⬇</button>' : '') + '</div>'
+    return '<div class="rv-hi2"><div class="top"><span>' + t + '</span><div class="hk">' + hookHTML(x.hook) + '<small>' + new Date(x.date).toLocaleDateString('es-MX') + ' · ' + esc(x.tplName || '') + (x.style && STYLES[x.style] ? ' · ' + STYLES[x.style].name : '') + (x.hookType ? ' · gancho: ' + esc(x.hookType) : '') + ab + (x.rating ? ' · ' + (x.rating > 1 ? 'te encantó' : x.rating > 0 ? 'bien' : 'no te gustó') : '') + '</small></div>' + (x.saved ? '<button class="rv-ib" data-get="' + x.id + '" aria-label="Compartir">' + ic('compartir') + '</button>' : '') + '</div>'
       + '<div class="mx">' + inp('views', 'Vistas') + inp('skip', '% omisión') + inp('shares', 'Compart.') + inp('saves', 'Guard.') + '</div></div>';
   }).join('');
   $$('[data-get]', box).forEach(function (b) {
@@ -4305,9 +4210,9 @@ function abDecide() {
 function renderHookLab() {
   var box = $('#rv-hooklab'); if (!box) return; var done = lsGet('reels-ab-v1', {}), pairs = abPairs(), tops = topHooks(5), ts = hookTypeStats().filter(function (x) { return x.n || x.ab; }).sort(function (a, b) { return ((b.avg || 0) + b.ab) - ((a.avg || 0) + a.ab); });
   var html = '';
-  html += tops.length ? '<div class="rv-lb" style="margin-top:0">🏆 Ganchos que mejor te han funcionado</div>' + tops.map(function (x) { return '<div class="rv-card" style="margin-top:6px"><div class="l">' + esc(metricTxt(x) || 'calificado') + '<button data-model="' + esc(x.hook) + '">Usar estructura</button></div>' + hookHTML(x.hook) + '</div>'; }).join('') : '<p class="rv-p" style="margin:0">Pon los resultados de al menos 2 reels y aquí verás qué ganchos retienen más.</p>';
+  html += tops.length ? '<div class="rv-lb" style="margin-top:0">Ganchos que mejor te han funcionado</div>' + tops.map(function (x) { return '<div class="rv-card" style="margin-top:6px"><div class="l">' + esc(metricTxt(x) || 'calificado') + '<button data-model="' + esc(x.hook) + '">Usar estructura</button></div>' + hookHTML(x.hook) + '</div>'; }).join('') : '<p class="rv-p" style="margin:0">Pon los resultados de al menos 2 reels y aquí verás qué ganchos retienen más.</p>';
   if (ts.length) html += '<div class="rv-lb">Tipos de gancho (de mejor a peor)</div><div class="rv-p" style="margin:0">' + ts.map(function (x, i) { return (i + 1) + '. ' + esc(x.t) + (x.n ? ' · ' + x.n + ' reel' + (x.n > 1 ? 's' : '') : '') + (x.ab > 0 ? ' · ganó A/B' : x.ab < 0 ? ' · perdió A/B' : ''); }).join('<br>') + '</div>';
-  if (pairs.length) html += '<div class="rv-lb">🧪 Pruebas A/B</div>' + pairs.slice(0, 6).map(function (p) { var d = done[p.g]; return '<div class="rv-card" style="margin-top:6px"><div class="l">' + (d ? (d.win === '=' ? 'Empate' : '🏆 Ganó ' + d.win) : '⏳ Falta poner resultados de las dos') + '</div>A: ' + hookHTML(p.A.hook) + (metricTxt(p.A) ? ' (' + esc(metricTxt(p.A)) + ')' : '') + '\nB: ' + hookHTML(p.B.hook) + (metricTxt(p.B) ? ' (' + esc(metricTxt(p.B)) + ')' : '') + '</div>'; }).join('');
+  if (pairs.length) html += '<div class="rv-lb">Pruebas A/B</div>' + pairs.slice(0, 6).map(function (p) { var d = done[p.g]; return '<div class="rv-card" style="margin-top:6px"><div class="l">' + (d ? (d.win === '=' ? 'Empate' : 'Ganó ' + d.win) : 'Falta poner resultados de las dos') + '</div>A: ' + hookHTML(p.A.hook) + (metricTxt(p.A) ? ' (' + esc(metricTxt(p.A)) + ')' : '') + '\nB: ' + hookHTML(p.B.hook) + (metricTxt(p.B) ? ' (' + esc(metricTxt(p.B)) + ')' : '') + '</div>'; }).join('');
   box.innerHTML = html;
   $$('[data-model]', box).forEach(function (b) { b.onclick = function () { S.hookModel = b.dataset.model; S.hook = ''; toast('Tu próximo reel usará la estructura de ese gancho'); $('#rv-sheet').classList.remove('on'); renderHooks(); }; });
 }
@@ -4333,9 +4238,9 @@ async function abTest(i) {
   try {
     var nr = await createOne(r.tpl, r.idx || 0, step, opts);
     nr.ab = { g: g, v: 'B' }; markHistAB(nr.id, g, 'B');
-    nr.okMsg = '🧪 Versión B: gancho tipo «' + type + '» y ' + (opts.hookMode === 'teaser' ? 'abre con el resultado' : 'guarda el resultado para el final') + '.';
+    nr.okMsg = 'Versión B: gancho tipo «' + type + '» y ' + (opts.hookMode === 'teaser' ? 'abre con el resultado' : 'guarda el resultado para el final') + '.';
     S.results.splice(i + 1, 0, nr); step('done', '', 1); $('#rv-making').style.display = 'none'; renderResults(); await saveReel(nr);
-    if (document.hidden) notify('🧪 Tu versión B está lista', 'Toca para verla.');
+    if (document.hidden) notify('Tu versión B está lista', 'Toca para verla.');
   } catch (e) { $('#rv-making').style.display = 'none'; renderResults(); toast('No se pudo: ' + e.message); }
   finally { S.busy = false; keepAwake(false); go(4); }
 }
@@ -4355,7 +4260,7 @@ function dictate(b) {
   if (rec) { rec.active = false; try { rec.r.stop(); } catch (e) {} return; }
   var base = inp.value ? inp.value + ' ' : '', finals = '', interim = '';
   rec = { active: true, r: null };
-  b.classList.add('on'); inp.placeholder = 'Te escucho… toca 🎤 otra vez para terminar';
+  b.classList.add('on'); inp.placeholder = 'Te escucho… toca el micrófono otra vez para terminar';
   function show() { inp.value = base + finals + interim; guardaBorr(); }
   function start() {
     var r = new SRx(); rec.r = r; r.lang = 'es-MX'; r.interimResults = true; r.continuous = true;
@@ -4376,10 +4281,10 @@ function dictate(b) {
     if (!raw) { inp.value = base.trim(); return; }
     var quick = cleanLocal(raw); inp.value = base + quick; inp.dispatchEvent(new Event('input'));
     var I = window.INKAI; if (!I || !I.chat) return;
-    b.disabled = true; b.textContent = '✨';
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
     I.chat('TAREA: limpia este dictado de un tatuador. Quita muletillas (este, o sea, pues, eh, bueno…), palabras repetidas y frases que se corrigió a sí mismo; ordena las ideas y escríbelo claro, con buena puntuación y ortografía, en español de México. NO agregues información nueva ni cambies el sentido. Responde SOLO con el texto final, sin comillas.\n\nDICTADO: ' + raw, { maxTokens: 500, temperature: .3 })
       .then(function (t) { t = String(t || '').replace(/^["«“]|["»”]$/g, '').trim(); if (t && inp.value === base + quick) { inp.value = base + t; inp.dispatchEvent(new Event('input')); } })
-      .catch(function () {}).then(function () { b.disabled = false; b.textContent = '🎤'; });
+      .catch(function () {}).then(function () { b.disabled = false; b.innerHTML = ic('mic'); });
   }
   try { start(); } catch (e) { rec = null; b.classList.remove('on'); toast('No se pudo dictar'); }
 }
@@ -4414,11 +4319,11 @@ var NUBE = (function () {
   }
   function stLabel(j) {
     var s = j.srv || {};
-    if (s.status === 'listo') return '✅ Listo · ' + new Date(s.doneAt || j.at).toLocaleString('es-MX', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    if (s.status === 'subiendo' || (j.bg && !/^(editando|error|listo)$/.test(s.status || ''))) return '⬆ Subiendo solo' + (s.of ? ': ' + s.got + ' de ' + s.of + ' partes' : '') + '. Puedes cerrar la app';
-    if (s.status === 'editando') return '🎬 El servidor lo está armando… (unos minutos)';
-    if (s.status === 'error') return '⚠ ' + (s.err || 'No se pudo armar');
-    return '⏳ En fila: empieza en unos minutos (te aviso)';
+    if (s.status === 'listo') return 'Listo, ' + new Date(s.doneAt || j.at).toLocaleString('es-MX', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    if (s.status === 'subiendo' || (j.bg && !/^(editando|error|listo)$/.test(s.status || ''))) return 'Subiendo solo' + (s.of ? ': ' + s.got + ' de ' + s.of + ' partes' : '') + '. Puedes cerrar la app';
+    if (s.status === 'editando') return 'El servidor lo está armando… (unos minutos)';
+    if (s.status === 'error') return (s.err || 'No se pudo armar');
+    return 'En fila: empieza en unos minutos (te aviso)';
   }
   // «¿Te gustó la edición?»: es lo que más le enseña al equipo; si no te gustó, dices qué parte y solo eso baja
   function califica(m, pre) {
@@ -4430,12 +4335,12 @@ var NUBE = (function () {
   function culpaDe(id, k) { var h = history(); h.forEach(function (x) { if (x.id !== id) return; x.gusto = x.gusto || {}; if (x.gusto[k]) delete x.gusto[k]; else x.gusto[k] = -1; }); lsSet(LS.hist, h); }
   function draw() {
     var html = '';
-    if (up) html += '<div class="rv-nube"><h4>☁️ Subiendo a la nube</h4><div class="rv-p" style="margin:0" id="rv-nup-t">' + esc(up.msg || '') + '</div><div class="rv-nbar"><i id="rv-nup-b" style="width:' + Math.round((up.p || 0) * 100) + '%"></i></div>'
+    if (up) html += '<div class="rv-nube"><h4>Subiendo a la nube</h4><div class="rv-p" style="margin:0" id="rv-nup-t">' + esc(up.msg || '') + '</div><div class="rv-nbar"><i id="rv-nup-b" style="width:' + Math.round((up.p || 0) * 100) + '%"></i></div>'
       + '<div class="rv-hint" style="margin-top:8px">Espera un momento: en cuanto quede preparada podrás cerrar la app o bloquear el celular.</div></div>';
-    if (jobs.length) html += '<div class="rv-nube"><h4>☁️ Tus reels en la nube<button data-nr="1">↻</button></h4>' + jobs.slice(0, 8).map(function (j) {
+    if (jobs.length) html += '<div class="rv-nube"><h4>Tus reels en la nube<button data-nr="1" aria-label="Actualizar">' + ic('otra', 's') + '</button></h4>' + jobs.slice(0, 8).map(function (j) {
       var s = j.srv || {}, m = (s.media || [])[0] || {};
-      return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + (s.status === 'error' ? '⚠' : '☁️') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
-        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">⬇ ' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button>'; }).join('') : '')
+      return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + ic(s.status === 'error' ? 'alerta' : s.status === 'listo' ? 'video' : 'nubeok') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
+        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button>'; }).join('') : '')
         + (s.status === 'error' ? '<button data-nt="' + j.id + '">Reintentar</button>' : '')
         + '<button class="g" data-nd="' + j.id + '">' + (s.status === 'listo' || s.status === 'error' ? 'Quitar' : 'Cancelar') + '</button></div></div>'
         + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return califica(x, s.media.length > 1 ? 'V' + (i + 1) + ' · ' : ''); }).join('') : '');
@@ -4447,7 +4352,7 @@ var NUBE = (function () {
         if (b.dataset.nv) { gustoDe(b.dataset.nh, +b.dataset.nv); return draw(); }
         if (b.dataset.np) { culpaDe(b.dataset.nh, b.dataset.np); return draw(); }
         if (b.dataset.ng) return get(b.dataset.ng, +b.dataset.ni, b);
-        if (b.dataset.nt) return X.cloudRetry(b.dataset.nt).then(function () { toast('🔁 Lo vuelvo a intentar en la siguiente vuelta'); list(true); });
+        if (b.dataset.nt) return X.cloudRetry(b.dataset.nt).then(function () { toast('Lo vuelvo a intentar en la siguiente vuelta'); list(true); });
         if (b.dataset.nd) { if (!confirm('¿Quitar este reel de la nube?')) return; X.cloudDel(b.dataset.nd).then(function () { list(true); }); }
       };
     });
@@ -4478,7 +4383,7 @@ var NUBE = (function () {
     if (!S.clips.length) { go(1); return toast('Primero sube tus videos o fotos'); }
     if (S.audio === 'mine' && !S.musicFile) return toast('Sube tu canción o elige otra opción de audio');
     if (S.audio === 'tlib' && !trendList().some(function (x) { return x.id === S.trendId; })) return toast('Elige o agrega un audio en tendencia');
-    if (!X) { toast('Conectando con la nube… toca ☁️ otra vez en un segundo'); api().catch(function (e) { toast(e.message); }); return; }
+    if (!X) { toast('Conectando con la nube… toca «Crear en la nube» otra vez en un segundo'); api().catch(function (e) { toast(e.message); }); return; }
     // el permiso de Google se pide aquí mismo (con tu toque), si hace falta
     try { await X.cloudAuth(); } catch (e) { return toast(e.message); }
     var snap = snapshot(), title = (S.desc || S.about || '').split(/[,.\n]/)[0].trim() || ('Reel de ' + S.clips.length + ' clip' + (S.clips.length > 1 ? 's' : ''));
@@ -4487,11 +4392,11 @@ var NUBE = (function () {
       var au = await audioFile(snap);
       var job = await X.cloudReel({ files: S.clips.map(function (c) { return c.file; }), audio: au, snap: snap, title: title.slice(0, 60),
         onp: function (p, msg) { up.p = p; up.msg = msg || ('Subiendo ' + Math.floor(p * 100) + '%'); var t = $('#rv-nup-t'), b = $('#rv-nup-b'); if (t) t.textContent = up.msg; if (b) b.style.width = Math.round(p * 100) + '%'; } });
-      up = null; toast(job && job.bg ? '☁️ Ya puedes cerrar la app o bloquear el celular. Te aviso cuando esté listo' : '☁️ Listo: el servidor lo arma y te aviso cuando puedas bajarlo');
+      up = null; toast(job && job.bg ? 'Ya puedes cerrar la app o bloquear el celular. Te aviso cuando esté listo' : 'Listo: el servidor lo arma y te aviso cuando puedas bajarlo');
       try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
-      if (document.hidden && !(job && job.bg)) notify('☁️ Clips subidos', 'El servidor ya está armando tu reel. Te aviso cuando esté listo.');
+      if (document.hidden && !(job && job.bg)) notify('Clips subidos', 'El servidor ya está armando tu reel. Te aviso cuando esté listo.');
       resetAll(); await list(true);
-    } catch (e) { up = null; draw(); toast('⚠ ' + e.message); }
+    } catch (e) { up = null; draw(); toast(e.message); }
     footer();
   }
   return { send: send, list: list, warm: function () { api().catch(function () {}); }, get busy() { return !!up; }, show: function () { go(1); list(true); } };

@@ -35,9 +35,9 @@
 
   function ensure() {
     if (panel) return Promise.resolve();
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=6'; document.head.appendChild(css);
-    panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx';
-    panel.innerHTML = '<main id="exito-view" style="max-width:760px;margin:0 auto;padding:0 14px 90px"></main>';
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=7'; document.head.appendChild(css);
+    panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx s-exito';
+    panel.innerHTML = '<main id="exito-view"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
     window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Taller de Éxito'};
     if (!loaded) loaded = init().then(function () { window.SalaExitoEnv.firebase = window.firebase; return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 6e5)); });

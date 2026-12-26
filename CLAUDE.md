@@ -24,16 +24,18 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 - Se usa casi siempre en el celular: diseño móvil primero; en PC también debe verse bien.
 
 ## Diseño
-- Tatuaje tradicional modernizado, negro y rojo, minimalista, como app nativa. Nada espacial ni liquid glass de Vortex. Menús por pasos, pocas opciones y sin repetir.
-- Cada sección con su color. Generador de Stencil: morado. Taller de Éxito: naranja.
-- Logo por defecto: el gato samurái. No cambiar el nombre de la app ni los 4 botones del menú principal.
+- Tatuaje tradicional modernizado, fondo negro puro, minimalista, como app nativa. Nada espacial ni liquid glass de Vortex. Pocas opciones y sin repetir.
+- Un color y un patrón de irezumi por sección (clase `s-…`, variable `--ac`): Contenido rojo, Diccionario oro, Estudio jade, Reels índigo, Taller naranja, Stencil violeta. No poner colores sueltos: usar las variables de `ui.css`. Letra: Archivo (`fonts/`).
+- Todo va guiado por pasos: pendiente (punteado), abierto y terminado (sello con palomita, se recoge con su resumen y se toca para editar; nunca se bloquea). Los arma `INKUI.guia`/`INKUI.fila` de `ui.js`; no hacer otro sistema de pasos.
+- Botones con iconos `#i-…` de `ui.js`, sin emojis en la interfaz (los que él o sus clientes escriben sí se respetan). Las animaciones responden a un toque y se apagan con «reducir movimiento».
+- Logo por defecto: el gato samurái. No cambiar el nombre de la app ni los 6 botones del menú principal.
 
 ## Contenido
 - Datos reales sobre tatuaje, que enganchen. Sin mostrar «Fuente» y sin inventar.
 - TODO va ligado al tatuaje y al tema elegido a la vez: historias, leyendas, artistas o costumbres reales donde se cruzan (Navidad → peregrinos que se tatúan en Belén, Santa tatuado…). Nunca un dato del tema con la palabra «tatuaje» pegada. Los hechos reales por fecha viven en `temas.js`; `TEMA.fits` descarta lo que no cumpla. Tema sin hechos en `temas.js`: la IA gratis no puede dar famosos, años ni cifras (los inventa); si un tema se usa mucho, agrega ahí hechos comprobados (`TEMA_SEMILLAS` por fecha o cultura, `TEMA_SIMBOLOS` por símbolo).
 - El contenido trata de verdad del tema pedido. Japonés solo si él lo pide; si no, temas variados. No repetir temas.
 - Historias: paso 1 Tema (escribirlo o elegirlo de la lista es lo mismo, siempre uno solo) y paso 2 Diseño. Diccionario: solo Tema.
-- Acciones del resultado: Me gusta, Repetida y Descargar (video; es el botón principal). Nunca descarga imágenes: no poner PNG. Botones con iconos SVG (`#ic-…`), sin emojis.
+- Acciones del resultado: Me gusta, Repetida y Descargar (video; es el botón principal). Nunca descarga imágenes: no poner PNG. Botones con iconos SVG, sin emojis.
 - 2 versiones por tema, ni más ni menos. No se agregan fotos de sus tatuajes en Historias ni en Diccionario.
 - En público se usa @v.sobrontt. Nunca apodos familiares.
 
@@ -47,5 +49,6 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 - `reels.js` decide tomas, voz, música, textos y tiempos, y también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). En la nube la edición final la hace el Editor Pro con HyperFrames (`server/pro/` de ese repo), que recibe `edlData()` y cuyos agentes dirigen la edición (`pideConcepto`, `aplicaMontaje`; la receta se guarda en el historial y sus calificaciones les enseñan); «Crear aquí» y el respaldo usan el motor de `reels.js`. No agregar otro editor ni romper esas entradas; si cambias un campo de `edlData()`, cámbialo en los dos lados.
 
 ## Mapa
+- Aspecto: `ui.css` (variables, piezas, pasos, menú, Contenido, Diccionario) · `ui-modulos.css` (Reels y Taller) · `estudio.css` · `stencil.css` · `ui-patrones.css` · `ui.js` (`INKUI`: iconos, sello, pasos, transición). El panel del Taller es `js/exito.js` de `sala-de-agentes`: con `INKUI` usa este aspecto, sin él conserva el de la Sala.
 - `index.html` (≈560 KB: Historias, Diccionario, Estudio, menú; solo grep) · `reels.js` (≈384 KB; guía en `REELS.md`) · `stencil.js` y `stencil-worker.js` · `exito-taller.js` (Taller de Éxito) · `ia-selector.js` (botón de IA y llaves en Ajustes) y `mis-llaves.js` (Claude, ChatGPT, Gemini, Grok…); `INKAI` en `index.html` decide cuál se usa · `temas.js` (hechos reales tema×tatuaje) · `brain.js` (conexión con Neural Brain) · `ESTUDIO.md`
 - No leer `voz/` ni `vendor/`.
