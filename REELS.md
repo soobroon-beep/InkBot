@@ -2,6 +2,12 @@
 
 > El **Taller de Éxito** (Agentes del Éxito, en la Sala) edita con este mismo motor: cada mejora aquí sale también allá. Ahí la directora de arte **Dara** elige el look de cada reel y entiende los cambios de look que pidas en la caja de cambios.
 
+## Cómo se arma ahora la historia (dic 2026; manda sobre lo de abajo)
+- **Qué dice la voz:** `storyBeats` pone las partes (gancho, situación, porqué, qué estaba en juego, cómo fue, justo antes, resultado, desenlace y despedida) y `storyPlan` las escribe con `S.narra` (lo que él pide narrar), `S.about` y la nota de cada archivo. `TECNICA` e `INVENTO` regresan o quitan lo que hable de stencil o invente premios, categorías, horas o sentimientos.
+- **Orden:** el material se recorre una sola vez, como lo subió. `finClips` decide el resultado: lo último que subió. `tomasFinales` le da mínimo la cuarta parte del video.
+- **Duración:** «Auto» según el material (`storySeconds`); si elige segundos salen exactos: `quitaParte` recorta la voz y `pausas` reparte silencios.
+- **Edición limpia:** `limpia` (aquí) y la receta `efectos: limpio` (Editor Pro). Los efectos y composiciones de abajo solo salen si él los pide.
+
 ## 🎬 Editor Pro (HyperFrames)
 En la nube y en el Taller de Éxito, este motor escribe la historia, elige las tomas, hace la voz y la música y mide los tiempos; **HyperFrames** (open source, gratis) hace la edición final con tus clips. Tarda más que antes, pero no necesitas el celular prendido. Si algo falla, este motor termina el reel solo.
 - **Composiciones:** toma completa, **dúo** (dos tomas a la vez), **lupa** (agranda un detalle), **marco** (foto impresa), **pasos** (resumen del proceso), **tríptico**, **ventana**, **comparar** (antes y ahora) y **mosaico**. Las pide la IA en el guion (`montaje`), 2 o 3 por reel como mucho.

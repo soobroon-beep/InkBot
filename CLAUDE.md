@@ -45,6 +45,8 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 
 ## Reels
 - Los edita la IA: virales, fluidos, sin saturar de efectos, con un inicio que atrape y sin voz robótica.
+- Lo primordial es la historia y el tatuaje terminado: la voz cuenta lo que él escribió (`S.narra` manda, luego `S.about` y lo que puso en cada archivo), nunca da clase de técnica ni habla del stencil si él no lo pide, y no inventa cómo le fue. El resultado es lo último que subió, solo sale al final y con tiempo de sobra.
+- Edición limpia por defecto: pantalla completa, tomas largas, cortes directos, sin repetir tomas. Efectos solo si él los pide. La duración que elija sale exacta.
 - Lo pesado va en la nube o en segundo plano: que no tenga que esperar con el celular desbloqueado.
 - `reels.js` decide tomas, voz, música, textos y tiempos, y también lo usa Agentes del Éxito (repo `sala-de-agentes`, `server/inkbot-render.js`). En la nube la edición final la hace el Editor Pro con HyperFrames (`server/pro/` de ese repo), que recibe `edlData()` y cuyos agentes dirigen la edición (`pideConcepto`, `aplicaMontaje`; la receta se guarda en el historial y sus calificaciones les enseñan); «Crear aquí» y el respaldo usan el motor de `reels.js`. No agregar otro editor ni romper esas entradas; si cambias un campo de `edlData()`, cámbialo en los dos lados.
 
