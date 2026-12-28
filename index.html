@@ -2972,6 +2972,7 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
     +'<button type="button" data-val="original"><img src="icon-192.png" alt="">Original</button>'
     +'<button type="button" data-val="dark"><img src="icon-dark-192.png" alt="">Fondo negro</button>'
     +'</div><div class="appicon-msg2"></div></div>'
+    +'<div class="aj-sec" id="aj-avisos"><div class="aj-t">Notificaciones</div><div class="aj-note">Un solo botón para toda la app: videos listos, clientes por cotizar, publicaciones y las citas de tu estudio.</div><button type="button" class="aj-btn" id="aj-avisar"></button><div class="aj-note" id="aj-avisos-m" role="status"></div></div>'
     +'<div class="aj-sec" id="aj-ia"><div class="aj-t">Mis IAs (API key)</div><div class="aj-note">Toda la app usa la <b>IA gratis</b>. Tu llave solo se usa cuando la eliges arriba a la derecha, y al salir de la app regresa la gratis.</div><div id="aj-ia-box"></div><div class="aj-note" id="aj-cloud"></div></div>'
     +'<div class="aj-sec"><div class="aj-t">Mantenimiento</div>'
     +'<button type="button" class="aj-btn" id="aj-ideas">'+INKUI.ic('escoba')+'Borrar ideas ya preparadas</button>'
@@ -2993,6 +2994,32 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
   document.getElementById('sp-settings').addEventListener('click',openModal);
   window.INK_AJUSTES=openModal;
   function closeModal(){modal.style.display='none';}
+
+  // Notificaciones de TODA la app con un solo botón: permiso del celular + Taller de Éxito y reels en la nube (EXITO.avisos) + Estudio
+  var avB=document.getElementById('aj-avisar'),avM=document.getElementById('aj-avisos-m'),avOcup=false;
+  function avPinta(st,msg){
+    var on=st==='si';avB.disabled=avOcup||st==='no-hay'||st==='bloq';avB.classList.toggle('pri',!on&&!avB.disabled||avOcup);avB.classList.toggle('on',on);
+    avB.innerHTML=INKUI.ic(avOcup?'cargando':on?'ok':st==='bloq'?'campanano':'campana',avOcup?'gira':'')+(avOcup?'Activando…':on?'Activadas · Mandar una prueba':st==='bloq'?'Bloqueadas en este celular':st==='no-hay'?'No disponibles en este navegador':'Activar notificaciones');
+    avM.textContent=msg!=null?msg:st==='bloq'?'Entra a los ajustes del celular › Aplicaciones › InkBot › Notificaciones y permítelas. Luego vuelve aquí.':'';
+  }
+  function avEstado(msg){
+    if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){avPinta('no-hay','Abre InkBot desde el icono instalado en tu celular.');return Promise.resolve();}
+    if(Notification.permission==='denied'){avPinta('bloq');return Promise.resolve();}
+    avPinta(EXITO.avisos.local()?'si':'',msg);
+    return EXITO.avisos.estado().then(function(ok){if(!avOcup)avPinta(ok?'si':'',msg);}); // lo confirma el servidor: si perdió este celular, se vuelve a ofrecer
+  }
+  avB.addEventListener('click',function(){
+    if(avOcup)return;avOcup=true;
+    var ya=Notification.permission==='granted';avPinta('',ya?'':'Toca «Permitir» en la ventana que sale.');
+    Notification.requestPermission().then(function(p){
+      if(p!=='granted')throw new Error(p==='denied'?'bloq':'No diste el permiso. Toca otra vez y elige «Permitir».');
+      try{localStorage.setItem('es-avisos','1');}catch(e){}if(window.ESTUDIO&&ESTUDIO.notify)ESTUDIO.notify();
+      avPinta('','Conectando con tu Taller de Éxito…');return EXITO.avisos.activa();
+    }).then(function(){avOcup=false;avPinta('si','Listo. Te mandé una de prueba: debe llegarte en unos segundos.');})
+      .catch(function(e){avOcup=false;if(e.message==='bloq')return avPinta('bloq');console.warn('[avisos]',e);avPinta('',e.message);});
+  });
+  document.addEventListener('ink-ajustes',function(){if(!avOcup)avEstado();});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!avOcup&&modal.style.display==='flex'&&avB.classList.contains('pri')===false&&!avB.classList.contains('on'))avEstado();}); // regresa de los ajustes del celular
   modal.addEventListener('click',function(e){if(e.target===modal)closeModal();});
   document.getElementById('appicon-close').addEventListener('click',closeModal);
 
@@ -4227,7 +4254,7 @@ V.cuidados=function(){
   var done=U.by(all.filter(function(x){return x.hecho;}),function(x){return x.hecho;},true).slice(0,15);
   var cfg=ES.cfg();
   var o='<p class="es-sub">Al marcar una cita como realizada se programan mensajes los días 1, 3, 7, 14 y 30. El día 30 pide foto del tatuaje sanado y ofrece retoque.</p>';
-  if('Notification' in window&&!cfg.notif)o+='<div class="es-banner">'+i('bell')+'<span>Activa los avisos para que el celular te recuerde los cuidados del día al abrir la app.</span><button class="es-btn sm gd" data-act="notifOn">Activar</button></div>';
+  if('Notification' in window&&!ES.avisa())o+='<div class="es-banner">'+i('bell')+'<span>Activa los avisos para que el celular te recuerde los cuidados del día al abrir la app.</span><button class="es-btn sm gd" data-act="notifOn">Activar</button></div>';
   o+=h2('Para hoy',due.length||'')+(due.length?'<div class="es-list">'+due.map(cuidRow).join('')+'</div>':empty('drop','Todo al día'));
   if(next.length)o+=h2('Próximos 7 días',next.length)+'<div class="es-list">'+next.map(function(x){return row({act:'cita',id:x.cita.id,left:'<div class="es-av">'+x.dia+'</div>',t:h(B.nombre(x.cita)),s:'Día '+x.dia+' · '+U.rel(x.fecha),r:''});}).join('')+'</div>';
   if(done.length)o+=h2('Enviados recientemente')+'<div class="es-list">'+done.map(function(x){return row({act:'cita',id:x.cita.id,left:'<div class="es-av j">'+i('check')+'</div>',t:h(B.nombre(x.cita)),s:'Día '+x.dia+' · enviado '+U.rel(x.hecho),r:''});}).join('')+'</div>';
@@ -4238,9 +4265,12 @@ ACT.cuidadosTexto=function(){var cls=U.by(ES.all('clientes'),function(c){return 
   ES.msg({title:'Instrucciones de cuidado',tel:'',text:'Cuidados de tu tatuaje:\n\n'+ES.cfg().cuidados+'\n\nCualquier duda escríbeme. '+ES.cfg().ig});};
 ACT.notifOn=function(){if(!('Notification' in window)){ES.toast('Este navegador no tiene notificaciones');return;}
   Notification.requestPermission().then(function(p){if(p==='granted'){ES.saveCfg({notif:true});U.lsSet('es-notif-day',0);ES.notify();ES.toast('Avisos activados');}else ES.toast('Permiso de notificaciones denegado');});};
+// se activan aquí o en Ajustes generales (esa elección se guarda en este celular)
+ES.avisa=function(){return !!(ES.cfg().notif||U.lsGet('es-avisos'));};
+ES.onChange(function(){ES.notify();}); // al abrir la app, en cuanto llegan los datos del estudio (máximo un aviso al día)
 ES.notify=function(){
   try{
-    if(!S.user||!S.ready||!ES.cfg().notif||!('Notification' in window)||Notification.permission!=='granted')return;
+    if(!S.user||!S.ready||!ES.avisa()||!('Notification' in window)||Notification.permission!=='granted')return;
     var d=U.d0();if(U.lsGet('es-notif-day')===d)return;
     var P=pendHoy(),parts=[];
     if(P.deHoy.length)parts.push(P.deHoy.length+(P.deHoy.length===1?' cita':' citas')+' hoy');
@@ -4529,7 +4559,7 @@ V.ajustes=function(){
     '<p class="es-hint" style="margin-top:8px">Por seguridad, Google da permiso por 1 hora; cuando se venza, toca «Reconectar» (la ventana se cierra sola).</p></div>';
   o+=h2('Configuración')+'<div class="es-list">'+[['cfgEstudio','home','Datos del estudio',cfg.estudio+' · '+cfg.ig],['cfgPrecios','calc','Tarifa y cotizador',M(cfg.tarifa)+'/h · mínimo '+M(cfg.minimo)+' · anticipo '+cfg.anticipoPct+'%'],['cfgSeg','target','Metas y seguimiento','Meta '+M(cfg.metaMes)+' · reactivar a los '+cfg.mesesReactivar+' meses'],
     ['cfgTpl','wa','Mensajes de WhatsApp','Plantillas de cotización, cuidados, reactivación…'],['cfgLegal','file','Consentimiento y cuidados','Textos que firma y recibe el cliente']].map(function(x){return row({act:x[0],left:'<div class="es-av">'+i(x[1])+'</div>',t:x[2],s:h(x[3]),r:i('next')});}).join('')+'</div>';
-  o+=h2('Avisos')+'<div class="es-card"><label class="es-check" style="margin:0"><input type="checkbox" data-act="notifToggle"'+(cfg.notif&&'Notification' in window&&Notification.permission==='granted'?' checked':'')+'>Avisarme al abrir la app de citas, cuidados y cumpleaños del día</label><p class="es-hint" style="margin-top:8px">Los avisos con la app cerrada necesitan un servidor de envío (como el de Nova Hub); lo podemos agregar después.</p></div>';
+  o+=h2('Avisos')+'<div class="es-card"><label class="es-check" style="margin:0"><input type="checkbox" data-act="notifToggle"'+(ES.avisa()&&'Notification' in window&&Notification.permission==='granted'?' checked':'')+'>Avisarme al abrir la app de citas, cuidados y cumpleaños del día</label><p class="es-hint" style="margin-top:8px">Los avisos con la app cerrada necesitan un servidor de envío (como el de Nova Hub); lo podemos agregar después.</p></div>';
   o+=h2('Respaldo')+'<div class="es-card"><p class="es-hint" style="margin-bottom:10px">Descarga todo (datos en JSON + fotos y PDFs) en un ZIP, o restaura uno anterior.</p><div class="es-btns" style="margin-top:0"><button class="es-btn sm gd" data-act="exportar">'+i('down')+'Exportar respaldo</button><button class="es-btn sm" data-act="importar">'+i('up')+'Restaurar</button></div><p class="es-hint" id="es-filesq" style="margin-top:10px"></p></div>';
   var tr=ES.trash();
   o+=h2('Papelera',tr.length||'')+(tr.length?'<div class="es-list">'+U.by(tr,function(x){return x.doc.borrado;},true).slice(0,30).map(function(x){return '<div class="es-row" style="cursor:default"><div class="t"><b>'+h(x.doc.nombre||x.doc.concepto||B.nombre(x.doc)||x.col)+'</b><small>'+h(x.col)+' · borrado '+U.rel(x.doc.borrado)+'</small></div><button class="es-btn sm" data-act="restaurar" data-id="'+x.doc.id+'" data-x="'+x.col+'">Restaurar</button><button class="es-ib" data-act="purgar" data-id="'+x.doc.id+'" data-x="'+x.col+'">'+i('trash')+'</button></div>';}).join('')+'</div>':empty('trash','Vacía'));
@@ -4537,7 +4567,7 @@ V.ajustes=function(){
 };
 ACT.logout=function(){if(confirm('¿Cerrar sesión del Estudio en este dispositivo?')){ES.G.logout();ES.go('hoy',null,true);}};
 ACT.flush=function(){ES.FILES.flush().then(function(){ES.toast('Archivos subidos');render();});};
-ACT.notifToggle=function(id,x,el){if(el.checked)ACT.notifOn();else ES.saveCfg({notif:false});};
+ACT.notifToggle=function(id,x,el){if(el.checked)ACT.notifOn();else{U.lsSet('es-avisos',0);ES.saveCfg({notif:false});}};
 ACT.restaurar=function(id,col){ES.restore(col,id);ES.toast('Restaurado');};
 ACT.purgar=function(id,col){if(confirm('Borrar para siempre. ¿Seguro?'))ES.purge(col,id);};
 ACT.cfgEstudio=function(){var c=ES.cfg();form('Datos del estudio',[{k:'estudio',l:'Nombre del estudio',v:c.estudio},{row:[{k:'ig',l:'Instagram',v:c.ig},{k:'ciudad',l:'Ciudad',v:c.ciudad}]},{k:'direccion',l:'Dirección (sale en confirmaciones)',v:c.direccion},{k:'calendario',l:'Nombre de tu calendario de Google',v:c.calendario}],function(d){ES.saveCfg(d);ES.toast('Guardado');});};

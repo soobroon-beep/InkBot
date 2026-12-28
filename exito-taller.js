@@ -62,6 +62,21 @@
   });
   /* Para el Creador de Reels (☁️ En la nube): carga el panel sin abrirlo y da acceso a la nube */
   function api() { return ensure().then(function () { return init(); }).then(function () { if (!window.SalaExito || !window.SalaExito.cloudReel) throw new Error('La nube aún no está lista, intenta en un minuto'); return window.SalaExito; }); }
-  window.EXITO = {open: open, hide: hide, api: api};
+  /* Notificaciones desde Ajustes generales: registra este celular para lo que manda el servidor (Taller, clientes, publicaciones y reels en la nube) */
+  var AV = 'exito-push-at', local = function () { try { return Notification.permission === 'granted' && +localStorage.getItem(AV) > 0; } catch (e) { return false; } };
+  var avisos = {
+    local: local,
+    estado: function () { // abrir Ajustes también deja cargada la cuenta, para que Google no bloquee su ventana al tocar el botón
+      api().catch(function () {});
+      if (!local()) return Promise.resolve(false);
+      return fetch('https://sala-exito.soobroon.workers.dev/info').then(function (r) { return r.json(); }).then(function (j) { return j.push !== 0; }).catch(function () { return true; });
+    },
+    activa: async function () {
+      var x; try { x = await api(); } catch (e) { throw new Error('No se pudo conectar. Revisa tu internet e intenta otra vez.'); }
+      if (!user) { try { await cloud.signIn(); } catch (e) { throw new Error('Falta entrar con tu cuenta de Google. Toca otra vez y elige tu cuenta.'); } if (auth.currentUser) user = auth.currentUser; }
+      await x.pushOn();
+    }
+  };
+  window.EXITO = {open: open, hide: hide, api: api, avisos: avisos};
   if (/^#\/exito/.test(location.hash)) setTimeout(open, 300); // si entraste directo (p. ej. desde un aviso)
 })();
