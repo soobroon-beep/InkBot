@@ -93,7 +93,7 @@
     estado: function () { // abrir Ajustes también deja cargada la cuenta, para que Google no bloquee su ventana al tocar el botón
       api().catch(function () {});
       if (!local()) return Promise.resolve(false);
-      return fetch('https://sala-exito.soobroon.workers.dev/info').then(function (r) { return r.json(); }).then(function (j) { return j.push !== 0; }).catch(function () { return true; });
+      return fetch('https://sala-exito.soobroon.workers.dev/info').then(function (r) { return r.json(); }).then(function (j) { return (j.apps ? j.apps.inkbot : j.push) !== 0; }).catch(function () { return true; });
     },
     activa: async function () {
       var x; try { x = await api(); } catch (e) { throw new Error('No se pudo conectar. Revisa tu internet e intenta otra vez.'); }
