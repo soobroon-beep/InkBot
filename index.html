@@ -2384,7 +2384,9 @@ function goReels(){splash.classList.add('hide');inkbotApp.style.display='none';d
 document.getElementById('sp-reels').addEventListener('click',function(){INKUI.telon(this,goReels);});
 // Generador de stencil (módulo aparte en stencil.js)
 document.getElementById('sp-stencil').addEventListener('click',function(){INKUI.telon(this,function(){splash.classList.add('hide');if(window.STENCIL)STENCIL.open();});});
-if(location.hash==='#/nube')setTimeout(function(){history.replaceState(null,'',location.pathname+location.search);goReels();if(window.REELS&&REELS.cloud)REELS.cloud.show();},500);
+function goNube(){history.replaceState(null,'',location.pathname+location.search);if(window.EXITO)EXITO.hide();goReels();if(window.REELS&&REELS.cloud)REELS.cloud.show();}
+if(location.hash==='#/nube')setTimeout(goNube,500);
+addEventListener('hashchange',function(){if(location.hash==='#/nube')goNube();}); // el aviso de «clips subidos» con la app ya abierta
 (function(){
   var sub=document.getElementById('sb-sub'),btn=document.getElementById('sb-btn');
   function paint(s){

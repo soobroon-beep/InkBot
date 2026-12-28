@@ -20,7 +20,7 @@
       var fb = window.firebase; app = fb.apps.filter(function (a) { return a.name === 'sala-exito'; })[0] || fb.initializeApp(CFG, 'sala-exito');
       auth = app.auth(); db = app.firestore();
       try { await auth.getRedirectResult(); } catch (e) {}
-      await new Promise(function (res) { var first = true; auth.onAuthStateChanged(function (u) { user = u; if (first) { first = false; res(); } else if (panel && panel.classList.contains('show')) route(); }); });
+      await new Promise(function (res) { var first = true; auth.onAuthStateChanged(function (u) { user = u; if (first) { first = false; res(); } else if (visible()) route(); }); });
       return true;
     })().catch(function (e) { console.warn('[Taller de Éxito] cuenta', e); ready = null; return false; });
     return ready;
@@ -33,15 +33,29 @@
     set: async function (n, o) { if (!(await init()) || !user) throw new Error('Inicia sesión con Google'); return db.doc('users/' + user.uid + '/data/' + n).set(o); }
   };
 
-  function ensure() {
-    if (panel) return Promise.resolve();
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=7'; document.head.appendChild(css);
+  function monta() {
+    if (panel) return;
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=8'; document.head.appendChild(css);
     panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx s-exito';
     panel.innerHTML = '<main id="exito-view"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
     window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Taller de Éxito'};
-    if (!loaded) loaded = init().then(function () { window.SalaExitoEnv.firebase = window.firebase; return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 6e5)); });
+  }
+  /* Una sola carga compartida (Ajustes, Reels en la nube y el botón del menú): quien llegue a media carga la espera, y si falla se puede reintentar */
+  function ensure() {
+    monta();
+    if (!loaded) loaded = init().then(function (ok) {
+      if (!ok) throw new Error('No se pudo conectar con tu cuenta');
+      window.SalaExitoEnv.firebase = window.firebase; if (!window.SalaExito) return load(SALA + 'js/exito.js?v=' + Math.floor(Date.now() / 6e5));
+    }).catch(function (e) { loaded = null; throw e; });
     return loaded;
+  }
+  /* Mientras carga, o si no se pudo, nunca se queda la pantalla vacía */
+  function espera(falla, txt) {
+    var ic = window.INKUI.ic;
+    view.innerHTML = '<div class="ex"><div class="room-bar"><a class="ib" href="#/inkbot" aria-label="Volver al menú">' + ic('atras') + '</a><h1>Taller de Éxito</h1></div>'
+      + '<div class="ex-espera" role="status">' + (falla ? '' : ic('cargando', 'gira')) + '<p>' + txt + '</p>' + (falla ? '<button type="button" class="btn pri">Intentar otra vez</button>' : '') + '</div></div>';
+    if (falla) view.querySelector('button').addEventListener('click', open);
   }
   function route() {
     if (!panel || !window.SalaExito) return;
@@ -49,16 +63,26 @@
     if (h[0] !== 'exito') return;
     window.SalaExito.render(view, h.slice(1)); panel.scrollTop = 0;
   }
+  function visible() { return !!panel && panel.classList.contains('show'); }
   async function open() {
-    try { await ensure(); } catch (e) { alert('No se pudo abrir el Taller de Éxito: ' + e.message); return; }
+    monta(); var listo = !!window.SalaExito;
+    if (!listo) espera(false, 'Abriendo tu taller…');
     var sp = document.getElementById('splash'); if (sp) sp.classList.add('hide'); // al entrar desde un aviso el menú principal quedaba encima
     panel.classList.add('show'); document.body.style.overflow = 'hidden';
-    if (!/^#\/exito/.test(location.hash)) location.hash = '#/exito'; else route();
+    if (!/^#\/exito/.test(location.hash)) location.hash = '#/exito'; else if (listo) route();
+    if (listo) return;
+    var lento = setTimeout(function () { if (visible() && !window.SalaExito) espera(false, 'Está tardando más de lo normal. Revisa tu internet; en cuanto cargue se abre solo.'); }, 12000);
+    try { await ensure(); if (visible()) route(); }
+    catch (e) { console.warn('[Taller de Éxito]', e); if (visible()) espera(true, 'No se pudo abrir tu Taller de Éxito. Revisa tu internet e intenta otra vez.'); }
+    clearTimeout(lento);
   }
-  function hide() { if (panel) panel.classList.remove('show'); document.body.style.overflow = ''; }
+  function hide() {
+    if (panel) panel.classList.remove('show'); document.body.style.overflow = '';
+    if (/^#\/(exito|inkbot)/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); // si no, al reabrir la app el Taller se encimaba en otra sección
+  }
   addEventListener('hashchange', function () {
-    if (/^#\/exito/.test(location.hash)) { if (panel && panel.classList.contains('show')) route(); else open(); }
-    else if (location.hash === '#/inkbot' && panel && panel.classList.contains('show')) { hide(); history.replaceState(null, '', location.pathname + location.search); if (typeof window.goSplash === 'function') window.goSplash(); else { var sp = document.getElementById('splash'); if (sp) sp.classList.remove('hide'); } }
+    if (/^#\/exito/.test(location.hash)) { if (visible()) route(); else open(); }
+    else if (visible()) { hide(); window.goSplash(); } // «Volver al menú» y el botón atrás del celular
   });
   /* Para el Creador de Reels (☁️ En la nube): carga el panel sin abrirlo y da acceso a la nube */
   function api() { return ensure().then(function () { return init(); }).then(function () { if (!window.SalaExito || !window.SalaExito.cloudReel) throw new Error('La nube aún no está lista, intenta en un minuto'); return window.SalaExito; }); }
@@ -78,5 +102,5 @@
     }
   };
   window.EXITO = {open: open, hide: hide, api: api, avisos: avisos};
-  if (/^#\/exito/.test(location.hash)) setTimeout(open, 300); // si entraste directo (p. ej. desde un aviso)
+  if (/^#\/exito/.test(location.hash)) setTimeout(function () { if (document.getElementById('splash').classList.contains('hide')) hide(); else open(); }, 300); // si entraste directo (p. ej. desde un aviso) y no tocaste ya otra sección
 })();
