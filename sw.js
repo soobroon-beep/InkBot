@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v84';
+const CACHE = 'inkbot-v85';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const ASSETS = [
   './reels.js',
   './exito-taller.js',
   './exito-taller.css',
+  './musica.js',
+  './musica.css',
   './stencil.js',
   './stencil.css',
   './stencil-worker.js',
@@ -81,6 +83,9 @@ self.addEventListener('fetch', (e) => {
 
   // Modelos del stencil: los guarda el propio generador en su caché
   if (url.origin === self.location.origin && /\.onnx$/.test(url.pathname) && url.pathname.indexOf('/vendor/') >= 0) return;
+
+  // Canciones de «Ponerle música»: van directo a la red (pesan mucho para guardarlas todas)
+  if (url.origin === self.location.origin && /\/musica\/.+\.m4a$/.test(url.pathname)) return;
 
   // Modelos de voz: los descarga y guarda la propia app (no duplicar en este caché)
   if ((url.origin === self.location.origin && url.pathname.indexOf('/voz/') >= 0) || url.hostname === 'huggingface.co' || /(^|\.)hf\.co$/.test(url.hostname)) return;

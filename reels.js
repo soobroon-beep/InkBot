@@ -3381,9 +3381,10 @@ function edlData(edl, plan) {
   ['impacts', 'beats', 'downs', 'colorPop', 'heart', 'zoomDetail', 'rays', 'particles', 'speedAt', 'receta'].forEach(function (k) { if (edl[k] != null) d[k] = edl[k]; });
   return JSON.parse(JSON.stringify(d));
 }
+function wav64(buf) { var u = new Uint8Array(toWav(buf, 200)), b = ''; for (var i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(b); }
 async function proRender(edl, audioBuf, plan) {
   var wav = null, t0 = performance.now();
-  if (audioBuf) { var u = new Uint8Array(toWav(audioBuf, 200)), b = ''; for (var i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); wav = btoa(b); }
+  if (audioBuf) wav = wav64(audioBuf);
   var r = await window.__HF_RENDER({ edl: edlData(edl, plan), wav: wav });
   if (!r || !r.url) { console.warn('[editor pro] ' + (r && r.err || 'sin video')); return null; }
   var blob = await (await fetch(r.url)).blob(); if (blob.size < 50e3) return null;
@@ -3574,14 +3575,17 @@ async function createOne(tplKey, idx, step, opts) {
     if (aList.length) ambient = { list: aList, level: CFG.ambient === 'alto' || tpl.base === 'asmr' ? .55 : voice ? .07 : (!music && !beat) || noSong ? .25 : .12 };
   }
   var audio = await buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: music && !noSong ? { buffer: music.buffer, offset: offset } : null, beat: beat, sfx: sfx, ambient: ambient });
+  // la misma mezcla sin música, para «Ponerle música» (musica.js): así la canción que él elija no se encima con la que ya trae
+  var conMusica = !!(beat || (music && !noSong)), sinMusica = conMusica ? function () { return buildAudio({ T: T, voice: voice, voiceStart: voiceStart, music: null, beat: null, sfx: sfx, ambient: ambient }); } : null;
   step('render', 'Creando el video (deja la app abierta)…');
   var prev = $('#rv-live'), out = null;
   // en la nube y en el Taller de Éxito la edición final la hace HyperFrames (Editor Pro); si falla, este mismo motor la termina
   if (typeof window.__HF_RENDER === 'function' && CFG.editor !== 'clasico') { try { out = await proRender(edl, audio, plan); } catch (e) { console.warn('[editor pro]', e); out = null; } }
   if (!out) out = await render(edl, audio, function (f, m) { step('render', m, f); }, prev);
   var res = { id: uid(), date: Date.now(), beatStyle: beat ? beat.style : '', editor: out.editor || 'clasico', receta: DIR ? DIR.receta : null, idea: DIR ? DIR.idea : '', tpl: tpl.key, tplName: tpl.name, emoji: tpl.emoji, hook: plan.hook, plan: plan, blob: out.blob, url: URL.createObjectURL(out.blob), T: T,
-    look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
+    trae: conMusica, sinMusica: sinMusica, look: look, edit: edit, voiceObj: voice, voiceWanted: voiceWanted, idx: idx, style: styleKey, styleName: (STYLES[styleKey] || {}).name || '', styleEmoji: (STYLES[styleKey] || {}).emoji || '', tools: look.tools || [], trendTip: trendTip, trendId: S.audio === 'tlib' ? S.trendId : '', seen: S.vision ? visionSummary() : '', seenBy: S.vision ? S.vision.engine : '', seenWarn: S.vision ? S.vision.avisos : [], visionErr: visionErr,
     warn: [out.warn, voiceErr, fija && T > fija + .6 ? 'Lo que pediste contar no cabía en ' + fija + ' s: quedó de ' + Math.round(T) + ' s.' : '', plan.aiError ? 'La IA no respondió (' + plan.aiError + '); usé textos de la plantilla.' : ''].filter(Boolean).join(' '), voice: voice ? voice.engine : '', audioMode: S.audio, secs: out.secs };
+  if (sinMusica && typeof window.__VOZ_SOLA === 'function') { try { var vb = await sinMusica(); if (vb) res.vozId = await window.__VOZ_SOLA(wav64(vb)); } catch (e) { console.warn('[voz sola]', e); } } // el servidor la guarda junto al video
   if (tpl.series && !opts.plan) { var sm = lsGet('reels-series-v1', {}), sk = (S.desc || 'serie').toLowerCase().trim(); sm[sk] = (sm[sk] || 0) + 1; lsSet('reels-series-v1', sm); }
   var h = history(); h.unshift({ id: res.id, date: res.date, tpl: res.tpl, tplName: res.tplName, style: styleKey, tools: look.tools || [], trendId: res.trendId || '', hookType: plan.hookType || '', hook: res.hook, T: Math.round(T), rating: 0, views: 0, receta: res.receta || undefined, idea: res.idea || undefined }); lsSet(LS.hist, h.slice(0, 80));
   brain(opts && opts.edit ? 'rehízo' : 'creó', 'reel', plan.hook, 'formato: ' + tpl.name + ' · estilo de edición: ' + ((STYLES[styleKey] || {}).name || styleKey) + ' · herramientas: ' + ((look.tools || []).map(function (k) { return TOOLS[k].name; }).join(', ') || 'ninguna') + ' · ' + Math.round(T) + ' s · ' + (voice ? 'con voz' : 'sin voz') + ' · música: ' + S.audio + (S.desc ? ' · tatuaje: ' + S.desc : '') + (S.about ? ' · de qué trata: ' + S.about : '') + (S.narra ? ' · pidió narrar: ' + S.narra : '') + (plan.caption ? ' · caption: ' + String(plan.caption).slice(0, 200) : ''));
@@ -4057,6 +4061,7 @@ function renderResults() {
       + (r.styleName ? '<div class="chip">' + ic('paleta', 's') + esc(r.styleName) + (r.look && r.look.subs && r.voice ? ' · subtítulos ' + esc((SUBS_STYLES[r.look.subs] || '').toLowerCase()) : '') + (r.look && r.look.fx && r.look.fx !== 'normal' ? ' · efectos ' + r.look.fx : '') + '</div>' : '')
       + (r.tools && r.tools.length ? '<div class="chip">' + ic('herr', 's') + r.tools.map(function (k) { return TOOLS[k] ? esc(TOOLS[k].name) : ''; }).join(', ') + '</div>' : '')
       + '<div class="rv-acts"><button class="rv-b" data-act="share">' + ic('compartir') + 'Compartir</button><button class="rv-b g" data-act="dl">' + ic('bajar') + 'Descargar</button></div>'
+      + '<button class="rv-b g full" data-act="mus" style="margin-bottom:12px">' + ic('musica') + (r.mus ? 'Música: ' + esc(r.mus.nombre) + ' · Cambiar' : 'Ponerle música') + '</button>'
       + (r.okMsg ? '<div class="rv-ok">' + esc(r.okMsg) + '</div>' : '')
       + (r.seen ? '<div class="rv-card"><div class="l">Lo que vio la IA en tus clips' + (r.seenBy ? ' · ' + esc(r.seenBy) : '') + '</div>' + esc(r.seen) + (r.seenWarn && r.seenWarn.length ? '\n' + esc(r.seenWarn.join(' · ')) : '') + '</div>' : (r.visionErr ? '<div class="rv-warn">La IA no pudo ver tus clips (' + esc(r.visionErr.slice(0, 90)) + '). Se editó con el análisis normal. Con tu llave gratis de Gemini o Groq la ve siempre.</div>' : ''))
       + (r.warn ? '<div class="rv-warn">' + esc(r.warn) + '</div>' : '')
@@ -4078,6 +4083,7 @@ function renderResults() {
       b.onclick = function () {
         if (b.dataset.act === 'dl') download(r);
         else if (b.dataset.act === 'share') share(r);
+        else if (b.dataset.act === 'mus') musicaDe(r);
         else if (b.dataset.act === 'ab') abTest(+el.dataset.i);
         else if (b.dataset.cp) copy(r.plan.caption + '\n\n' + r.plan.hashtags.join(' '));
         else if (b.dataset.cpt) copy(r.trendTip);
@@ -4234,6 +4240,13 @@ async function applyEdit(i, text) {
 function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 function fileName(r) { return 'reel-' + (r.tpl.replace(/^c_.*/, 'viral')) + '-' + new Date(r.date).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.mp4'; }
 function download(r) { var a = document.createElement('a'); a.href = r.url; a.download = fileName(r); document.body.appendChild(a); a.click(); a.remove(); }
+// Ponerle una canción de la biblioteca sin volver a editar: r.base es el video como salió
+function musicaDe(r) {
+  if (!window.INKMUSICA) return toast('La música todavía no carga. Intenta en un momento.');
+  window.INKMUSICA.abre({ video: r.base || r.blob, voz: r.sinMusica, trae: !!r.trae, sel: r.mus, clase: 's-reels', nombre: fileName(r).replace(/\.mp4$/, ''), guardar: async function (blob, sel) {
+    r.base = r.base || r.blob; r.blob = blob; r.mus = sel; URL.revokeObjectURL(r.url); r.url = URL.createObjectURL(blob); renderResults(); await saveReel(r); toast('Listo: tu video ya lleva «' + sel.nombre + '»');
+  } });
+}
 function share(r) {
   var f = new File([r.blob], fileName(r), { type: 'video/mp4' }), text = r.plan.caption + '\n\n' + r.plan.hashtags.join(' ');
   copy(text, true);
@@ -4426,7 +4439,7 @@ var NUBE = (function () {
     if (jobs.length) html += '<div class="rv-nube"><h4>Tus reels en la nube<button data-nr="1" aria-label="Actualizar">' + ic('otra', 's') + '</button></h4>' + jobs.slice(0, 8).map(function (j) {
       var s = j.srv || {}, m = (s.media || [])[0] || {};
       return '<div class="rv-nj">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<div class="ph">' + ic(s.status === 'error' ? 'alerta' : s.status === 'listo' ? 'video' : 'nubeok') + '</div>') + '<div class="t"><b>' + esc(j.title || 'Reel') + '</b><small>' + esc(stLabel(j)) + (s.media && s.media.length > 1 ? ' · ' + s.media.length + ' versiones' : '') + '</small></div><div class="a">'
-        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button>'; }).join('') : '')
+        + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return '<button data-ng="' + j.id + '" data-ni="' + i + '">' + (s.media.length > 1 ? 'V' + (i + 1) : 'Bajar') + '</button><button data-nm="' + j.id + '" data-ni="' + i + '" aria-label="Ponerle música' + (s.media.length > 1 ? ' a la versión ' + (i + 1) : '') + '">' + ic('musica', 's') + '</button>'; }).join('') : '')
         + (s.status === 'error' ? '<button data-nt="' + j.id + '">Reintentar</button>' : '')
         + '<button class="g" data-nd="' + j.id + '">' + (s.status === 'listo' || s.status === 'error' ? 'Quitar' : 'Cancelar') + '</button></div></div>'
         + (s.status === 'listo' ? (s.media || []).map(function (x, i) { return califica(x, s.media.length > 1 ? 'V' + (i + 1) + ' · ' : ''); }).join('') : '');
@@ -4438,6 +4451,7 @@ var NUBE = (function () {
         if (b.dataset.nv) { gustoDe(b.dataset.nh, +b.dataset.nv); return draw(); }
         if (b.dataset.np) { culpaDe(b.dataset.nh, b.dataset.np); return draw(); }
         if (b.dataset.ng) return get(b.dataset.ng, +b.dataset.ni, b);
+        if (b.dataset.nm) { var jm = jobs.filter(function (x) { return x.id === b.dataset.nm; })[0], mm = jm && ((jm.srv || {}).media || [])[+b.dataset.ni]; if (!mm || !window.INKMUSICA) return; return window.INKMUSICA.abre({ video: mm.url, voz: mm.voz || '', trae: mm.musica !== false, foto: mm.thumb, clase: 's-reels', nombre: 'reel' }); }
         if (b.dataset.nt) return X.cloudRetry(b.dataset.nt).then(function () { toast('Lo vuelvo a intentar en la siguiente vuelta'); list(true); });
         if (b.dataset.nd) { if (!confirm('¿Quitar este reel de la nube?')) return; X.cloudDel(b.dataset.nd).then(function () { list(true); }); }
       };
@@ -4492,5 +4506,5 @@ R.cloud = NUBE;
 R.open = function () { build(); root.classList.add('show'); if (!S.busy && UI.step === 4 && !S.results.length) go(1); document.body.style.overflow = 'hidden'; NUBE.list(); };
 R.hide = function () { if (root) root.classList.remove('show'); document.body.style.overflow = ''; };
 // Para pruebas automáticas
-R._t = { pausas: pausas, quitaParte: quitaParte, addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, storyPlan: storyPlan, storyBeats: storyBeats, useVision: function (v) { visCells(S.clips); v.key = S.clips.map(visSig).join('#'); applyVision(S.clips, v); S.vision = v; }, storyShots: storyShots, visCells: visCells, cleanStory: cleanStory, cells: function () { return CELLS; }, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, createAll: createAll, IDB: IDB, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords, alignWhole: alignWhole, refineWords: refineWords, tightenScript: tightenScript };
+R._t = { pausas: pausas, quitaParte: quitaParte, addTrend: addTrend, trendList: trendList, seeClips: seeClips, visionSummary: visionSummary, storyPlan: storyPlan, storyBeats: storyBeats, useVision: function (v) { visCells(S.clips); v.key = S.clips.map(visSig).join('#'); applyVision(S.clips, v); S.vision = v; }, storyShots: storyShots, visCells: visCells, cleanStory: cleanStory, cells: function () { return CELLS; }, abDecide: abDecide, topHooks: topHooks, nextHookType: nextHookType, S: S, CFG: CFG, TPL: TPL, STYLES: STYLES, drawFrame: drawFrame, resetFX: resetFX, styleOf: styleOf, setupStyleFX: setupStyleFX, loadFonts: loadFonts, loadLogo: loadLogo, makeLook: makeLook, LEARN: function () { return LEARN; }, UI: UI, go: go, getTpl: getTpl, analyzeClip: analyzeClip, buildEDL: buildEDL, gridFor: gridFor, detectBeats: detectBeats, buildAudio: buildAudio, render: render, aiPlan: aiPlan, localPlan: localPlan, createOne: createOne, createAll: createAll, IDB: IDB, addFiles: addFiles, narrate: narrate, detectCuts: detectCuts, cloneFromVideo: cloneFromVideo, estimateWords: estimateWords, alignWhole: alignWhole, refineWords: refineWords, tightenScript: tightenScript, renderResults: renderResults };
 })();
