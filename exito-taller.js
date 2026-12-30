@@ -36,7 +36,7 @@
   function monta() {
     if (panel) return;
     var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'exito-taller.css?v=8'; document.head.appendChild(css);
-    panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx s-exito';
+    panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx s-exito con-guia';
     panel.innerHTML = '<main id="exito-view"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
     window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Taller de Éxito'};

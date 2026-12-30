@@ -70,7 +70,7 @@
     if (!menu.contains(e.target)) return close();
     var u = e.target.closest('[data-use]');
     if (u) { A.setUse(u.dataset.use); close(); tEl.classList.remove('on'); return; }
-    if (e.target.closest('.ia-cfg')) { close(); window.INK_AJUSTES(); setTimeout(function () { document.getElementById('aj-ia').scrollIntoView({ block: 'start' }); }, 30); }
+    if (e.target.closest('.ia-cfg')) { close(); window.INK_AJUSTES(); setTimeout(function () { var d = document.getElementById('aj-ia'); d.open = true; d.scrollIntoView({ block: 'start' }); }, 30); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', close);

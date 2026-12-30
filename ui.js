@@ -78,7 +78,8 @@
     var pc = function () { return innerWidth > 768; }, els = o.pasos.map(function (id) { return document.getElementById(id); });
     var P = pasos(els, { libre: true, al: pinta, puede: function (n) { return n < fin || hay; } });
     var a = bar.querySelector('[data-m=a]'), b = bar.querySelector('[data-m=b]'), acts = bar.querySelector('.mbar-act'), mst = bar.querySelector('.mbar-st');
-    function pinta() {
+    function pinta() { mueve(); if (o.di) o.di(P.n, hay, gen.disabled, /\berr\b/.test(st.className) ? st.textContent.replace(/^[✓⚠✗]\s*/, '') : ''); }
+    function mueve() {
       if (pc()) { els.forEach(function (s, i) { if (i < fin - 1) { s.classList.remove('wait', 'ok'); s.classList.add('on', 'listo'); } }); return; }
       var n = P.n, r = n === fin; bar.classList.toggle('res', r && hay);
       a.style.display = n === 1 ? 'none' : ''; a.innerHTML = r ? 'Cambiar tema' : 'Atrás'; a.classList.toggle('s', !r);
@@ -89,7 +90,7 @@
     gen.addEventListener('click', function () { if (!pc()) { if (P.n === fin) sube(els[fin - 1], els[fin - 2]); else P.ir(fin); } setTimeout(pinta, 0); });
     new MutationObserver(function () { pinta(); }).observe(gen, { attributes: true, attributeFilter: ['disabled'] });
     function copia() { mst.textContent = st.textContent.replace(/^[✓⚠✗]\s*/, ''); mst.className = 'mbar-st ' + (st.className.match(/\b(ok|err|ld)\b/) || [''])[0]; }
-    new MutationObserver(copia).observe(st, { childList: true, characterData: true, subtree: true, attributes: true }); copia();
+    new MutationObserver(copia).observe(st, { childList: true, characterData: true, subtree: true, attributes: true }); copia(); new MutationObserver(pinta).observe(st, { attributes: true, attributeFilter: ['class'] });
     function ve() { // hay resultado: sus acciones salen en la barra
       hay = area.classList.contains('d-dl-area') ? area.classList.contains('show') : area.style.display !== 'none'; acts.classList.toggle('on', hay);
       acts.querySelectorAll('button[data-proxy]').forEach(function (x) { var t = document.getElementById(x.dataset.proxy); if (t) { x.disabled = !!t.disabled; x.classList.toggle('on', t.classList.contains('on')); } });

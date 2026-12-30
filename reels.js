@@ -3605,31 +3605,31 @@ function hookHTML(s) { return esc(String(s)).replace(/\*([^*]+)\*/g, '<em>$1</em
 function build() {
   if (root) return;
   if (!document.querySelector('link[data-reels-font]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap'; l.setAttribute('data-reels-font', '1'); document.head.appendChild(l); }
-  root = document.createElement('div'); root.id = 'reels-app'; root.className = 's-reels';
+  root = document.createElement('div'); root.id = 'reels-app'; root.className = 's-reels con-guia';
   root.innerHTML = ''
     + '<div class="rv-top"><button class="rv-ib" id="rv-back" aria-label="Atrás">' + ic('atras', 'l') + '</button><div class="rv-tt" id="rv-tt">Reels Virales</div><button type="button" class="ia-btn" data-ia-btn aria-haspopup="true" title="Elegir la IA"><i></i><span>IA gratis</span></button><button class="rv-ib" id="rv-gear" aria-label="Ajustes y tus reels">' + ic('ajustes') + '</button></div>'
-    + '<div class="rv-body" id="rv-body">'
+    + '<div id="rv-guia"></div><div class="rv-body" id="rv-body">'
     // PASO 1
-    + '<div id="rv-nube1"></div><div class="pasos" id="rv-pasos"><section class="rv-paso paso" data-p="1" data-t="Sube tu tatuaje"><div class="paso-pad"><p class="rv-p">En el orden en que quieres que salgan. El último es el resultado.</p>'
+    + '<div id="rv-nube1"></div><div class="pasos" id="rv-pasos"><section class="rv-paso paso" data-p="1" data-t="Tu tatuaje"><div class="paso-pad"><div class="q" data-di="Sube tu tatuaje" data-s="en orden, el resultado al final">'
     + '<div class="rv-two"><label class="rv-up" for="rv-file">' + ic('video', 'l') + '<b>Videos</b><span>Elige varios</span></label><label class="rv-up" for="rv-file-p">' + ic('foto', 'l') + '<b>Fotos</b><span>Elige varias</span></label></div><input type="file" id="rv-file" accept="video/*" multiple hidden><input type="file" id="rv-file-p" accept="image/*" multiple hidden>'
-    + '<div class="rv-thumbs" id="rv-clips"></div><div class="rv-hint" id="rv-city-hint">' + ic('pin', 's') + '<span>Toca el pin en los clips de tu ciudad y el video empieza hablándole a la gente de ahí.</span></div>'
-    + '<div class="rv-lb">¿Qué tatuaje es? (opcional)</div><div class="rv-row"><input class="rv-in" id="rv-desc" placeholder="Ej. carpa koi con flor de cerezo"><button class="rv-mic" data-for="rv-desc" aria-label="Dictar">' + ic('mic') + '</button></div>'
-    + '<div class="rv-lb">La historia del tatuaje</div><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-about" rows="4" style="resize:none" placeholder="Ej. lo tatué en una expo; es el perrito de mi cliente y quería llevarlo siempre"></textarea><button class="rv-mic" data-for="rv-about" aria-label="Dictar">' + ic('mic') + '</button></div>'
-    + '<div class="rv-lb">¿Qué quieres que narre la voz?</div><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-narra" rows="4" style="resize:none" placeholder="Ej. cuenta cómo me fue en la expo, en qué categoría concursé y, al final, enseña el resultado"></textarea><button class="rv-mic" data-for="rv-narra" aria-label="Dictar">' + ic('mic') + '</button></div></div></section>'
+    + '<div class="rv-thumbs" id="rv-clips"></div><div class="rv-hint" id="rv-city-hint">' + ic('pin', 's') + '<span>Toca el pin en los clips de tu ciudad y el video empieza hablándole a la gente de ahí.</span></div></div>'
+    + '<div class="q" data-di="¿Qué tatuaje es?" data-s="puedes saltarlo"><div class="rv-row"><input class="rv-in" id="rv-desc" aria-label="¿Qué tatuaje es?" placeholder="Ej. carpa koi con flor de cerezo"><button class="rv-mic" data-for="rv-desc" aria-label="Dictar">' + ic('mic') + '</button></div></div>'
+    + '<div class="q" data-di="¿Cuál es su historia?" data-s="escríbela o díctala"><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-about" aria-label="La historia del tatuaje" rows="6" style="resize:none" placeholder="Ej. lo tatué en una expo; es el perrito de mi cliente y quería llevarlo siempre"></textarea><button class="rv-mic" data-for="rv-about" aria-label="Dictar">' + ic('mic') + '</button></div></div>'
+    + '<div class="q" data-di="¿Qué dice la voz?" data-s="vacío: la IA lo escribe"><div class="rv-row" style="align-items:flex-start"><textarea class="rv-in" id="rv-narra" aria-label="Qué dice la voz" rows="6" style="resize:none" placeholder="Ej. cuenta cómo me fue en la expo, en qué categoría concursé y, al final, enseña el resultado"></textarea><button class="rv-mic" data-for="rv-narra" aria-label="Dictar">' + ic('mic') + '</button></div></div></div></section>'
     // PASO 2
-    + '<section class="rv-paso paso" data-p="2" data-t="Elige el estilo"><div class="paso-pad"><p class="rv-p">Si no sabes, déjalo en «Automático»: la IA elige por ti.</p>'
-    + '<div class="rv-lb" style="margin-top:0">Formato del video</div><div class="rv-dd" id="rv-dd"><button class="rv-dd-h" id="rv-dd-h"></button><div class="rv-dd-l" id="rv-tpls"></div></div>'
-    + '<div class="rv-lb">Look de la edición</div><div class="rv-looks" id="rv-looks"></div>'
-    + '<div class="rv-lb">Duración del reel</div><div class="rv-seg" id="rv-dur"><button data-d="auto">Auto</button><button data-d="15">15 s</button><button data-d="30">30 s</button><button data-d="60">1 min</button><button data-d="90">1:30</button><button data-d="120">2 min</button></div>'
-    + '<div class="rv-hint">En «Auto» se ajusta a tu material: pocos clips → reel corto, muchos clips → 1 o 2 minutos.</div>'
+    + '<section class="rv-paso paso" data-p="2" data-t="El estilo"><div class="paso-pad"><div class="q" data-di="¿Cómo lo quieres?" data-s="elige tú o deja a la IA"><button type="button" class="rv-ia" id="rv-ia">' + ic('chispa', 'l') + '<span><b>Que la IA elija</b><small>Formato, look y duración</small></span>' + ic('sig') + '</button>'
+    + '<div class="rv-lb">O elige el formato</div><div class="rv-dd" id="rv-dd"><button class="rv-dd-h" id="rv-dd-h"></button><div class="rv-dd-l" id="rv-tpls"></div></div>'
     + '<button class="rv-link" id="rv-cl-toggle">' + ic('copiar', 's') + 'Copiar un video viral que te gustó</button>'
     + '<div class="rv-clone" id="rv-clone"><ol><li>Guarda el video en tu celular (TikTok: Compartir → Guardar video. Instagram: grabación de pantalla).</li><li>Súbelo aquí. La app copia sus cortes, su ritmo y su audio.</li></ol>'
     + '<label class="rv-up" for="rv-cl-file" style="padding:16px"><b id="rv-cl-fname">Subir el video viral</b><span>Máximo 90 segundos</span></label><input type="file" id="rv-cl-file" accept="video/*" hidden>'
     + '<div class="rv-lb">Link (opcional)</div><input class="rv-in" id="rv-cl-link" placeholder="Pega el link si quieres guardarlo">'
     + '<div class="rv-lb">¿Qué pasa en el video? (opcional, ayuda a los textos)</div><input class="rv-in" id="rv-cl-what" placeholder="Ej. texto POV y al final gira el brazo">'
-    + '<button class="rv-b full" id="rv-cl-go" style="margin-top:14px">Copiar este viral</button><div class="rv-msg" id="rv-cl-st"></div></div></div></section>'
+    + '<button class="rv-b full" id="rv-cl-go" style="margin-top:14px">Copiar este viral</button><div class="rv-msg" id="rv-cl-st"></div></div>'
+    + '</div><div class="q" data-di="¿Con qué look?" data-s="se ve en letras y color"><div class="rv-looks" id="rv-looks"></div></div>'
+    + '<div class="q" data-di="¿Cuánto debe durar?" data-s="Auto se ajusta a tu material"><div class="rv-seg" id="rv-dur"><button data-d="auto">Auto</button><button data-d="15">15 s</button><button data-d="30">30 s</button><button data-d="60">1 min</button><button data-d="90">1:30</button><button data-d="120">2 min</button></div>'
+    + '</div></div></section>'
     // PASO 3
-    + '<section class="rv-paso paso" data-p="3" data-t="Música y voz"><div class="paso-pad"><p class="rv-p">Los cortes siempre van al ritmo.</p>'
+    + '<section class="rv-paso paso" data-p="3" data-t="Música y voz"><div class="paso-pad"><div class="q" data-di="¿Qué música lleva?" data-s="los cortes van al ritmo">'
     + '<div class="rv-list" id="rv-audio">'
     + '<div class="rv-it" data-a="tlib"><div class="e">' + ic('tendencia') + '</div><div class="t"><b>Audio en tendencia (al ritmo exacto)<i class="rv-tag">El mejor</i></b><span>Guarda los audios que están pegando: corto el reel al ritmo exacto de ese audio y el resultado cae en el golpe. Luego le pones el audio oficial al publicar.</span></div><div class="r"></div></div>'
     + '<div class="rv-clone" id="rv-tl"><div class="rv-lb" style="margin-top:0">Tus audios en tendencia</div><div id="rv-tl-list"></div>'
@@ -3647,8 +3647,8 @@ function build() {
     + '<div class="rv-hint">Con solo el link no se puede: TikTok no deja que una app web descargue sus videos.</div></div>'
     + '<div class="rv-it" data-a="beat"><div class="e">' + ic('tambor') + '</div><div class="t"><b>Música INKBOT</b><span>Libre de derechos, al ritmo de los cortes y con golpe en el resultado.</span></div><div class="r"></div></div>'
     + '<div class="rv-seg" id="rv-bstyle" style="display:none;flex-wrap:wrap;margin:8px 0 4px"><button data-b="auto">Automático</button><button data-b="taiko">Taiko japonés</button><button data-b="phonk">Phonk</button><button data-b="trap">Trap japonés</button><button data-b="lofi">Lo-fi</button><button data-b="drill">Drill</button><button data-b="dembow">Dembow</button><button data-b="epico">Épico</button></div>'
-    + '</div><input type="file" id="rv-music" accept="audio/*,video/mp4" hidden>'
-    + '<div class="rv-lb">Voz narrando</div><div class="rv-seg" id="rv-voz"><button data-v="auto">Automático</button><button data-v="siempre">Sí</button><button data-v="off">No</button></div>'
+    + '</div><input type="file" id="rv-music" accept="audio/*,video/mp4" hidden></div>'
+    + '<div class="q" data-di="¿Con voz o sin voz?" data-s="y ya queda"><div class="rv-lb" style="margin-top:0">Voz narrando</div><div class="rv-seg" id="rv-voz"><button data-v="auto">Automático</button><button data-v="siempre">Sí</button><button data-v="off">No</button></div>'
     + '<div class="rv-lb">Tipo de voz</div><div class="rv-row"><div class="rv-seg" id="rv-gen" style="flex:1"><button data-g="hombre">Hombre</button><button data-g="mujer">Mujer</button></div><button class="rv-b g" id="rv-listen" style="padding:12px 16px">' + ic('play', 's') + 'Escuchar</button></div>'
     + '<div class="rv-vnat" id="rv-vnat"></div>'
     + '<details class="rv-more"><summary>Más opciones</summary><div class="in">'
@@ -3668,7 +3668,7 @@ function build() {
     + '<div class="rv-lb">Calidad</div><div class="rv-seg" id="rv-fps"><button data-f="auto">Auto</button><button data-f="60">60 fps</button><button data-f="30">30 fps</button></div><div class="rv-hint">Auto: 60 fps si todos tus clips son de 60 (más fluido, tarda más en crear).</div>'
     + '<div class="rv-lb">Tu logo en el video</div><div class="rv-seg" id="rv-logo"><button data-l="final">Al final</button><button data-l="siempre">Siempre</button><button data-l="no">No</button></div>'
     + '<div class="rv-hint">Usa el logo que tienes en INKBOT (gato samurái por defecto). Se cambia en el menú principal → Diseño.</div>'
-    + '</div></details></div></section></div>'
+    + '</div></details></div></div></section></div>'
     // PASO 4 · crear / resultado
     + '<div class="rv-page rv-make" data-p="4"><div id="rv-making"><div class="rv-h1" id="rv-mk-t">Creando tu reel</div><p class="rv-p" style="margin-bottom:6px">La pantalla se queda encendida. Si minimizas la app, se pausa y sigue sola cuando regreses. Al terminar se guarda en Ajustes, «Tus reels».</p>'
     + '<canvas class="rv-live" id="rv-live" width="180" height="320"></canvas><div class="rv-bar"><i id="rv-bar"></i></div>'
@@ -3692,7 +3692,19 @@ function build() {
     + '<button class="rv-b full" id="rv-c-save">Guardar</button></div></div></div>';
   document.body.appendChild(root);
   if (window.INKUI) PASOS = INKUI.pasos(root.querySelectorAll('.rv-paso'), { libre: true, puede: function (n) { return n === 1 || S.clips.length > 0; }, al: function (n) { if (UI.step !== n && UI.step < 4) go(n); } });
+  if (window.INKUI) [1, 2, 3].forEach(function (n) { Q[n] = INKUI.preg(root.querySelectorAll('.rv-paso[data-p="' + n + '"] .q'), { al: function () { if (Q[3]) footer(); $('#rv-body').scrollTop = 0; } }); });
   wire(); loadFonts(); loadLogo(); go(1);
+}
+// una pregunta a la vez dentro de cada paso; el gato la hace y el anillo cuenta todas
+var Q = {};
+function qTot() { var t = 0; for (var n = 1; n < 4; n++) t += Q[n] ? Q[n].total : 1; return t; }
+function adelante() { var q = Q[UI.step]; if (q && q.sig()) return; if (UI.step < 3) go(UI.step + 1); }
+function regresa() { var q = Q[UI.step]; if (q && q.ant()) return true; if (UI.step > 1 && UI.step < 4) { go(UI.step - 1); Q[UI.step].ir(Q[UI.step].total - 1); return true; } return false; }
+function habla() {
+  if (!window.INKUI) return; var n = UI.step, g = $('#rv-guia'), q = Q[n], o, i, k = 0;
+  if (n === 4) o = S.busy ? { t: 'Creando tu reel', s: 'Al terminar te lo enseño aquí', modo: 'piensa' } : $('#rv-results .rv-err') ? { t: 'No salió esta vez', s: 'Toca «Otra versión»' } : { t: 'Tu reel está listo', s: 'Míralo y descárgalo', p: 1, modo: 'listo' };
+  else { for (i = 1; i < n; i++) k += Q[i].total; k += q.n + 1; var d = q.els[q.n].dataset; o = n === 1 && !q.n && S.clips.length ? { t: 'Van ' + S.clips.length + (S.clips.length === 1 ? '. ¿Falta otro?' : '. ¿Faltan más?'), s: 'El último es el que sale al final' } : { t: d.di, s: 'Pregunta ' + k + ' de ' + qTot() + ' · ' + d.s }; o.p = k / qTot(); }
+  INKUI.di(g, o);
 }
 // lo que se lee en cada paso ya terminado
 function resumen() {
@@ -3704,8 +3716,9 @@ function resumen() {
 
 var UI = { step: 1 };
 function go(n) {
-  var de = UI.step; UI.step = n; $('#rv-body').classList.toggle('fin', n === 4); resumen();
+  var de = UI.step; UI.step = n; $('#rv-body').classList.toggle('fin', n === 4); $('#rv-body').classList.toggle('sinnube', n === 2 || n === 3); resumen();
   $('.rv-page[data-p="4"]').classList.toggle('on', n === 4);
+  if (n < 4 && Q[n]) Q[n].ir(0, true);
   if (n < 4 && PASOS) { if (de === 4) { PASOS.n = 0; PASOS.ir(n, true); $('#rv-body').scrollTop = 0; } else PASOS.ir(n, PASOS.n === 0); }
   $('#rv-tt').textContent = n === 4 ? (S.busy ? 'Creando tu reel' : 'Tu reel') : 'Reels Virales';
   footer(); if (n === 4) $('#rv-body').scrollTop = 0;
@@ -3716,6 +3729,8 @@ function footer() {
   $('#rv-foot').style.display = n === 4 && S.busy ? 'none' : 'flex';
   prev.style.display = n === 1 || n === 3 ? 'none' : ''; // en el 3 se regresa tocando los pasos ya sellados
   var cb = $('#rv-cloud'); var enNube = n === 3 && !NUBE.busy; if (cb) cb.style.display = enNube ? 'block' : 'none'; // la nube es lo normal; en el celular, solo si lo eliges
+  habla(); var q = Q[n], ult = !q || q.ultima();
+  if (n < 4 && !(n === 3 && ult)) { prev.style.display = n === 1 && q && !q.n ? 'none' : ''; if (cb) cb.style.display = 'none'; next.textContent = 'Continuar'; next.disabled = !S.clips.length; prev.textContent = 'Atrás'; resumen(); return; }
   if (n === 1) { next.textContent = 'Continuar'; next.disabled = !S.clips.length; resumen(); }
   else if (n === 2) { next.textContent = 'Continuar'; next.disabled = false; prev.textContent = 'Atrás'; }
   else if (n === 3) { next.innerHTML = enNube ? ic('nube') + 'Crear en la nube' : S.versions > 1 ? 'Crear ' + S.versions + ' aquí' : 'Crear aquí'; next.disabled = false; prev.textContent = 'Atrás'; NUBE.warm(); }
@@ -3724,21 +3739,25 @@ function footer() {
 function wire() {
   $('#rv-back').onclick = function () {
     if (S.busy) return toast('Espera a que termine el video');
-    if (UI.step > 1 && UI.step < 4) return go(UI.step - 1);
+    if (UI.step < 4 && regresa()) return;
     if (UI.step === 4) return go(3);
     var b = document.getElementById('btn-back'); if (b) b.click(); else R.hide();
   };
   $('#rv-prev').onclick = function () {
     if (UI.step === 4) { resetAll(); return go(1); }
-    go(UI.step - 1);
+    regresa();
   };
   $('#rv-next').onclick = function () {
-    if (UI.step === 1) { if (!S.clips.length) return toast('Sube al menos un video o foto'); return go(2); }
-    if (UI.step === 2) return go(3);
+    if (UI.step === 1) { if (!S.clips.length) return toast('Sube al menos un video o foto'); return adelante(); }
+    if (UI.step === 2 || (UI.step === 3 && !Q[3].ultima())) return adelante();
     if (UI.step === 3) return NUBE.busy ? createAll() : NUBE.send();
     if (UI.step === 4) return go(2);
   };
   $('#rv-cloud').onclick = function () { createAll(); };
+  $('#rv-ia').onclick = function () { // vuelve todo a automático y brinca a la última pregunta
+    if (!S.clips.length) return; S.tpl = 'auto'; S.style = 'auto'; S.dur = 'auto'; INKUI.toque(); renderTpls(); renderLooks(); $$('#rv-dur button').forEach(function (b) { b.classList.toggle('on', b.dataset.d === 'auto'); });
+    go(3);
+  };
   $('#rv-gear').onclick = function () { fillSettings(); $('#rv-sheet').classList.add('on'); };
   $('#rv-sheet-x').onclick = function () { $('#rv-sheet').classList.remove('on'); };
   $('#rv-file').onchange = $('#rv-file-p').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
