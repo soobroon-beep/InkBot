@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v90';
+const CACHE = 'inkbot-v91';
 const ASSETS = [
   './',
   './index.html',
@@ -8,11 +8,12 @@ const ASSETS = [
   './ui-modulos.css',
   './estudio.css',
   './ui.js',
+  './gato.js',
   './guia.js',
   './fondos.js',
   './guia.css',
-  './guia-gato.webp',
-  './guia-pata.webp',
+  './guia-gato.webp?v=2',
+  './guia-gato3d.webp?v=1',
   './fonts/archivo.woff2',
   './reels.js',
   './exito-taller.js',

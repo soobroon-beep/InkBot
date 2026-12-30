@@ -16,7 +16,7 @@
     var p = avance(o), a = visto[k] || { p: 0 }, nueva = a.t !== o.t || a.m !== (o.modo || ''), s = o.s != null ? o.s : o.paso && o.de ? 'Paso ' + o.paso + ' de ' + o.de : '';
     visto[k] = { t: o.t, p: p, m: o.modo || '' };
     return '<div class="guia ' + (o.modo || '') + (nueva ? ' nueva' : '') + (p ? '' : ' sin') + '"><span class="g-gato" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="27"/><circle class="a" cx="30" cy="30" r="27" style="--de:' + (AN * (1 - a.p)).toFixed(1) + ';--a:' + (AN * (1 - p)).toFixed(1) + '"/></svg>'
-      + '<span class="g-cara"><img src="' + (o.base || UI.base || '') + 'guia-gato.webp" alt=""><img class="g-pata" src="' + (o.base || UI.base || '') + 'guia-pata.webp" alt=""></span></span>'
+      + '<span class="g-cara"><ink-gato modo="' + (o.modo || '') + '" di="' + String(o.t || '').split(' ').length + '"' + (nueva ? ' nueva' : '') + '></ink-gato></span></span>' // el gato en 3D: gato.js
       + '<span class="g-dice"><b>' + palabras(o.t) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</span></div>';
   }
   function di(caja, o) {

@@ -8,22 +8,17 @@
 .g-gato circle.a{stroke:var(--ac);stroke-linecap:round;stroke-dasharray:169.7;stroke-dashoffset:var(--a)}
 .guia.sin .g-gato circle.a{opacity:0}
 .g-cara{position:absolute;inset:6px;border-radius:50%;transform-origin:50% 100%}
-.g-cara img{position:absolute;inset:0;width:100%;height:100%;display:block}
-.g-pata{transform-origin:23.7% 63.3%}
 .g-dice{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .g-dice b{font-size:20px;font-weight:720;font-stretch:106%;line-height:1.18;letter-spacing:-.3px;text-wrap:balance}
 .g-dice i{font-style:normal;display:inline-block}
 .g-dice small{font-size:14px;line-height:1.35;color:var(--mut2)}
 /* solo se mueve cuando dice algo nuevo */
 .nueva .g-gato circle.a{animation:aro .9s var(--e) both}@keyframes aro{from{stroke-dashoffset:var(--de)}}
-.nueva .g-cara{animation:asoma .55s var(--e2)}@keyframes asoma{0%{transform:translateY(5px) scale(.9)}55%{transform:translateY(-3px) scale(1.04)}100%{transform:none}}
-.nueva .g-pata{animation:llama .46s .18s ease-in-out 3 alternate}@keyframes llama{from{transform:none}to{transform:translate(-3%,-5%) rotate(-24deg)}}
+/* el gato se mueve solo en 3D (gato.js) */
 .nueva .g-dice i{animation:tinta-l .42s calc(var(--n)*42ms) var(--e) both}@keyframes tinta-l{from{opacity:0;transform:translateY(7px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
 .nueva .g-dice small{animation:tinta-l .4s .3s var(--e) both}
-.listo.nueva .g-cara{animation:brinca .8s var(--e2)}@keyframes brinca{0%{transform:none}30%{transform:translateY(-9px) rotate(-7deg)}55%{transform:translateY(1px) scaleY(.94)}75%{transform:translateY(-4px) rotate(5deg)}100%{transform:none}}
 .piensa .g-gato>svg{animation:gira-a 1.1s linear infinite}@keyframes gira-a{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 .piensa.sin .g-gato circle.a{opacity:1;stroke-dashoffset:120;animation:none}
-.piensa .g-pata{animation:llama .5s ease-in-out infinite alternate}
 
 /* ── Pasos con guía: en el celular solo se ve el paso de ahora y los ya sellados; el siguiente se destapa al llegar ── */
 .con-guia .paso.wait{display:none}@media(min-width:769px){.con-guia #paso-ver.wait,.con-guia #paso-dver.wait{display:block}.con-guia #paso-ver::before,.con-guia #paso-dver::before{display:none}}
@@ -72,7 +67,7 @@
 @media(max-width:360px){.guia{gap:11px;padding-left:12px;padding-right:12px}.g-gato{width:52px;height:52px}.g-dice b{font-size:18px}}
 @media(max-height:640px){.guia{min-height:62px}.g-gato{width:50px;height:50px}.g-dice b{font-size:18px}}
 @media(min-width:769px){.guia{max-width:none;padding:4px 24px 14px}.g-dice b{font-size:22px}.elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
-@media(prefers-reduced-motion:reduce){.nueva .g-dice i,.nueva .g-dice small{filter:none}.con-guia .paso.on::before{display:none}.piensa .g-gato>svg{animation-duration:1.6s!important}.piensa .g-pata{animation:none}}
+@media(prefers-reduced-motion:reduce){.nueva .g-dice i,.nueva .g-dice small{filter:none}.con-guia .paso.on::before{display:none}.piensa .g-gato>svg{animation-duration:1.6s!important}}
 
 /* ══ MENÚ PRINCIPAL ══ */
 .sp-top .sp-logo.guia{position:relative;display:block;width:48px;height:48px;min-height:0;margin:0;padding:0;background:none;overflow:visible;flex:none}.sp-logo .g-cara{inset:0}
