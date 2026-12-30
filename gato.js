@@ -1,14 +1,14 @@
 /* INKBOT · EL GATO SAMURÁI EN 3D. Es el dibujo de Víctor (logo.png) separado en capas y puesto sobre volumen, como Zelda: nada está redibujado.
    Motor WebGL2 propio, sin librerías: guia-gato3d.webp (las capas) + CAPAS (dónde va cada una). Se generan con src/gato/capas.py.
    Uso: <ink-gato modo="|piensa|listo" di="palabras de la frase" nueva></ink-gato>. Hay un solo gato: todos los que estén a la vista muestran la misma pose,
-   así no se corta el movimiento cuando la pantalla se redibuja. Cada parte se mueve con su resorte: el casco, la cresta y las orejas llegan después que la cabeza.
-   Gestos: entra (sube y le cae el casco) · dice (voltea a la frase, te llama y habla) · piensa (se da golpecitos en el casco) · listo (brinca y se le vuela el casco)
-   · toque (se sacude) · y solo, de vez en cuando, se le resbala el casco o mira alrededor. Sin 3D o con «reducir movimiento» queda el dibujo quieto. */
+   así no se corta el movimiento cuando la pantalla se redibuja. Cada parte se mueve con su resorte: la cresta y las orejas llegan después que la cabeza.
+   Es un maneki-neko: la patita se mece siempre hacia adelante y hacia atrás (péndulo en avanza, brazo en el VS). El casco NUNCA se quita ni se mueve suelto: él no quiere ver el pelo.
+   Gestos: entra (sube) · dice (voltea a la frase y habla) · piensa (rayos y joya) · listo (brinquito, destellos y pétalos) · toque (se sacude) · mira (solo, de vez en cuando). Sin 3D o con «reducir movimiento» queda el dibujo quieto. */
 (function () {
   'use strict';
   if (window.InkGato || !window.customElements) return;
-  var yo = document.currentScript && document.currentScript.src, BASE = yo ? yo.replace(/[^/]*$/, '') : '', VER = '1';
-  var CAPAS = /*CAPAS*/{"fondo":[0,0,1000,1000,0,0,400,400],"brazo":[34,408,384,952,402,0,210,326],"cara":[218,408,788,927,614,0,342,311],"cuerpo":[94,563,887,1026,0,402,476,278],"cresta":[217,76,784,529,478,402,340,272],"copa":[292,212,721,633,0,682,257,253],"ala":[593,472,878,830,259,682,171,215],"cuernos":[82,260,921,580,432,682,503,192],"orejaI":[216,279,482,501,0,937,160,133],"orejaD":[518,279,785,501,162,937,160,133]}/*FIN*/;
+  var yo = document.currentScript && document.currentScript.src, BASE = yo ? yo.replace(/[^/]*$/, '') : '', VER = '2';
+  var CAPAS = /*CAPAS*/{"fondo":[0,0,1000,1000,0,0,400,400],"brazo":[34,408,384,952,402,0,210,326],"cara":[220,408,788,927,614,0,341,311],"cuerpo":[94,563,887,1026,0,402,476,278],"cresta":[217,76,784,529,478,402,340,272],"copa":[292,212,721,633,0,682,257,253],"ala":[593,472,878,830,259,682,171,215],"cuernos":[82,260,921,580,432,682,503,192],"orejaI":[216,279,482,501,0,937,160,133],"orejaD":[518,279,785,501,162,937,160,133]}/*FIN*/;
   var quieto = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : { matches: false }, fino = window.matchMedia && matchMedia('(pointer:fine)').matches;
   var AW = 1024, AH = 1152, TAU = Math.PI * 2, clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; }, lerp = function (a, b, k) { return a + (b - a) * k; }, rnd = function (a, b) { return a + Math.random() * (b - a); };
   /* volumen de cada capa: profundidad, y el domo (centro, radios y altura) en coordenadas del dibujo (1000×1000) */
@@ -16,14 +16,14 @@
     fondo: { z: -.42 }, cuerpo: { z: -.10, d: [500, 960, 420, 420, .26] }, ala: { z: -.12, d: [640, 640, 260, 260, .12] }, cara: { z: .02, d: [500, 720, 285, 250, .36], n: [500, 775, 120, 85, .12] },
     orejaI: { z: .0, d: [360, 440, 170, 170, .08] }, orejaD: { z: .0, d: [640, 440, 170, 170, .08] }, cuernos: { z: .06, d: [500, 520, 420, 330, .20] }, copa: { z: .14, d: [500, 520, 240, 300, .36] }, cresta: { z: .40, d: [500, 470, 330, 420, .10], e: -.10 }, brazo: { z: .28, d: [250, 520, 130, 130, .14] }
   };
-  var ORDEN = ['cuerpo', 'ala', 'cara', 'orejaI', 'orejaD', 'cuernos', 'copa', 'cresta', 'brazo'], SINCASCO = ['cuerpo', 'ala', 'orejaI', 'orejaD', 'cara', 'cuernos', 'copa', 'cresta', 'brazo'], G = 22; // sin casco, las orejas nacen detrás de la frente
+  var ORDEN = ['cuerpo', 'ala', 'cara', 'orejaI', 'orejaD', 'cuernos', 'copa', 'cresta', 'brazo'], G = 22;
 
   var VS = '#version 300 es\n' +
-    'in vec3 p; in vec2 uv; in vec3 n; in float w; uniform mat4 M; uniform vec4 brazo; uniform float jaw, chico, aire, t; out vec2 u, q; out vec3 N, N0;\n' +
+    'in vec3 p; in vec2 uv; in vec3 n; in float w; uniform mat4 M; uniform vec4 brazo; uniform float jaw, chico, t; out vec2 u, q; out vec3 N, N0;\n' +
     'void main(){ vec3 a = p; vec3 m = n;\n' +
-    ' if (brazo.w > .5) { float s = smoothstep(-.66, -.12, a.y), g = brazo.x*s; vec2 c = vec2(-.52,-.70); float k = cos(g), h = sin(g); vec2 d = a.xy - c; a.xy = c + vec2(k*d.x - h*d.y, h*d.x + k*d.y);\n' +  // el brazo gira desde el codo
-    '   float f = brazo.y*smoothstep(-.24, -.06, p.y); vec2 mu = vec2(-.50,-.19); vec2 r = mu - c; mu = c + vec2(k*r.x - h*r.y, h*r.x + k*r.y); vec2 e = a.xy - mu; float v = -h*e.x + k*e.y, x = k*e.x + h*e.y; float v2 = v*cos(f); a.z += v*sin(f)*1.2; a.xy = mu + vec2(k*x - h*v2, h*x + k*v2);\n' +  // y la mano se dobla en la muñeca
-    '   a.x += sin(t*3.1 + p.y*7.)*.012*aire*(1. - s); }\n' +
+    ' if (brazo.w > .5) { float s = smoothstep(-.78, -.34, p.y), g = brazo.x*s, f = brazo.y*smoothstep(-.27, -.10, p.y); vec2 c = vec2(-.76, .24), mu = vec2(-.20, .30);\n' +  // (alto, fondo): el brazo se mece desde el codo hacia el que mira, sin girar de lado
+    '   vec2 e = a.yz - mu; a.yz = mu + vec2(e.x*cos(f) - e.y*sin(f), e.x*sin(f) + e.y*cos(f)); vec2 d = a.yz - c; a.yz = c + vec2(d.x*cos(g) - d.y*sin(g), d.x*sin(g) + d.y*cos(g));\n' +  // la mano llega un poquito después, desde la muñeca
+    '   float z = max(a.z - p.z, 0.); a.x = mix(a.x, -.50, z*.10) + z*.15; float h = (g + f)*.35; m.yz = vec2(m.y*cos(h) - m.z*sin(h), m.y*sin(h) + m.z*cos(h)); }\n' +
     ' a.y -= w*jaw; q = p.xy; u = uv; vec4 g4 = M*vec4(a, 1.); N0 = n; N = mat3(M)*m; float s = 3.6/(3.6 - g4.z); gl_Position = vec4(g4.xy*s*chico, 0., 1.); }';
   var FS = '#version 300 es\n' +
     'precision highp float; in vec2 u, q; in vec3 N, N0; out vec4 o; uniform sampler2D T; uniform int modo; uniform vec4 col, ojo, caja, lim; uniform vec2 px; uniform float t, boca, oro, brillo, rayos, joya, lod, a0;\n' +
@@ -65,7 +65,7 @@
       function arma() {
         var pr = gl.createProgram(); [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(pr, s); });
         ['p', 'uv', 'n', 'w'].forEach(function (a, i) { gl.bindAttribLocation(pr, i, a); }); gl.linkProgram(pr); gl.useProgram(pr);
-        e.U = {}; ['M', 'brazo', 'jaw', 'chico', 'aire', 't', 'modo', 'col', 'ojo', 'caja', 'lim', 'px', 'boca', 'oro', 'brillo', 'rayos', 'joya', 'lod', 'a0'].forEach(function (u) { e.U[u] = gl.getUniformLocation(pr, u); });
+        e.U = {}; ['M', 'brazo', 'jaw', 'chico', 't', 'modo', 'col', 'ojo', 'caja', 'lim', 'px', 'boca', 'oro', 'brillo', 'rayos', 'joya', 'lod', 'a0'].forEach(function (u) { e.U[u] = gl.getUniformLocation(pr, u); });
         gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0); e.malla = {};
@@ -91,23 +91,19 @@
   }
 
   /* ── el personaje: cada canal es un resorte (rigidez, freno) ── */
-  var R = { yaw: [70, 13], pit: [80, 13], rol: [75, 11], x: [90, 15], y: [120, 14], sq: [260, 15], bra: [95, 11], man: [150, 13], cas: [150, 11], casR: [110, 8], cre: [140, 7], oI: [200, 10], oD: [200, 10], boca: [420, 32], ceja: [160, 17], ojo: [380, 28], fon: [40, 11], ray: [26, 9], joy: [60, 13], gir: [60, 11] };
-  var C = {}, V = {}, k; for (k in R) { C[k] = 0; V[k] = 0; } C.ojo = 1;
+  var R = { yaw: [70, 13], pit: [80, 13], rol: [75, 11], x: [90, 15], y: [120, 14], sq: [260, 15], amp: [30, 11], vel: [30, 11], cre: [140, 9], oI: [200, 10], oD: [200, 10], boca: [420, 32], ceja: [160, 17], ojo: [380, 28], fon: [40, 11], ray: [26, 9], joy: [60, 13], gir: [60, 11] };
+  var C = {}, V = {}, k; for (k in R) { C[k] = 0; V[k] = 0; } C.ojo = C.amp = C.vel = 1; C.bra = C.man = V.bra = 0;
   var st = { t: 0, ult: 0, modo: '', gesto: null, g0: 0, nIdle: 5, mx: 0, my: 0, nm: 0, brillo: -2, nb: 2.2, n: 0, hablo: 0, blink: 3, cascV: 0 }, chispas = [], petalos = [];
   function pulso(t, a, b) { return t > a && t < b ? Math.sin((t - a) / (b - a) * Math.PI) : 0; }
   function entre(t, a, b) { return t >= a && t < b; }
   /* cada gesto pide poses por tiempos; los resortes ponen el peso, el rebote y el retraso */
   var GESTOS = {
-    entra: { d: 2.9, f: function (t, o) { if (t < .12) { o.y = -1.5; o.cas = 3; } else { o.y = 0; o.cas = t < .6 ? 1.8 : 0; } o.ray = t < 1.9 ? .9 : 0; if (cruza(t, .74)) { V.sq -= 3.2; V.oI += 9; V.oD -= 9; V.cre += 5; brilla(); } o.bra = t > .95 && t < 2.35 ? -.10 + .30 * Math.sin((t - .95) * 11.5) : 0; o.man = t > .95 && t < 2.35 ? .5 - .5 * Math.cos((t - .95) * 11.5) : 0; o.rol = entre(t, 1, 2.3) ? .10 : 0; o.yaw = entre(t, 1, 2.3) ? .22 : 0; o.boca = entre(t, 1, 2.1) ? .55 + .35 * Math.sin(t * 13) : 0; o.ceja = entre(t, .9, 2.3) ? .03 : 0; } },
-    dice: { d: 2.3, f: function (t, o) { var h = st.hablo; o.pit = pulso(t, 0, .22) * .22; if (t > .12 && t < h + .5) { o.yaw = .33; o.rol = -.05; } if (t > .2 && t < h + .3) { o.man = .55 - .55 * Math.cos((t - .2) * 12.5); o.bra = -.10 + .13 * Math.sin((t - .2) * 12.5); } o.boca = habla(t, h); o.pit += Math.sin(t * 9) * .035 * (t < h ? 1 : 0); o.ceja = t < h ? .02 + .02 * Math.sin(t * 7) : 0; if (cruza(t, .2)) { V.oD -= 7; } } },
-    dice2: { d: 2.4, f: function (t, o) { var h = st.hablo; if (t > .05 && t < h + .55) { o.rol = -.20; o.yaw = .24; o.x = .02; } o.boca = habla(t, h); if (cruza(t, .16)) { V.oI += 10; V.oD -= 5; } if (cruza(t, .5)) V.oI += 8; o.bra = entre(t, .25, h + .4) ? .16 : 0; o.man = entre(t, .25, h + .4) ? .35 + .3 * Math.sin(t * 10) : 0; o.ceja = t < h ? .045 : 0; } },
-    dice3: { d: 2.4, f: function (t, o) { var h = st.hablo; if (t < .16) o.sq = -.07; else if (t < .32) { o.y = .13; o.sq = .05; } if (cruza(t, .34)) { V.sq -= 1.8; V.cas += 1.6; } if (t > .15 && t < h + .5) { o.yaw = .30; o.pit = -.05 + .09 * Math.sin(t * 8.5); } o.boca = habla(t, h); o.bra = entre(t, .3, h + .3) ? -.12 + .16 * Math.sin(t * 11) : 0; o.man = entre(t, .3, h + .3) ? .5 : 0; } },
-    listo: { d: 3.1, f: function (t, o) { if (t < .24) { o.sq = -.09; o.y = -.04; o.pit = .14; o.ojo = .7; } else if (t < .74) { o.y = .13; o.sq = .05; o.pit = -.10; } if (cruza(t, .26)) { V.y += 1.1; V.cas += 7.2; V.casR += 3.4; V.sq += 1; estalla(); brilla(); } if (t > .26 && t < .84) o.cas = .55; if (cruza(t, .98)) { V.sq -= 2.2; V.casR -= 1.5; V.oI += 10; V.oD -= 10; V.cre += 6; } o.ray = t > .2 && t < 2.5 ? 1 : 0; o.joy = t > .2 && t < 2.4 ? 1 : 0; o.bra = t > .24 && t < 2.5 ? -.14 + .34 * Math.sin((t - .24) * 14) : 0; o.man = t > .24 && t < 2.5 ? .25 + .25 * Math.sin((t - .24) * 14) : 0; o.boca = entre(t, .25, 2.3) ? .75 + .15 * Math.sin(t * 12) : 0; o.ceja = entre(t, .25, 2.3) ? .05 : 0; o.rol = entre(t, 1.05, 2.4) ? .11 * Math.sin((t - 1.05) * 9) : 0; if (t > 1.05 && t < 2.3) o.y = .05 * Math.abs(Math.sin((t - 1.05) * 9)); } },
-    toque: { d: 1.5, f: function (t, o) { if (t < .62) { o.yaw = .62 * Math.sin(t * 27); o.rol = .10 * Math.sin(t * 27 + .6); o.ojo = .55; o.sq = -.04; } if (cruza(t, .05)) { V.cas += 2.4; brilla(); } if (cruza(t, .66)) { V.oI += 9; V.oD -= 9; } o.boca = entre(t, .66, 1.2) ? .7 : 0; o.bra = entre(t, .6, 1.3) ? .12 : 0; o.ceja = entre(t, .62, 1.3) ? .05 : 0; } },
-    /* solo, sin que nadie lo llame */
-    resbala: { d: 3, f: function (t, o) { if (t < 1.25) { o.cas = -.135 * clamp(t / .5, 0, 1); o.casR = .10; o.pit = .06; } if (entre(t, .75, 1.2)) { o.rol = .07 * Math.sin(t * 26); } if (entre(t, 1.2, 1.36)) o.pit = .2; if (cruza(t, 1.36)) { V.pit -= 4.2; V.cas += 3.4; V.casR -= 1.8; brilla(); } if (cruza(t, 1.8)) { V.sq -= 1.6; V.oI += 7; V.oD -= 7; } o.boca = entre(t, 1.9, 2.4) ? .5 : 0; o.ceja = entre(t, 1.4, 2.6) ? .04 : 0; } },
-    mira: { d: 3, f: function (t, o) { o.yaw = t < 1.2 ? -.42 : t < 2.4 ? .44 : 0; o.pit = t < 1.2 ? -.05 : .05; o.rol = t < 1.2 ? .05 : t < 2.4 ? -.06 : 0; if (cruza(t, 1.2)) V.oI += 8; if (cruza(t, .1)) V.oD -= 8; } },
-    llama: { d: 2, f: function (t, o) { if (t < 1.6) { o.man = .55 - .55 * Math.cos(t * 9.8); o.bra = -.08 + .14 * Math.sin(t * 9.8); o.rol = .06; } } }
+    entra: { d: 2.4, f: function (t, o) { o.y = t < .12 ? -1.5 : 0; o.ray = t < 1.8 ? .8 : 0; if (cruza(t, .5)) { V.oI += 6; V.oD -= 6; brilla(); } o.yaw = entre(t, .8, 2) ? .18 : 0; o.rol = entre(t, .8, 2) ? .07 : 0; o.boca = entre(t, .8, 1.7) ? .45 + .3 * Math.sin(t * 13) : 0; o.ceja = entre(t, .7, 2) ? .03 : 0; } },
+    dice: { d: 2.3, f: function (t, o) { var h = st.hablo; o.pit = pulso(t, 0, .22) * .16; if (t > .12 && t < h + .5) { o.yaw = .20; o.rol = -.04; } o.boca = habla(t, h); o.pit += Math.sin(t * 9) * .03 * (t < h ? 1 : 0); o.ceja = t < h ? .02 + .02 * Math.sin(t * 7) : 0; if (cruza(t, .2)) V.oD -= 7; } },
+    dice2: { d: 2.4, f: function (t, o) { var h = st.hablo; if (t > .05 && t < h + .55) { o.rol = -.12; o.yaw = .15; } o.boca = habla(t, h); if (cruza(t, .16)) { V.oI += 9; V.oD -= 5; } o.ceja = t < h ? .045 : 0; } },
+    listo: { d: 3, f: function (t, o) { if (t < .2) { o.sq = -.06; o.pit = .10; } else if (t < .5) { o.y = .06; o.sq = .03; o.pit = -.06; } if (cruza(t, .22)) { estalla(); brilla(); } if (cruza(t, .6)) { V.oI += 8; V.oD -= 8; } o.ray = t > .15 && t < 2.5 ? 1 : 0; o.joy = t > .15 && t < 2.4 ? 1 : 0; o.vel = 1.3; o.amp = 1.12; o.boca = entre(t, .25, 2.2) ? .7 + .15 * Math.sin(t * 12) : 0; o.ceja = entre(t, .25, 2.3) ? .05 : 0; } },
+    toque: { d: 1.5, f: function (t, o) { if (t < .55) { o.yaw = .30 * Math.sin(t * 25); o.rol = .06 * Math.sin(t * 25 + .6); o.ojo = .6; } if (cruza(t, .05)) brilla(); if (cruza(t, .6)) { V.oI += 8; V.oD -= 8; } o.boca = entre(t, .6, 1.2) ? .6 : 0; o.ceja = entre(t, .55, 1.3) ? .05 : 0; } },
+    mira: { d: 3, f: function (t, o) { o.yaw = t < 1.2 ? -.22 : t < 2.4 ? .22 : 0; o.rol = t < 1.2 ? .04 : t < 2.4 ? -.05 : 0; if (cruza(t, 1.2)) V.oI += 7; if (cruza(t, .1)) V.oD -= 7; } }
   };
   var tAntes = 0; function cruza(t, x) { return tAntes < x && t >= x; }
   function habla(t, h) { return t > .12 && t < h ? .28 + .55 * Math.abs(Math.sin(t * 10.5) * Math.sin(t * 4.3 + 1)) + .2 * Math.abs(Math.sin(t * 17)) : 0; }
@@ -117,45 +113,43 @@
   function gesto(n) { if (quieto.matches) return; st.gesto = n; st.g0 = st.t; tAntes = -1; st.nIdle = st.t + rnd(6, 11); despierta(); }
 
   function avanza(dt) {
-    st.t += dt; var t = st.t, o = { ojo: 1 }, i, g = st.gesto && GESTOS[st.gesto], tg = t - st.g0;
+    st.t += dt; var t = st.t, o = { ojo: 1, amp: 1, vel: 1 }, i, g = st.gesto && GESTOS[st.gesto], tg = t - st.g0;
     if (g && tg > g.d) { st.gesto = null; g = null; }
-    if (!g && !st.modo && t > st.nIdle) { var l = ['resbala', 'mira', 'llama', 'mira']; gesto(l[st.n++ % l.length]); g = GESTOS[st.gesto]; tg = 0; }
+    if (!g && !st.modo && t > st.nIdle) { gesto('mira'); g = GESTOS.mira; tg = 0; }
     // respira siempre
-    var re = Math.sin(t * 1.9); o.y = re * .010; o.sq = re * .011; o.bra = Math.sin(t * 1.9 - .8) * .035; o.rol = Math.sin(t * .8) * .018;
-    if (t > st.nm) { st.nm = t + rnd(1.4, 3.6); st.mx = Math.random() < .4 ? 0 : rnd(-.26, .30); st.my = rnd(-.07, .09); }
+    var re = Math.sin(t * 1.9); o.y = re * .010; o.sq = re * .011; o.rol = Math.sin(t * .8) * .018;
+    if (t > st.nm) { st.nm = t + rnd(1.4, 3.6); st.mx = Math.random() < .4 ? 0 : rnd(-.16, .18); st.my = rnd(-.07, .09); }
     o.yaw = st.mx; o.pit = st.my;
-    if (dedo.t > ahora() - 1600 && dedo.el) { var r = dedo.el.getBoundingClientRect(); if (r.width) { o.yaw = clamp((dedo.x - r.left - r.width / 2) / 260, -1, 1) * .5; o.pit = clamp((dedo.y - r.top - r.height / 2) / 300, -1, 1) * .24; } }
-    if (st.modo === 'piensa' && !(g && tg < 1.6)) { // golpecitos en el casco mientras trabaja
-      var c = (t * .52) % 1, to = c < .46 ? Math.max(0, Math.sin(c / .46 * TAU * 2 - 1.1)) : 0, m = c < .46; o.yaw = m ? -.14 : .26 * Math.sin(t * 1.6); o.pit = m ? .05 : -.13; o.rol = m ? .13 : -.05; o.bra = m ? -.30 - to * .16 : .05; o.man = m ? to * .7 : 0; if (to > .97 && !st.toc) { st.toc = 1; V.cas += 1.1; V.casR -= .9; V.cre += 3; V.oI += 4; } if (to < .5) st.toc = 0; o.ray = .5; o.joy = .45 + .45 * Math.sin(t * 5); o.ojo = m ? .8 : 1; if (!m) o.ceja = .03;
-      if (Math.random() < dt * 1.1 && petalos.length < 7) petalo();
-    } else st.toc = 0;
+    if (dedo.t > ahora() - 1600 && dedo.el) { var r = dedo.el.getBoundingClientRect(); if (r.width) { o.yaw = clamp((dedo.x - r.left - r.width / 2) / 260, -1, 1) * .24; o.pit = clamp((dedo.y - r.top - r.height / 2) / 300, -1, 1) * .16; } }
+    if (st.modo === 'piensa' && !(g && tg < 1.6)) { o.yaw = .20 * Math.sin(t * 1.3); o.pit = -.05; o.rol = .04 * Math.sin(t * 1.3 + 1); o.ray = .5; o.joy = .45 + .45 * Math.sin(t * 5); if (Math.random() < dt * 1.1 && petalos.length < 7) petalo(); }
     if (g) { var q = {}; g.f(tg, q); for (i in q) o[i] = i === 'pit' || i === 'rol' ? q[i] + (o[i] || 0) * .3 : q[i]; if (q.yaw == null) o.yaw *= .3; tAntes = tg; if (st.modo === 'listo' && o.ray == null) o.ray = .35; }
     if (st.modo === 'listo' && !g) o.ray = .3;
     if (t > st.blink) { if (t > st.blink + .13) st.blink = t + (Math.random() < .25 ? .16 : rnd(2, 5)); else o.ojo = Math.min(o.ojo, .45); }
     if (t > st.nb) { st.nb = t + rnd(5, 8); brilla(); } st.brillo = Math.min(2.5, st.brillo + dt * 2.3);
     // lo que cuelga llega después: casco, cresta, orejas y fondo van a la zaga de la cabeza
-    o.casR = (o.casR || 0) - V.rol * .035 - V.yaw * .012; o.cre = -V.rol * .05 - V.casR * .06 - V.yaw * .02; o.oI = -V.rol * .06 + V.y * .05; o.oD = -V.rol * .06 - V.y * .05; o.fon = C.yaw; o.gir = C.yaw * .30;
+    o.cre = -V.rol * .03 - V.yaw * .008; o.oI = -V.rol * .06 + V.y * .05; o.oD = -V.rol * .06 - V.y * .05; o.fon = C.yaw; o.gir = C.yaw * .30;
     var pasos = Math.ceil(dt / .008), h = dt / pasos; while (pasos--) for (i in R) { var u = i === 'boca' ? o.boca || 0 : o[i] == null ? 0 : o[i]; V[i] += ((u - C[i]) * R[i][0] - V[i] * R[i][1]) * h; C[i] += V[i] * h; }
-    if (C.cas < -.15) { C.cas = -.15; V.cas *= -.3; }
+    // la patita de la suerte: un péndulo parejo, siempre al mismo compás; al festejar solo va un poco más rápido
+    st.fase = (st.fase || 0) + dt * TAU / 1.7 * C.vel; C.bra = (.36 - .54 * Math.cos(st.fase)) * C.amp; C.man = -.78 * (.36 - .54 * Math.cos(st.fase - .32)) * C.amp; // la mano se endereza para seguir redonda, con un pelín de retraso
     for (i = chispas.length; i--;) { var s = chispas[i]; s.v += dt; if (s.v > s.d) { chispas.splice(i, 1); continue; } s.vx *= 1 - dt * 1.6; s.vy -= dt * 2.1; s.x += s.vx * dt; s.y += s.vy * dt; s.g += dt * 5; }
     for (i = petalos.length; i--;) { s = petalos[i]; s.f += dt * 3; s.x += (s.vx + Math.sin(s.f) * .22) * dt; s.y += s.vy * dt; s.a += s.va * dt; if (s.y < -1.15) petalos.splice(i, 1); }
   }
 
   function pinta(px) { // dibuja un cuadro de px × px
     var gl = E.gl, U = E.U, m, t = st.t; if (E.cv.width !== px) { E.cv.width = E.cv.height = px; } gl.viewport(0, 0, px, px); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.px, 1 / px, 1 / px); gl.uniform1f(U.t, t); gl.uniform1f(U.chico, 1); gl.uniform1f(U.aire, 1 + Math.abs(V.bra)); gl.uniform4f(U.brazo, 0, 0, 0, 0); gl.uniform1f(U.jaw, 0); gl.uniform1f(U.oro, 0); gl.uniform1f(U.joya, 0); gl.uniform1f(U.brillo, st.brillo); gl.uniform1f(U.lod, -.6); gl.uniform1f(U.a0, 1);
+    gl.uniform2f(U.px, 1 / px, 1 / px); gl.uniform1f(U.t, t); gl.uniform1f(U.chico, 1); gl.uniform4f(U.brazo, 0, 0, 0, 0); gl.uniform1f(U.jaw, 0); gl.uniform1f(U.oro, 0); gl.uniform1f(U.joya, 0); gl.uniform1f(U.brillo, st.brillo); gl.uniform1f(U.lod, -.6); gl.uniform1f(U.a0, 1);
     function D(n, M, modo) { m = E.malla[n]; if (modo === 2) gl.uniform4fv(U.lim, m.lim); gl.uniform1i(U.modo, modo); gl.uniformMatrix4fv(U.M, false, M); gl.uniform4f(U.caja, m.caja[0], m.caja[1], 0, 0); gl.bindVertexArray(m.va); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
     // fondo: queda atrás, así que al girar se recorre al revés
     gl.uniform1f(U.rayos, clamp(C.ray, 0, 1.2)); D('fondo', mul(mT(-C.fon * .10, C.pit * .07), mS(1.20, 1.20)), 6);
     function X(s) { var a = 1 - s.v / s.d, r = s.r * (.6 + a); gl.uniform1f(U.a0, Math.min(1, a * 1.8)); gl.uniform4f(U.col, 1, .84, .42, -1); D('plano', mul(mT(s.x, s.y), mul(mR(0, 0, s.g * .3), mS(r, r))), 4); }
     var P = function (p) { gl.uniform1f(U.a0, .95); D('plano', mul(mT(p.x, p.y), mul(mR(0, 0, p.a), mS(p.r, p.r * (.45 + .55 * Math.abs(Math.sin(p.f)))))), 5); }; petalos.forEach(function (p) { if (p.z) P(p); }); chispas.forEach(function (s) { if (!s.z) X(s); }); gl.uniform1f(U.a0, 1);
     var esc = mul(mR(C.pit * .10, C.gir * .35, 0), en(0, -.55, 0, mS(.955, .955))), cu = mul(esc, mul(mT(C.x * .6, Math.min(C.y, 0)), en(0, -1.1, 0, mul(mR(0, C.yaw * .45, C.rol * .22), mS(1.03 - C.sq * .7, 1.03 + C.sq + Math.max(0, C.y) * .7)))));
-    var ca = mul(esc, mul(mT(C.x, C.y), mul(en(0, -1.1, 0, mS(1 - C.sq * .8, 1 + C.sq)), en(0, -.74, -.05, mR(C.pit, C.yaw, C.rol))))), alto = Math.max(0, C.cas), sin = clamp(alto * 5, 0, 1), hel = mul(ca, mul(mT(0, C.cas, alto * .10), en(0, -.02, .1, mR(-alto * .28, C.casR * 1.1, C.casR + alto * .16 * Math.sin(t * 11)))));
-    var MM = { cuerpo: cu, ala: mul(hel, en(.36, -.05, 0, mR(0, 0, C.casR * .5 + C.cre * .4))), cara: ca, orejaI: mul(ca, mul(mT(sin * .02, -sin * .045), en(-.24, .06, 0, mR(0, 0, C.oI + sin * .16)))), orejaD: mul(ca, mul(mT(-sin * .02, -sin * .045), en(.24, .06, 0, mR(0, 0, C.oD - sin * .16)))), cuernos: mul(hel, en(0, -.02, 0, mR(0, 0, C.cre * .35))), copa: hel, cresta: mul(hel, en(0, .08, .4, mR(-C.cre * .3, 0, C.cre * .8))), brazo: mul(cu, mT(C.x * .2, Math.max(0, C.y) * .2)) };
+    var ca = mul(esc, mul(mT(C.x, C.y), mul(en(0, -1.1, 0, mS(1 - C.sq * .8, 1 + C.sq)), en(0, -.74, -.05, mR(C.pit, C.yaw, C.rol)))));
+    var MM = { cuerpo: cu, ala: ca, cara: ca, orejaI: mul(ca, en(-.24, .06, 0, mR(0, 0, C.oI * .5))), orejaD: mul(ca, en(.24, .06, 0, mR(0, 0, C.oD * .5))), cuernos: ca, copa: ca, cresta: mul(ca, en(0, .08, .4, mR(0, 0, C.cre * .5))), brazo: mul(cu, mT(C.x * .2, Math.max(0, C.y) * .2)) };
     function parte(n, modo) { gl.uniform4f(U.brazo, C.bra, C.man, 0, n === 'brazo' ? 1 : 0); gl.uniform1f(U.jaw, n === 'cara' ? Math.max(0, C.boca) * .05 : 0); D(n, MM[n], modo); }
-    var calor = clamp(C.ray, 0, 1); gl.uniform4f(U.col, .97, lerp(0, .42, calor * .6), lerp(.17, .10, calor), 1); var orden = sin > .25 ? SINCASCO : ORDEN; orden.forEach(function (n) { parte(n, 2); }); // el contorno rojo del logo sigue a la figura
-    orden.forEach(function (n) {
-      var b = n === 'brazo', h = n === 'copa'; if (b || h) { gl.uniform4f(U.col, .05, 0, .02, b ? .34 : .30); var g = MM[n]; MM[n] = mul(mT(b ? .03 : 0, b ? -.035 : -.045 - alto * .25), g); parte(n, 2); MM[n] = g; }
+    var calor = clamp(C.ray, 0, 1); gl.uniform4f(U.col, .97, lerp(0, .42, calor * .6), lerp(.17, .10, calor), 1); ORDEN.forEach(function (n) { parte(n, 2); }); // el contorno rojo del logo sigue a la figura
+    ORDEN.forEach(function (n) {
+      var b = n === 'brazo', h = n === 'copa'; if (b || h) { gl.uniform4f(U.col, .05, 0, .02, b ? .34 : .30); var g = MM[n]; MM[n] = mul(mT(b ? .03 : 0, b ? -.035 : -.045), g); parte(n, 2); MM[n] = g; }
       gl.uniform1f(U.oro, n === 'cresta' || n === 'cuernos' ? 1 : h || n === 'ala' ? .45 : 0); gl.uniform1f(U.joya, n === 'cresta' ? Math.max(0, C.joy) : 0); gl.uniform1f(U.boca, Math.max(0, C.boca)); gl.uniform4f(U.ojo, clamp(C.ceja, 0, .032), clamp(C.ojo, .78, 1.15), C.yaw * .02, 0); parte(n, n === 'cara' ? 1 : 0);
     });
     gl.uniform4f(U.brazo, 0, 0, 0, 0); gl.uniform1f(U.jaw, 0); petalos.forEach(function (p) { if (!p.z) P(p); });
@@ -163,7 +157,7 @@
     gl.uniform1f(U.a0, 1); gl.uniform1f(U.brillo, t * .7 + C.yaw * 2); D('plano', mS(1, 1), 3);
   }
 
-  /* ── reloj: 60 cuadros en un gesto, 30 en reposo, nada si no se ve ── */
+  /* ── reloj: 60 cuadros, 30 mientras la app trabaja, nada si no se ve ── */
   var vivos = [], raf = 0, uq = 0, dedo = { x: 0, y: 0, t: -1e9, el: null };
   function ahora() { return performance.now(); }
   function ven() { return vivos.filter(function (e) { return e.isConnected && e._ve && e.clientWidth; }); }
@@ -175,7 +169,7 @@
   function vuelta(now) {
     raf = 0; if (document.hidden || !E || E.perdido) return; var l = ven(); if (!l.length) { st.ult = 0; return; }
     if (quieto.matches) { if (l.some(function (e) { return !e._ya; })) muestra(l); return; }
-    raf = requestAnimationFrame(vuelta); var movido = st.gesto || dedo.t > now - 1600; // trabajando va a 30: la fuerza del celular es para el video
+    raf = requestAnimationFrame(vuelta); var movido = st.modo !== 'piensa' || dedo.t > now - 1600; // trabajando va a 30: la fuerza del celular es para el video
     if (!movido && now - uq < 30) return; uq = now;
     var dt = st.ult ? Math.min(.05, (now - st.ult) / 1000) : .016; st.ult = now; dedo.el = l[0]; avanza(dt); muestra(l);
   }
@@ -184,9 +178,10 @@
   addEventListener('pointerdown', function (e) { dedo.x = e.clientX; dedo.y = e.clientY; dedo.t = ahora(); }, { passive: true }); if (fino) addEventListener('pointermove', function (e) { dedo.x = e.clientX; dedo.y = e.clientY; dedo.t = ahora(); }, { passive: true });
 
   function saluda(e) { // llegó una frase nueva a la vista
-    if (!e._pend || quieto.matches) return; e._pend = false; var m = e.getAttribute('modo') || '', c = st.cambio; st.cambio = false; if (m === 'piensa' && !c) return; // el avance cambia a cada rato: sigue trabajando st.hablo = clamp(.35 + (+e.getAttribute('di') || 0) * .15, .7, 1.7);
-    gesto(e.hasAttribute('entra') ? 'entra' : m === 'listo' && c ? 'listo' : ['dice', 'dice2', 'dice3'][st.f = ((st.f || 0) + 1) % 3]);
-    if (e.hasAttribute('entra') && E) { C.y = -1.5; C.cas = 3; V.y = V.cas = 0; }
+    if (!e._pend || quieto.matches) return; e._pend = false; var m = e.getAttribute('modo') || '', c = st.cambio; st.cambio = false; if (m === 'piensa' && !c) return; // el avance cambia a cada rato: sigue trabajando
+    st.hablo = clamp(.35 + (+e.getAttribute('di') || 0) * .15, .7, 1.7);
+    gesto(e.hasAttribute('entra') ? 'entra' : m === 'listo' && c ? 'listo' : ['dice', 'dice2'][st.f = ((st.f || 0) + 1) % 2]);
+    if (e.hasAttribute('entra') && E) { C.y = -1.5; V.y = 0; }
   }
   function modos() { var l = ven(), m = ''; l.forEach(function (e) { m = m || e.getAttribute('modo') || ''; }); if (m !== 'piensa' && m !== 'listo') m = ''; if (st.modo !== m) { st.modo = m; st.cambio = true; if (st.modo !== 'piensa') st.nIdle = st.t + 6; } }
   var io = window.IntersectionObserver ? new IntersectionObserver(function (l) { l.forEach(function (x) { var e = x.target, a = e._ve; e._ve = x.isIntersecting; if (e._ve && !a) { if (e.hasAttribute('entra') && e._fue) e._pend = true; e._fue = true; modos(); if (E) saluda(e); } }); modos(); despierta(); }) : null;
