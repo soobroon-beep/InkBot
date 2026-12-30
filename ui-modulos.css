@@ -134,3 +134,45 @@
 @media(min-width:769px){#exito-app .ex-seg{max-width:460px}}
 
 #exito-app .x-who{gap:14px;grid-template-columns:auto minmax(0,1fr)}
+
+/* ── Taller · la pregunta va donde iba el título del proyecto, pegada a lo que se contesta; el nombre queda en la barra ── */
+#exito-app .room-bar>div{flex:1;min-width:0}#exito-app .room-bar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#exito-app .room-bar .ex-pe{width:44px;height:44px;flex:none}#exito-app .room-bar .hanko{width:34px;height:34px;border-radius:10px;font-size:17px}
+#exito-app .g-paso{padding:clamp(6px,4.6vh,42px) 4px clamp(8px,1.6vh,16px)}#exito-app .g-paso .guia{padding:0;gap:16px}#exito-app .g-paso .g-dice b{font-size:24px;line-height:1.14}#exito-app .g-paso .g-dice small{font-size:15px;margin-top:3px}
+@media(max-width:360px){#exito-app .g-paso .g-dice b{font-size:21px}}
+
+/* ── Taller · bandejas de videos y fotos: la que usas se abre, la otra se minimiza y sigue subiendo ── */
+#exito-app .x-otros .x-sube{flex-direction:row;gap:9px;min-height:54px}#exito-app .x-otros .x-sube .ic{width:22px;height:22px}
+#exito-app .mi{display:grid;place-items:center;width:100%;height:100%;font-style:normal;line-height:0}#exito-app .mi img{width:100%;height:100%;object-fit:cover;display:block;animation:entra .3s var(--e)}#exito-app .igual .mi img{animation:none}
+#exito-app .ex-file .x-th{background:var(--surf3)}
+.bjs{display:grid;gap:10px}
+.bj{border-radius:var(--r2);background:var(--surf2)}
+.bj-h{display:flex;align-items:center;gap:14px;width:100%;min-height:74px;padding:9px 14px 9px 12px;border:0;border-radius:inherit;background:none;color:var(--txt);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s var(--e)}.bj-h:active{transform:scale(.98)}
+.bj-m{position:relative;width:60px;height:56px;flex:none}.bj-m .mi{position:absolute!important;left:9px;top:0;width:42px!important;height:56px!important;border-radius:10px;overflow:hidden;background:var(--surf3);color:var(--mut2);box-shadow:0 0 0 2px var(--surf2);transition:transform .5s var(--e)}
+.bj-m .mi:nth-last-child(2){transform:translateX(-7px) rotate(-8deg) scale(.94)}.bj-m .mi:nth-last-child(3){transform:translateX(8px) rotate(9deg) scale(.9)}.bj.on .bj-m .mi{transform:none}
+.bj-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bj-t b{font-size:17px;font-weight:660;line-height:1.2}.bj-t small{font-size:14px;line-height:1.3;color:var(--mut2);font-variant-numeric:tabular-nums}
+.bj-a{position:relative;width:36px;height:36px;flex:none;display:grid;place-items:center}.bj-a svg:first-child{position:absolute;inset:0;width:36px;height:36px;transform:rotate(-90deg)}.bj-a circle{fill:none;stroke:var(--surf3);stroke-width:4}.bj-a .a{stroke:var(--ac);stroke-linecap:round;transition:stroke-dashoffset .35s linear}
+#exito-app .bj-a .ic{width:18px;height:18px;stroke-width:3.2;color:var(--ac);transform:scale(0);transition:transform .45s var(--e)}#exito-app .bj.ok .bj-a .ic{transform:none}
+#exito-app .bj-h>.ic{width:20px;height:20px;color:var(--mut);transition:transform .4s var(--e)}#exito-app .bj.on .bj-h>.ic{transform:rotate(180deg)}
+.bj-c{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .52s var(--e),visibility 0s .52s}.bj.on>.bj-c{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .52s var(--e),visibility 0s}
+.bj-in{min-height:0;overflow:hidden;opacity:0;transform:scale(.94);transform-origin:36px 0;transition:opacity .28s,transform .52s var(--e)}.bj.on .bj-in{opacity:1;transform:none}
+.bj.quieta,.bj.quieta *{transition:none!important}.bj.cierra{animation:bj-cae .6s .12s var(--e)}@keyframes bj-cae{0%{transform:none}45%{transform:scale(.965)}100%{transform:none}}
+#exito-app .bj .ex-files{padding:0 12px 6px;gap:0}#exito-app .bj .ex-file{padding:14px 0;background:none;border-radius:0}#exito-app .bj .ex-file+.ex-file{border-top:1px solid var(--b2)}
+
+/* ── Taller · subiendo: tus archivos vuelan a la nube ── */
+.x-sub{display:grid;grid-template-rows:1fr;border-radius:var(--r2);background:var(--surf2);overflow:hidden}.x-sub-in{min-height:0;overflow:hidden;padding:0 16px}
+.x-vuelo{position:relative;height:148px}
+.x-nube{position:absolute;left:50%;top:12px;width:112px;margin-left:-56px;z-index:2;overflow:visible;animation:nube 1.5s ease-in-out infinite}.x-nube path{fill:none;stroke:var(--ac);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}.x-nube path:first-child{fill:var(--surf2)}.x-nube .r{stroke-width:2.8;opacity:.6}.x-nube .v{stroke:#000;stroke-width:7;stroke-dasharray:54;stroke-dashoffset:54}
+@keyframes nube{0%,100%{transform:none}50%{transform:translateY(-3px) scale(1.035)}}
+.x-vuelo>span{position:absolute;left:50%;bottom:4px;width:38px;height:50px;margin-left:-19px;border-radius:9px;overflow:hidden;background:var(--surf3);color:var(--mut2);opacity:0;animation:vuela 2.7s calc(var(--i)*.9s) cubic-bezier(.5,0,.3,1) infinite}
+.x-vuelo.n2>span{animation-duration:1.8s}.x-vuelo.n1>span{animation-duration:1.5s}
+.x-vuelo>span:nth-child(1){--x:-78px;--r:-14deg}.x-vuelo>span:nth-child(2){--x:78px;--r:14deg}.x-vuelo>span:nth-child(3){--x:-34px;--r:-6deg}.x-vuelo.n1>span{--x:0px;--r:0deg}
+@keyframes vuela{0%{opacity:0;transform:translate(var(--x),12px) rotate(var(--r)) scale(.8)}18%{opacity:1;transform:translate(var(--x),0) rotate(var(--r)) scale(1)}34%{opacity:1;transform:translate(var(--x),0) rotate(var(--r)) scale(1)}72%{opacity:1;transform:translate(0,-62px) scale(.42)}80%,100%{opacity:0;transform:translate(0,-74px) scale(.2)}}
+.x-sub-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:16.5px;font-variant-numeric:tabular-nums}.x-sub-t b{font-weight:660}.x-sub-t strong{font-size:22px;font-weight:740;color:var(--ac)}
+.x-sub-b{height:8px;margin:8px 0 10px;border-radius:8px;background:var(--surf3);overflow:hidden}.x-sub-b i{display:block;height:100%;border-radius:8px;background:var(--ac);transform-origin:0 50%;transition:transform .35s linear}
+#exito-app .x-sub small{display:block;padding-bottom:16px;font-size:14px;line-height:1.4;color:var(--mut2)}
+.x-sub.fin{margin-bottom:0;animation:se-recoge .55s 1.5s var(--e) forwards}@keyframes se-recoge{to{grid-template-rows:0fr;opacity:0;margin-bottom:-12px}}
+.fin .x-vuelo>span{display:none}.fin .x-nube{animation:nube-ok .6s var(--e)}.fin .x-nube path:first-child{fill:var(--ac)}.fin .x-nube .r{opacity:0}.fin .x-nube .v{animation:palomita .45s .18s var(--e) forwards}.fin small{visibility:hidden}
+@keyframes nube-ok{0%{transform:scale(.86)}55%{transform:scale(1.12)}100%{transform:none}}@keyframes palomita{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.bj-c,.bj.on>.bj-c,.bj-in,.bj-m .mi,.x-sub-b i,.bj-a .a{transition:none}.bj.cierra,.x-nube,.fin .x-nube{animation:none}.x-vuelo>span{animation:none;opacity:1;transform:translate(calc(var(--x)*.6),0)}}
+#exito-app .ex-file:has(.x-th span[data-ok]) .ex-bar{display:none}
