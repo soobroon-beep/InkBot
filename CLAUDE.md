@@ -45,7 +45,10 @@ App de contenido y herramientas de tatuaje (PWA, HTML y JS puro, sin compilació
 - En público se usa @v.sobrontt. Nunca apodos familiares.
 
 ## Stencil
-- Fiel a la imagen: no quitar, mover ni inventar nada. «Línea» = lineart limpio y continuo. «Sombra» = puntillismo negro puro sobre blanco, sin grises.
+- Fiel a la imagen: no quitar, mover ni inventar nada. «Línea» = lineart limpio y continuo. «Sombra» = puntillismo por defecto, sin grises.
+- Marcar sombras (él lo pidió, 30 dic 2026): las mismas marcas en Línea y en Sombra (`MARCAS` en `stencil.js`, `shade()` en el worker): línea, punteada, puntos, rayado y cruzado. Una marca nueva va en las dos.
+- Línea para comparar siempre a la vista al ajustar Foto, Stencil y Tonos (él lo pidió, 30 dic 2026): a la izquierda lo que se está marcando y a la derecha la foto real; se queda donde la deja (`cmpOn`, `cmpPinta`).
+- En la sesión sale la foto real por defecto junto al stencil; los tonos son a un toque.
 - Flujo: subir → luz y contraste → Línea o Sombra, cada uno con sus propios ajustes. Los stencils se guardan en su cuenta.
 
 ## Reels
