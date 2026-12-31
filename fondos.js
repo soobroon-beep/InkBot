@@ -40,7 +40,7 @@
     api = {
       nueva: function () { abre(false); pon(pref === 'random' ? azar(o.k, act) : pref); b.hidden = false; return act; }, // cada creación nueva
       pon: function (v) { abre(false); pon(existe(v) ? v : act); b.hidden = false; }, // una guardada, con su propio fondo
-      cierra: function () { abre(false); }, abierta: function () { return !t.hidden; }, nombre: function () { return (caja.querySelector('.on') || { textContent: '' }).textContent.trim(); }
+      cierra: function () { abre(false); }, actual: function () { return act; }, abierta: function () { return !t.hidden; }, nombre: function () { return (caja.querySelector('.on') || { textContent: '' }).textContent.trim(); }
     };
     marca(caja, pref); pon(azar(o.k)); if (o.elige) o.elige(true); return api;
   }

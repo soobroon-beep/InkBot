@@ -137,6 +137,7 @@ canvas.cbg{position:absolute;inset:0;width:100%;height:100%}
 <script src="gato.js"></script>
 <script src="guia.js"></script>
 <script src="fondos.js"></script>
+<script src="volver.js"></script>
 <!-- ═══════════ SPLASH ═══════════ -->
 <div id="splash">
   <div id="splash-inner">
@@ -1342,7 +1343,8 @@ bgAnimFunctions['redmoon']=animRedmoon;
 
 // Fondo de Historias: se elige en el paso 2 («Sorpréndeme» = uno distinto cada vez) y se puede cambiar con la historia ya hecha
 F_HIST=window.F_HIST=FONDOS.monta({k:'historia',pills:'bg-pills',sf:'sf',pon:function(v){selBg=v;startBg(v);},elige:function(){applyLogo(logoUrl);},abre:function(){if(window.CONT)CONT.habla();},
-  cambia:function(v){var it=bank.filter(function(x){return x.content===currentStory;})[0];if(it){it.bg=v;save();}}});
+  cambia:function(v){var it=bank.filter(function(x){return x.content===currentStory;})[0];if(it){it.bg=v;save();}VOLVER.cambia('historia',{bg:v});}});
+VOLVER.con('historia',{fondo:F_HIST,pinta:function(s){muestraPar(s,document.getElementById('handle').value||'@v.sobrontt',s.pid,true);}});
 // ── RENDER ANIMATED BG FOR EXPORT ────────────────────
 window.INK_FONDO=drawAnimBgFrame;
 function drawAnimBgFrame(c,bgType,W,H,t){
@@ -1567,9 +1569,16 @@ function showStoryPair(x,handle){
   if(!feedbackMem.recentBodies)feedbackMem.recentBodies=[];
   vs.forEach(function(y){feedbackMem.recentBodies.push({type:t0,body:y.body||''});});
   if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
-  PICK.show('s-pick',vs,function(y){return (y.title1||'')+' '+(y.title2||'');},function(y,i){
-    if(!y.tipo)y.tipo=x.tipo;showStory(y,handle,{pair:pid,version:i});
+  VOLVER.guarda('historia',{v:vs,tipo:x.tipo,pid:pid});
+  muestraPar({v:vs,tipo:x.tipo},handle,pid);
+}
+// vuelve: es la que ya estaba hecha (volver.js), no se agrega otra vez al banco
+function muestraPar(x,handle,pid,vuelve){
+  var i0=x.i||0;
+  PICK.show('s-pick',x.v,function(y){return (y.title1||'')+' '+(y.title2||'');},function(y,i){
+    if(!y.tipo)y.tipo=x.tipo;showStory(y,handle,{pair:pid,version:i,vuelve:vuelve});VOLVER.cambia('historia',{i:i});
   },{kind:'historia',tema:(window._inkbotTema||'').trim()});
+  if(i0&&x.v[i0])document.querySelectorAll('#s-pick button')[i0].click();
 }
 function showStory(c,handle,o){
   o=o||{};
@@ -1578,14 +1587,15 @@ function showStory(c,handle,o){
   delete c.tipo;
   (function(){
     currentStory=c;renderStoryDOM(c,handle);resetFeedbackBar();
-    if(!o.pair){
+    if(!o.pair&&!o.vuelve){
       if(!feedbackMem.recentBodies)feedbackMem.recentBodies=[];
       feedbackMem.recentBodies.push({type:actualType,body:c.body||''});
       if(feedbackMem.recentBodies.length>40)feedbackMem.recentBodies=feedbackMem.recentBodies.slice(-40);
     }
     // En el banco queda la versión que elegiste (si cambias de A a B, se reemplaza)
-    if(o.pair&&bank[0]&&bank[0].pair===o.pair){bank[0].content=c;}
-    else bank.unshift({id:Date.now(),type:actualType,content:c,date:new Date().toLocaleDateString('es-MX'),handle:handle,bg:selBg,pair:o.pair});
+    var ya=o.pair&&bank.filter(function(b){return b.pair===o.pair;})[0];
+    if(ya)ya.content=c;
+    else if(!o.vuelve)bank.unshift({id:Date.now(),type:actualType,content:c,date:new Date().toLocaleDateString('es-MX'),handle:handle,bg:selBg,pair:o.pair});
     if(bank.length>200)bank=bank.slice(0,200);save();renderBank();
     setSt('st-gen',(o.pair?'✓ Versión '+'AB'[o.version||0]:'✓ Lista')+storyBankLabel(),'ok');
     INK_OTRA('btn-gen','Otra historia');document.getElementById('dl-btn-area').style.display='block';
@@ -1809,7 +1819,7 @@ var likeBtn=d.querySelector('.like-btn');
     setTimeout(function(){renderBank(document.getElementById('bq').value,document.getElementById('bfilter').value);},800);
   });
 })(item,likeBtn);
-d.querySelector('.bcdel').addEventListener('click',function(e){e.stopPropagation();if(!confirm('¿Borrar esta historia del banco?'))return;bank.splice(ri,1);save();renderBank();});d.addEventListener('click',function(){currentStory=item.content;F_HIST.pon(item.bg);renderStoryDOM(item.content,item.handle||document.getElementById('handle').value);PICK.hide('s-pick');resetFeedbackBar();goTab('story');document.getElementById('dl-btn-area').style.display='block';});g.appendChild(d);});}
+d.querySelector('.bcdel').addEventListener('click',function(e){e.stopPropagation();if(!confirm('¿Borrar esta historia del banco?'))return;bank.splice(ri,1);save();renderBank();});d.addEventListener('click',function(){currentStory=item.content;F_HIST.pon(item.bg);renderStoryDOM(item.content,item.handle||document.getElementById('handle').value);PICK.hide('s-pick');resetFeedbackBar();VOLVER.guarda('historia',{v:[item.content],tipo:item.type,pid:item.pair});goTab('story');document.getElementById('dl-btn-area').style.display='block';G_HIST.ir(3,true);});g.appendChild(d);});}
 document.getElementById('bq').addEventListener('input',function(){renderBank(this.value,document.getElementById('bfilter').value);});
 document.getElementById('bfilter').addEventListener('change',function(){renderBank(document.getElementById('bq').value,this.value);});
 
@@ -2383,10 +2393,10 @@ var dictApp=document.getElementById('dict-app');
 var btnBack=document.getElementById('btn-back');
 function requireKey(){return true;} // la IA ya es gratuita: no hace falta API key
 
-function goSplash(){if(window.EXITO&&EXITO.hide)EXITO.hide();if(splash.classList.contains('hide'))INKUI.vuelve();splash.classList.remove('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';var ds=document.querySelector('.d-sidebar');if(ds)ds.classList.remove('d-mob-open');if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();if(window.STENCIL)STENCIL.hide();}
+function goSplash(){if(window.EXITO&&EXITO.hide)EXITO.hide();if(splash.classList.contains('hide'))INKUI.vuelve();splash.classList.remove('hide');inkbotApp.style.display='none';dictApp.classList.remove('show');btnBack.classList.remove('show');document.getElementById('d-mob-toggle').style.display='none';var ds=document.querySelector('.d-sidebar');if(ds)ds.classList.remove('d-mob-open');if(window.ESTUDIO&&ESTUDIO.hide)ESTUDIO.hide();if(window.REELS&&REELS.hide)REELS.hide();if(window.STENCIL)STENCIL.hide();VOLVER.sync();}
 window.goSplash=goSplash;
 function goInkbot(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='flex';dictApp.classList.remove('show');btnBack.classList.add('show');INK_BGFIT();document.getElementById('d-mob-toggle').style.display='none';CONT.abre();}
-function goDict(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.add('show');btnBack.classList.add('show');startDictBg();buildDictSVG();}
+function goDict(){if(!requireKey())return;splash.classList.add('hide');inkbotApp.style.display='none';dictApp.classList.add('show');btnBack.classList.add('show');startDictBg();buildDictSVG();VOLVER.sync();}
 
 document.getElementById('sp-inkbot').addEventListener('click',function(){INKUI.telon(this,goInkbot);});
 document.getElementById('sp-dict').addEventListener('click',function(){INKUI.telon(this,goDict);});
@@ -2427,12 +2437,12 @@ var CONT=window.CONT={tab:'story',menu:false,di:{n:1},wk:''};
 (function(){
   var $=function(x){return document.getElementById(x);},DIA=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'],T={story:'Historia',week:'Semana',schedule:'Horarios',caption:'Textos',bank:'Banco'};
   var pc=function(){return innerWidth>768;};
-  function menu(){$('cont-menu').innerHTML=INKUI.elige([{ic:'contenido',t:'Una historia',s:'Eliges el tema y sale animada',at:'data-ir="story"'},{ic:'semana',t:'Toda la semana',s:'21 historias de un toque',at:'data-ir="week"'},{ic:'lapiz',t:'El texto de mi publicación',s:'Caption y hashtags',at:'data-ir="caption"'},{ic:'reloj',t:'A qué hora publicar',s:'La mejor hora de cada día',at:'data-ir="schedule"'},{ic:'banco',t:'Mis historias guardadas',s:INK_BANCO()?INK_BANCO()+(INK_BANCO()===1?' historia':' historias'):'Todavía no hay',at:'data-ir="bank"'}],'uno');}
+  function menu(){var ya=G_HIST.hay();$('cont-menu').innerHTML=INKUI.elige((ya?[{ic:'volver',t:'Volver a tu historia',s:VOLVER.titulo('historia')||'Ahí sigue, como la dejaste',at:'data-ir="story" data-v="1"'}]:[]).concat([{ic:'contenido',t:ya?'Otra historia':'Una historia',s:'Eliges el tema y sale animada',at:'data-ir="story"'},{ic:'semana',t:'Toda la semana',s:'21 historias de un toque',at:'data-ir="week"'},{ic:'lapiz',t:'El texto de mi publicación',s:'Caption y hashtags',at:'data-ir="caption"'},{ic:'reloj',t:'A qué hora publicar',s:'La mejor hora de cada día',at:'data-ir="schedule"'},{ic:'banco',t:'Mis historias guardadas',s:INK_BANCO()?INK_BANCO()+(INK_BANCO()===1?' historia':' historias'):'Todavía no hay',at:'data-ir="bank"'}]),'uno');}
   CONT.abre=function(){CONT.menu=!pc();if(CONT.menu)menu();CONT.pinta();};
   CONT.atras=function(){if(CONT.menu||pc())return btnBack.click();CONT.menu=true;menu();CONT.pinta();};
   CONT.ve=function(t){F_HIST.cierra();CONT.tab=t;CONT.menu=false;CONT.pinta();};
   CONT.pinta=function(){inkbotApp.classList.toggle('en-menu',CONT.menu);$('cont-t').textContent=CONT.menu||pc()?'Contenido':T[CONT.tab];CONT.habla();};
-  $('cont-menu').addEventListener('click',function(e){var b=e.target.closest('[data-ir]');if(!b)return;INKUI.toque();goTab(b.dataset.ir);inkbotApp.querySelector('.body').scrollTop=0;});
+  $('cont-menu').addEventListener('click',function(e){var b=e.target.closest('[data-ir]');if(!b)return;INKUI.toque();goTab(b.dataset.ir);if(b.dataset.v)G_HIST.vuelve();else if(b.dataset.ir==='story'&&!G_HIST.ocupado()){G_HIST.ir(1,true);G_HIST.desde=false;CONT.habla();}inkbotApp.querySelector('.body').scrollTop=0;});
   /* lo que dice el guía */
   CONT.habla=function(){
     var d=CONT.di,o,c=CONT.cap;
@@ -2442,7 +2452,7 @@ var CONT=window.CONT={tab:'story',menu:false,di:{n:1},wk:''};
     else if(CONT.tab==='schedule')o={t:CONT.dia===CONT.hoy?'Hoy publica a las '+CONT.hora:'El '+DIA[CONT.dia||0].toLowerCase()+' publica a las '+CONT.hora,s:'Toca un día para ver su mejor hora'};
     else if(CONT.tab==='caption')o=CONT.capV?{t:'Escribiendo tu texto',s:'Unos segundos',modo:'piensa'}:!c||c.n===1?{t:'¿Qué tatuaje es?',paso:1,de:3,s:'Paso 1 de 3 · diseño, colores y zona'}:c.n===2?{t:'¿Cómo quieres que suene?',paso:2,de:3}:{t:'Listo. Copia y publica',p:1,s:'Primero el caption, luego los hashtags',modo:'listo'};
     else o=INK_BANCO()?{t:'Toca una para verla otra vez',s:INK_BANCO()+(INK_BANCO()===1?' guardada':' guardadas')}:{t:'Aún no guardas historias',s:'Crea la primera y aquí aparece'};
-    INKUI.di($('guia-s'),o);
+    INKUI.di($('guia-s'),o);VOLVER.sync();
   };
   /* semana */
   $('pane-week').classList.add('vacia');
@@ -2464,9 +2474,9 @@ var CONT=window.CONT={tab:'story',menu:false,di:{n:1},wk:''};
   addEventListener('resize',function(){if(pc()&&CONT.menu){CONT.menu=false;}CONT.pinta();});
 })();
 /* ── Historias y Diccionario paso a paso (ui.js) ── */
-var G_HIST=INKUI.guia({app:'inkbot-app',bar:'mbar-s',gen:'btn-gen',st:'st-gen',area:'dl-btn-area',pasos:['paso-tema','paso-dis','paso-ver'],genera:'Generar historia',di:function(n,hay,oc,st){CONT.di={n:n,hay:hay,oc:oc,st:st};if(n<3&&innerWidth<=768)F_HIST.cierra();CONT.habla();},salta:function(){return document.querySelector('.tab.active').dataset.tab==='story';}});
+var G_HIST=window.G_HIST=INKUI.guia({k:'historia',vuelve:'Volver a tu historia',app:'inkbot-app',bar:'mbar-s',gen:'btn-gen',st:'st-gen',area:'dl-btn-area',pasos:['paso-tema','paso-dis','paso-ver'],genera:'Generar historia',di:function(n,hay,oc,st){CONT.di={n:n,hay:hay,oc:oc,st:st};if(n<3&&innerWidth<=768)F_HIST.cierra();CONT.habla();},salta:function(){return document.querySelector('.tab.active').dataset.tab==='story';}});
 var D_DI=[1],D_HABLA;
-var G_DICT=INKUI.guia(D_HABLA={app:'dict-app',bar:'mbar-d',gen:'d-btn-gen',st:'d-st',area:'d-dl-area',pasos:['paso-dtema','paso-dfondo','paso-dver'],genera:'Generar card',di:function(n,hay,oc,st){D_DI=[n,hay,oc,st];if(n<3&&innerWidth<=768&&window.F_DICT)F_DICT.cierra();INKUI.di(document.getElementById('guia-d'),oc?{t:'Dibujando tu card',s:'Unos segundos',modo:'piensa'}:st?{t:'No salió. Inténtalo otra vez',s:st}:n===1&&!(hay&&innerWidth>768)?{t:'¿De qué símbolo?',paso:1,de:3,s:'Paso 1 de 3 · escríbelo o elige uno'}:n===2&&!(hay&&innerWidth>768)?{t:'¿Qué fondo le ponemos?',paso:2,de:3,s:'Paso 2 de 3 · o deja que te sorprenda'}:hay&&window.F_DICT&&F_DICT.abierta()?{t:'¿Qué fondo le va mejor?',s:'Toca uno y míralo aquí',p:1}:hay?{t:'Elige la que más te guste',s:'Y descárgala',p:1,modo:'listo'}:{t:'Aquí sale tu card',paso:3,de:3});},salta:function(){return false;}});
+var G_DICT=window.G_DICT=INKUI.guia(D_HABLA={k:'diccionario',vuelve:'Volver a tu card',app:'dict-app',bar:'mbar-d',gen:'d-btn-gen',st:'d-st',area:'d-dl-area',pasos:['paso-dtema','paso-dfondo','paso-dver'],genera:'Generar card',di:function(n,hay,oc,st){D_DI=[n,hay,oc,st];if(n<3&&innerWidth<=768&&window.F_DICT)F_DICT.cierra();INKUI.di(document.getElementById('guia-d'),oc?{t:'Dibujando tu card',s:'Unos segundos',modo:'piensa'}:st?{t:'No salió. Inténtalo otra vez',s:st}:n===1&&!(hay&&innerWidth>768)?{t:'¿De qué símbolo?',paso:1,de:3,s:'Paso 1 de 3 · escríbelo o elige uno'}:n===2&&!(hay&&innerWidth>768)?{t:'¿Qué fondo le ponemos?',paso:2,de:3,s:'Paso 2 de 3 · o deja que te sorprenda'}:hay&&window.F_DICT&&F_DICT.abierta()?{t:'¿Qué fondo le va mejor?',s:'Toca uno y míralo aquí',p:1}:hay?{t:'Elige la que más te guste',s:'Y descárgala',p:1,modo:'listo'}:{t:'Aquí sale tu card',paso:3,de:3});VOLVER.sync();},salta:function(){return false;}});
 [['stp-tema-v',G_HIST,1],['stp-dis-v',G_HIST,2],['dstp-tema-v',G_DICT,1],['dstp-fondo-v',G_DICT,2]].forEach(function(x){var e=document.getElementById(x[0]);function cp(){x[1].res(x[2],e.textContent);}new MutationObserver(cp).observe(e,{childList:true,characterData:true,subtree:true});cp();});
 document.querySelectorAll('.tab[data-tab]').forEach(function(t){t.addEventListener('click',function(){INK_TABUI(t.getAttribute('data-tab'));document.querySelector('#inkbot-app .body').scrollTop=0;});});
 
@@ -2482,12 +2492,14 @@ function INK_TEMA(o){
   x.addEventListener('click',function(){inp.value='';mark(all());o.set('','random');});
   box.addEventListener('click',function(e){var b=e.target.closest('[data-val],[data-tema]');if(!b)return;inp.value=b.dataset.tema||'';mark(b);o.set(inp.value,b.dataset.val||'random');if(o.elige)o.elige();});
   INKUI.grupos(box);mark(all());
+  return {lee:function(){var b=box.querySelector('.on');return {tema:inp.value.trim(),val:b&&b.dataset.val||'random'};},
+    pon:function(tema,val){inp.value=tema||'';if(tema)return typed();var b=[].filter.call(box.querySelectorAll('[data-val]'),function(p){return p.dataset.val===val;})[0]||all();mark(b);o.set('',b.dataset.val);}};
 }
 var _hPf=null;
-INK_TEMA({inp:'inkbot-tema',x:'inkbot-tema-x',pills:'type-pills',val:'stp-tema-v',elige:function(){if(innerWidth<=768)setTimeout(function(){if(G_HIST.n===1)G_HIST.ir(2);},420);},set:function(tema,tipo,escrito){
+VOLVER.con('historia',{tema:INK_TEMA({inp:'inkbot-tema',x:'inkbot-tema-x',pills:'type-pills',val:'stp-tema-v',elige:function(){if(innerWidth<=768)setTimeout(function(){if(G_HIST.n===1)G_HIST.ir(2);},420);},set:function(tema,tipo,escrito){
   window._inkbotTema=tema;INK_SETTYPE(tipo);
   clearTimeout(_hPf);_hPf=setTimeout(function(){if(window.prefetchStories)window.prefetchStories();},escrito?2500:400);
-}});
+}})});
 
 /* ── Diccionario: datos ── */
 var dictTypeMap={
@@ -2516,7 +2528,7 @@ function saveDFB(){try{localStorage.setItem('inkbot_dict_fb',JSON.stringify(dFB)
 var dTemaInp=document.getElementById('d-tema'),_dPf=null;
 // Deja cards listas en segundo plano (al abrir y al cambiar tema)
 function dPrefetchSoon(ms){clearTimeout(_dPf);_dPf=setTimeout(prefetchDict,ms);}
-INK_TEMA({inp:'d-tema',x:'d-tema-x',pills:'d-type-pills',val:'dstp-tema-v',elige:function(){if(innerWidth<=768)setTimeout(function(){if(G_DICT.n===1)G_DICT.ir(2);},420);},set:function(tema,tipo,escrito){dSelType=tipo;dPrefetchSoon(escrito?2500:400);}});
+VOLVER.con('diccionario',{tema:INK_TEMA({inp:'d-tema',x:'d-tema-x',pills:'d-type-pills',val:'dstp-tema-v',elige:function(){if(innerWidth<=768)setTimeout(function(){if(G_DICT.n===1)G_DICT.ir(2);},420);},set:function(tema,tipo,escrito){dSelType=tipo;dPrefetchSoon(escrito?2500:400);}})});
 setTimeout(prefetchDict,6000);
 
 /* ── Foto sidebar ── */
@@ -2539,7 +2551,8 @@ document.getElementById('d-handle').addEventListener('input',function(){document
    La vista previa y el video usan el mismo dibujo (dFondo), así que lo que se ve es lo que se descarga ── */
 var dBgStarted=false,dBg='sakura';
 function dFondo(ctx,W,H,t){ctx.save();window.INK_FONDO(ctx,dBg,W,H,t*4);ctx.restore();ctx.save();ctx.globalAlpha=1;var v=ctx.createLinearGradient(0,H*.3,0,H),o=/neon|lava|blood|fire|circuit|matrix|stars/.test(dBg)?.5:.12;v.addColorStop(0,'rgba(5,4,8,0)');v.addColorStop(.25,'rgba(5,4,8,'+o+')');v.addColorStop(1,'rgba(5,4,8,'+o+')');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
-window.F_DICT=FONDOS.monta({k:'diccionario',pills:'d-bg-pills',sf:'d-sf',pon:function(v){dBg=v;},elige:function(){document.getElementById('dstp-fondo-v').textContent=(document.querySelector('#d-bg-pills .on')||{textContent:'Sorpréndeme'}).textContent.trim();},abre:function(){D_HABLA.di.apply(null,D_DI);}});
+window.F_DICT=FONDOS.monta({k:'diccionario',pills:'d-bg-pills',sf:'d-sf',pon:function(v){dBg=v;},elige:function(){document.getElementById('dstp-fondo-v').textContent=(document.querySelector('#d-bg-pills .on')||{textContent:'Sorpréndeme'}).textContent.trim();},abre:function(){D_HABLA.di.apply(null,D_DI);},cambia:function(v){VOLVER.cambia('diccionario',{bg:v});}});
+VOLVER.con('diccionario',{fondo:F_DICT,pinta:muestraCards});
 function startDictBg(){
   if(dBgStarted)return;dBgStarted=true;
   var cv=document.getElementById('d-cv');var ctx=cv.getContext('2d'),K=Math.min(2,window.devicePixelRatio||1),T0=performance.now();cv.width=270*K;cv.height=480*K;ctx.scale(K,K);
@@ -2741,7 +2754,7 @@ function genDict(){
     });
   }
   TEMA.orReady((dTemaInp.value||'').trim(),'card',attempt,INKAI.isMine()?1:2).then(function(c){showDictPair(c);prefetchDict();}).catch(function(e){
-    document.getElementById('d-loader').classList.remove('show');
+    document.getElementById('d-loader').classList.remove('show');if(dCurrentCard)document.getElementById('d-dl-area').classList.add('show'); // la anterior no se pierde
     setDSt('Error: '+(e.message||'Intenta'),'err');
   });
 }
@@ -2757,7 +2770,12 @@ function showDictPair(x){
   var t=dSelType==='random'?((x.tipo&&dictTypeMap[x.tipo])?x.tipo:'random'):dSelType;
   if(!dFB.recentTypes)dFB.recentTypes=[];dFB.recentTypes.push(t);if(dFB.recentTypes.length>10)dFB.recentTypes=dFB.recentTypes.slice(-10);
   vs.forEach(dRecord);saveDFB();
-  PICK.show('d-pick',vs,function(y){return dCardName(y);},function(y,i){y.tipo=x.tipo;showDict(y,{pair:true,version:i});},{kind:'diccionario',tema:(dTemaInp.value||'').trim()});
+  VOLVER.guarda('diccionario',{v:vs,tipo:x.tipo});muestraCards({v:vs,tipo:x.tipo});
+}
+function muestraCards(x){
+  var i0=x.i||0;
+  PICK.show('d-pick',x.v,function(y){return dCardName(y);},function(y,i){y.tipo=x.tipo;showDict(y,{pair:true,version:i});VOLVER.cambia('diccionario',{i:i});},{kind:'diccionario',tema:(dTemaInp.value||'').trim()});
+  if(i0&&x.v[i0])document.querySelectorAll('#d-pick button')[i0].click();
 }
 function showDict(c,o){
   o=o||{};
