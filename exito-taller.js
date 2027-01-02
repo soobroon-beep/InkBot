@@ -1,4 +1,4 @@
-/* INKBOT · TALLER DE ÉXITO
+/* INKBOT · EDITA Y PUBLICA (antes «Taller de Éxito»; por dentro conserva «exito»)
    Aquí ves y manejas a tus Agentes del Éxito sin salir de INKBOT: proyectos, subir material, revisar y aprobar Reels,
    tu semana, tus clientes de Instagram, el informe de la analista y los ajustes.
    Los agentes trabajan 24/7 en la Sala de agentes (servidor «sala-exito»); este panel es el MISMO de la Sala
@@ -39,7 +39,7 @@
     panel = document.createElement('div'); panel.id = 'exito-app'; panel.className = 'inkx s-exito con-guia';
     panel.innerHTML = '<main id="exito-view"></main>';
     document.body.appendChild(panel); view = panel.querySelector('#exito-view');
-    window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Taller de Éxito'};
+    window.SalaExitoEnv = {cloud: cloud, auth: function () { return auth; }, firebase: window.firebase, base: SALA, home: '#/inkbot', title: 'Edita y Publica'};
   }
   /* Una sola carga compartida (Ajustes, Reels en la nube y el botón del menú): quien llegue a media carga la espera, y si falla se puede reintentar */
   function ensure() {
@@ -53,7 +53,7 @@
   /* Mientras carga, o si no se pudo, nunca se queda la pantalla vacía */
   function espera(falla, txt) {
     var ic = window.INKUI.ic;
-    view.innerHTML = '<div class="ex"><div class="room-bar"><a class="ib" href="#/inkbot" aria-label="Volver al menú">' + ic('atras') + '</a><h1>Taller de Éxito</h1></div>'
+    view.innerHTML = '<div class="ex"><div class="room-bar"><a class="ib" href="#/inkbot" aria-label="Volver al menú">' + ic('atras') + '</a><h1>Edita y Publica</h1></div>'
       + '<div class="ex-espera" role="status">' + (falla ? '' : ic('cargando', 'gira')) + '<p>' + txt + '</p>' + (falla ? '<button type="button" class="btn pri">Intentar otra vez</button>' : '') + '</div></div>';
     if (falla) view.querySelector('button').addEventListener('click', open);
   }
@@ -66,14 +66,14 @@
   function visible() { return !!panel && panel.classList.contains('show'); }
   async function open() {
     monta(); var listo = !!window.SalaExito;
-    if (!listo) espera(false, 'Abriendo tu taller…');
+    if (!listo) espera(false, 'Abriendo Edita y Publica…');
     var sp = document.getElementById('splash'); if (sp) sp.classList.add('hide'); // al entrar desde un aviso el menú principal quedaba encima
     panel.classList.add('show'); document.body.style.overflow = 'hidden';
     if (!/^#\/exito/.test(location.hash)) location.hash = '#/exito'; else if (listo) route();
     if (listo) return;
     var lento = setTimeout(function () { if (visible() && !window.SalaExito) espera(false, 'Está tardando más de lo normal. Revisa tu internet; en cuanto cargue se abre solo.'); }, 12000);
     try { await ensure(); if (visible()) route(); }
-    catch (e) { console.warn('[Taller de Éxito]', e); if (visible()) espera(true, 'No se pudo abrir tu Taller de Éxito. Revisa tu internet e intenta otra vez.'); }
+    catch (e) { console.warn('[Taller de Éxito]', e); if (visible()) espera(true, 'No se pudo abrir Edita y Publica. Revisa tu internet e intenta otra vez.'); }
     clearTimeout(lento);
   }
   function hide() {

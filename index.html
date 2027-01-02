@@ -148,7 +148,7 @@ canvas.cbg{position:absolute;inset:0;width:100%;height:100%}
     <button type="button" class="sp-card s-estudio" id="sp-estudio"><span class="pat"></span><svg class="ic" aria-hidden="true"><use href="#i-estudio"/></svg><b>Estudio de Tatuajes</b><small>Clientes, citas y pagos</small></button>
     <button type="button" class="sp-card s-reels" id="sp-reels"><span class="pat"></span><svg class="ic" aria-hidden="true"><use href="#i-reels"/></svg><b>Reels Virales</b><small>Subes tus clips, sale el video</small></button>
     <button type="button" class="sp-card s-stencil" id="sp-stencil"><span class="pat"></span><svg class="ic" aria-hidden="true"><use href="#i-stencil"/></svg><b>Generador de Stencil</b><small>De foto a stencil listo</small></button>
-    <button type="button" class="sp-card s-exito w" id="sp-exito"><span class="pat"></span><svg class="ic" aria-hidden="true"><use href="#i-exito"/></svg><b>Taller de Éxito</b><small>Tus agentes editan y publican</small></button>
+    <button type="button" class="sp-card s-exito w" id="sp-exito"><span class="pat"></span><svg class="ic" aria-hidden="true"><use href="#i-exito"/></svg><b>Edita y Publica</b><small>Fotos y videos de tus tatuajes</small></button>
   </div>
   <div class="sp-brain" id="sp-brain"><span class="sb-ic"><svg class="ic l" aria-hidden="true"><use href="#i-cerebro"/></svg></span><span class="sb-tx"><b>Cerebro de tatuaje</b><small id="sb-sub">Conectando con Neural Brain…</small></span><button type="button" id="sb-btn" class="sb-btn">Conectar</button></div>
   </div>
@@ -3102,7 +3102,7 @@ document.getElementById('d-btn-dl-mp4').addEventListener('click',function(){
     Notification.requestPermission().then(function(p){
       if(p!=='granted')throw new Error(p==='denied'?'bloq':'No diste el permiso. Toca otra vez y elige «Permitir».');
       try{localStorage.setItem('es-avisos','1');}catch(e){}if(window.ESTUDIO&&ESTUDIO.notify)ESTUDIO.notify();
-      avPinta('','Conectando con tu Taller de Éxito…');return EXITO.avisos.activa();
+      avPinta('','Conectando con Edita y Publica…');return EXITO.avisos.activa();
     }).then(function(){avOcup=false;avPinta('si','Listo. Te mandé una de prueba: debe llegarte en unos segundos.');})
       .catch(function(e){avOcup=false;if(e.message==='bloq')return avPinta('bloq');console.warn('[avisos]',e);avPinta('',e.message);});
   });

@@ -1,5 +1,5 @@
 // INKBOT PRO — Service Worker con cache offline
-const CACHE = 'inkbot-v96';
+const CACHE = 'inkbot-v97';
 const ASSETS = [
   './',
   './index.html',
@@ -166,11 +166,11 @@ function avisoSubida(e, title, body) {
 self.addEventListener('backgroundfetchsuccess', (e) => avisoSubida(e, 'Clips subidos', 'El servidor arma tu reel. Te aviso cuando esté listo.'));
 self.addEventListener('backgroundfetchfail', (e) => avisoSubida(e, 'No terminaron de subir tus clips', 'Abre Crear reel y vuelve a mandarlo.'));
 self.addEventListener('backgroundfetchclick', (e) => e.waitUntil(self.clients.openWindow('./#/nube')));
-// Avisos del Taller de Éxito con la app cerrada (los manda el servidor de la Sala); al tocarlos abren el Taller aquí en INKBOT
+// Avisos de Edita y Publica con la app cerrada (los manda el servidor de la Sala); al tocarlos abren el Taller aquí en INKBOT
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) {}
   const url = String(m.url || './#/exito').replace(/^https:\/\/[^/]+\/sala-de-agentes\/(#\/exito)/, './$1');
-  e.waitUntil(self.registration.showNotification(m.title || 'Taller de Éxito', { body: m.body || '', tag: m.tag || 'exito', icon: 'icon-192.png', data: { url: url }, renotify: true }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Edita y Publica', { body: m.body || '', tag: m.tag || 'exito', icon: 'icon-192.png', data: { url: url }, renotify: true }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const url = (e.notification.data && e.notification.data.url) || './';

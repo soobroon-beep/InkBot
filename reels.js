@@ -4417,7 +4417,7 @@ var NUBE = (function () {
   var X = null, warming = null, jobs = [], timer = null, up = null;
   function api() {
     if (X) return Promise.resolve(X);
-    if (!warming) warming = (window.EXITO && EXITO.api ? EXITO.api() : Promise.reject(new Error('Falta el Taller de Éxito en esta app')))
+    if (!warming) warming = (window.EXITO && EXITO.api ? EXITO.api() : Promise.reject(new Error('Falta Edita y Publica en esta app')))
       .then(function (x) { X = x; return x; }).catch(function (e) { warming = null; throw e; });
     return warming;
   }
